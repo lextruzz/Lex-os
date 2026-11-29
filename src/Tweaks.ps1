@@ -562,10 +562,9 @@ function Get-LexTweaks {
         }
         @{
             Id = 'services-extreme'; Name = 'Background services cut hard'; Category = 'Background'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Disables Superfetch, search indexing, printing, error reporting, compatibility assistant, location and more. Store, Xbox, Windows Update and anti-cheat services are never touched.'
+            Summary = 'Disables search indexing, printing, scanning, link tracking, location and more. Store, Xbox, Windows Update and anti-cheat services are never touched.'
             Notes = 'Lowest background CPU, disk and process count. File search in Start/Explorer gets slow, printing and scanning stop until undone, apps launch slightly slower the first time.'
             Services = @(
-                @{ Name = 'SysMain'; StartupType = 'Disabled' }
                 @{ Name = 'WSearch'; StartupType = 'Disabled' }
                 @{ Name = 'Spooler'; StartupType = 'Disabled' }
                 @{ Name = 'PrintNotify'; StartupType = 'Disabled' }
@@ -1027,6 +1026,24 @@ public static class LexTimer {
                 if (-not $p.WaitForExit(60000)) { try { $p.Kill() } catch { }; throw 'NVIDIA Profile Inspector restore did not finish within 60 s' }
                 if ($p.ExitCode -ne 0) { throw "NVIDIA Profile Inspector restore failed (exit $($p.ExitCode))" }
             }
+        }
+
+        # ------------------------------------------------------------ RESEARCH ROUND 2 (forums)
+        @{
+            Id = 'sysmain-off'; Name = 'Superfetch (SysMain) off'; Category = 'Background'; Level = 'Extreme'; Reboot = $true
+            Summary = 'Stops SysMain preloading apps into memory in the background (only on PCs with 16 GB of RAM or more).'
+            Notes = 'Less background disk and memory churn. Skipped below 16 GB: a test showed app launch going from 3 s to 8.5 s on a low-RAM PC with SysMain off.'
+            Condition = {
+                $gb = [Math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+                if ($gb -lt 16) { return "only $gb GB of RAM; SysMain helps app launch times on PCs under 16 GB" }
+            }
+            Services = @( @{ Name = 'SysMain'; StartupType = 'Disabled' } )
+        }
+        @{
+            Id = 'dwm-overlay-fix'; Name = 'Fix overlay stutter from Discord and browsers'; Category = 'Gaming'; Level = 'Performance'; Reboot = $true
+            Summary = 'Stops a Windows 11 24H2+ bug where Discord, Edge and other Chromium apps keep switching display modes, causing short freezes and overlay stutter.'
+            Notes = 'Keeps multi-plane overlay (MPO) on; only removes the minimum-FPS rule that triggers the mode switching. No effect on anti-cheat, Store or Xbox.'
+            Registry = @( @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm'; Name = 'OverlayMinFPS'; Type = 'DWord'; Value = 0 } )
         }
     )
 }

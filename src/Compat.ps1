@@ -83,6 +83,39 @@ function Get-LexCompatibility {
     } catch { }
     }
 
+    # ---- Performance health (not anti-cheat, but wrecks FPS when wrong)
+    # NVIDIA driver too old for the October 2025+ Windows update (Digital Foundry: 34 vs 72 fps), or a known-stutter build
+    $nv = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*NVIDIA*' } | Select-Object -First 1
+    if ($nv -and $nv.DriverVersion) {
+        $digits = ($nv.DriverVersion -replace '\D', '')
+        if ($digits.Length -ge 5) {
+            $nvVer = [double]("{0}.{1}" -f $digits.Substring($digits.Length - 5, 3), $digits.Substring($digits.Length - 2))
+            $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+            $ubr = 0; if ($cv -and ($cv.PSObject.Properties.Name -contains 'UBR')) { $ubr = [int]$cv.UBR }
+            $newWin = ([Environment]::OSVersion.Version.Build -ge 26100 -and $ubr -ge 6899)
+            if ($newWin -and $nvVer -lt 581.94) { Add-Row 'Performance' 'NVIDIA driver' 'FAIL' "$nvVer is too old for this Windows update (big FPS loss measured). Install 581.94 or newer." }
+            elseif ($nvVer -eq 576.02 -or $nvVer -eq 576.15) { Add-Row 'Performance' 'NVIDIA driver' 'WARN' "$nvVer has widespread stutter reports; update to a newer driver." }
+            else { Add-Row 'Performance' 'NVIDIA driver' 'OK' "$nvVer" }
+        }
+    }
+    # Page file must stay on (off = crashes when committed memory exceeds RAM)
+    try {
+        $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
+        $pf = @(Get-CimInstance Win32_PageFileSetting -ErrorAction SilentlyContinue)
+        if (-not $cs.AutomaticManagedPagefile -and $pf.Count -eq 0) { Add-Row 'Performance' 'Page file' 'FAIL' 'Turned off. Games can crash when memory runs out: set it back to "System managed".' }
+        else { Add-Row 'Performance' 'Page file' 'OK' 'On' }
+    } catch { }
+    # Dual-CCD X3D (7900X3D/7950X3D/9900X3D/9950X3D): AMD's V-Cache steering needs its service, Game Bar and Game Mode
+    $cpuName = "$((Get-CimInstance Win32_Processor | Select-Object -First 1).Name)"
+    if ($cpuName -match '(7900X3D|7950X3D|9900X3D|9950X3D)') {
+        $vc = Get-Service -Name 'amd3dvcacheSvc' -ErrorAction SilentlyContinue
+        if (-not $vc -or "$($vc.Status)" -ne 'Running') { Add-Row 'Performance' 'AMD V-Cache service' 'FAIL' 'Not running: install the latest AMD chipset driver so games run on the V-Cache cores.' }
+        else { Add-Row 'Performance' 'AMD V-Cache service' 'OK' 'Running' }
+        if (-not (Get-AppxPackage -Name 'Microsoft.XboxGamingOverlay' -ErrorAction SilentlyContinue)) { Add-Row 'Performance' 'Game Bar (X3D steering)' 'FAIL' 'AMD uses Game Bar to detect games on dual-CCD X3D: reinstall Xbox Game Bar from the Store.' }
+        $gm = Get-ItemProperty 'HKCU:\Software\Microsoft\GameBar' -ErrorAction SilentlyContinue
+        if ($gm -and ($gm.PSObject.Properties.Name -contains 'AutoGameModeEnabled') -and $gm.AutoGameModeEnabled -eq 0) { Add-Row 'Performance' 'Game Mode (X3D steering)' 'FAIL' 'Off: turn Game Mode on so AMD can send games to the V-Cache cores.' }
+    }
+
     # Windows build (Riot can require 26100+ on Windows 11)
     $build = [Environment]::OSVersion.Version.Build
     if ($build -ge 26100) { Add-Row 'Anti-cheat' 'Windows build' 'OK' "$build" }

@@ -15,6 +15,9 @@ every time; the only thing that changes is Lex OS.
 3. Make a test scene: play one match, then **Career > Replays**, open that replay, and pick a busy
    moment (the bus drop or a fight). Note the timestamp; you'll use the same spot every run.
 4. Restart the PC before each test set and wait 2 minutes after signing in.
+5. Close every monitoring overlay while capturing (MSI Afterburner/RTSS OSD, NVIDIA performance
+   overlay, Discord overlay). Overlays cause microstutter and ruin 0.1% lows; LexBench reads frame
+   times directly and doesn't need them. Ignore LatencyMon numbers on Windows 11 (unreliable).
 
 ## Test 1: stock Windows (do this BEFORE applying Lex OS)
 

@@ -81,3 +81,10 @@ Recommended:
 
 ---
 
+
+## Mouse polling rate (all games)
+
+If a game stutters **only while you move the mouse**, lower the polling rate to 1000-2000 Hz in your mouse
+software. Some engines process every mouse event on the game thread; one engine test measured 2583 fps
+at 1000 Hz versus under 1 fps at 8000 Hz. Most competitive titles handle 4000-8000 Hz fine, so only lower
+it if you see that symptom. (Research round 2, forums.)
