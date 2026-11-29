@@ -1,0 +1,265 @@
+# LexOS.Core.psm1
+# Engine for Lex OS: applies tweaks, remembers the original values, and reverts them.
+# Compatible with Windows PowerShell 5.1 (the version that ships with Windows).
+
+Set-StrictMode -Version 2.0
+
+$script:LexRoot     = Join-Path $env:ProgramData 'LexOS'
+$script:StatePath   = Join-Path $script:LexRoot 'state.json'
+$script:LogDir      = Join-Path $script:LexRoot 'logs'
+$script:LogFile     = $null
+$script:State       = $null
+
+# ---------------------------------------------------------------- logging
+
+function Initialize-LexOS {
+    foreach ($dir in @($script:LexRoot, $script:LogDir)) {
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    }
+    $script:LogFile = Join-Path $script:LogDir ("lexos-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    $script:State = Read-LexState
+}
+
+function Write-LexLog {
+    param(
+        [Parameter(Mandatory)][string]$Message,
+        [ValidateSet('Info', 'Ok', 'Warn', 'Error')][string]$Level = 'Info'
+    )
+    $colors = @{ Info = 'Gray'; Ok = 'Green'; Warn = 'Yellow'; Error = 'Red' }
+    $line = "[{0}] [{1}] {2}" -f (Get-Date -Format 'HH:mm:ss'), $Level.ToUpper(), $Message
+    Write-Host $line -ForegroundColor $colors[$Level]
+    if ($script:LogFile) { Add-Content -Path $script:LogFile -Value $line -Encoding UTF8 }
+}
+
+function Test-LexAdmin {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    return (New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+# ---------------------------------------------------------------- state (what we changed, and the original values)
+
+function ConvertTo-LexHashtable {
+    # ConvertFrom-Json in PS 5.1 returns PSCustomObjects; turn them into hashtables/arrays recursively.
+    param($InputObject)
+    if ($null -eq $InputObject) { return $null }
+    if ($InputObject -is [System.Collections.IDictionary]) {
+        $h = @{}
+        foreach ($k in $InputObject.Keys) { $h[$k] = ConvertTo-LexHashtable $InputObject[$k] }
+        return $h
+    }
+    if ($InputObject -is [System.Management.Automation.PSCustomObject]) {
+        $h = @{}
+        foreach ($p in $InputObject.PSObject.Properties) { $h[$p.Name] = ConvertTo-LexHashtable $p.Value }
+        return $h
+    }
+    if (($InputObject -is [System.Collections.IEnumerable]) -and -not ($InputObject -is [string])) {
+        $list = @()
+        foreach ($item in $InputObject) { $list += ,(ConvertTo-LexHashtable $item) }
+        return ,$list
+    }
+    return $InputObject
+}
+
+function Read-LexState {
+    if (Test-Path $script:StatePath) {
+        try {
+            $raw = Get-Content -Path $script:StatePath -Raw -Encoding UTF8
+            $state = ConvertTo-LexHashtable ($raw | ConvertFrom-Json)
+            if ($state -and $state.ContainsKey('Applied')) {
+                if ($null -eq $state.Applied) { $state.Applied = @{} }
+                return $state
+            }
+        } catch {
+            $backup = "$($script:StatePath).corrupt-$(Get-Date -Format 'yyyyMMddHHmmss')"
+            Copy-Item $script:StatePath $backup -Force
+            Write-LexLog "State file was unreadable; saved a copy to $backup and started fresh." 'Warn'
+        }
+    }
+    return @{ Version = 1; Applied = @{} }
+}
+
+function Save-LexState {
+    $json = $script:State | ConvertTo-Json -Depth 10
+    $tmp = "$($script:StatePath).tmp"
+    Set-Content -Path $tmp -Value $json -Encoding UTF8
+    Move-Item -Path $tmp -Destination $script:StatePath -Force
+}
+
+function Test-LexTweakApplied {
+    param([Parameter(Mandatory)][string]$Id)
+    return $script:State.Applied.ContainsKey($Id)
+}
+
+# ---------------------------------------------------------------- registry helpers
+
+function Get-LexRegistryValue {
+    # Returns @{ Existed; Type; Value } describing the current value, so it can be restored exactly.
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Name)
+    $result = @{ Path = $Path; Name = $Name; Existed = $false; Type = $null; Value = $null; KeyExisted = [bool](Test-Path $Path) }
+    if ($result.KeyExisted) {
+        $key = Get-Item -Path $Path
+        if ($key.GetValueNames() -contains $Name) {
+            $result.Existed = $true
+            $result.Type    = $key.GetValueKind($Name).ToString()
+            $value = $key.GetValue($Name, $null, 'DoNotExpandEnvironmentNames')
+            if ($value -is [byte[]]) { $value = [Convert]::ToBase64String($value) }
+            $result.Value = $value
+        }
+    }
+    return $result
+}
+
+function Set-LexRegistryValue {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$Type,
+        [Parameter(Mandatory)][AllowEmptyString()][AllowNull()]$Value
+    )
+    if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
+    switch ($Type) {
+        'DWord'  { $Value = [BitConverter]::ToInt32([BitConverter]::GetBytes([int64]$Value), 0) }  # 0xFFFFFFFF -> -1
+        'QWord'  { $Value = [int64]$Value }
+        'Binary' { if ($Value -is [string]) { $Value = [Convert]::FromBase64String($Value) } }
+        'MultiString' { $Value = [string[]]@($Value) }
+    }
+    New-ItemProperty -Path $Path -Name $Name -PropertyType $Type -Value $Value -Force | Out-Null
+}
+
+function Restore-LexRegistryValue {
+    param([Parameter(Mandatory)][hashtable]$Saved)
+    if ($Saved.Existed) {
+        Set-LexRegistryValue -Path $Saved.Path -Name $Saved.Name -Type $Saved.Type -Value $Saved.Value
+    } elseif (Test-Path $Saved.Path) {
+        Remove-ItemProperty -Path $Saved.Path -Name $Saved.Name -ErrorAction SilentlyContinue
+        # Remove keys we created, but only if we left them empty.
+        if (-not $Saved.KeyExisted) {
+            $key = Get-Item -Path $Saved.Path -ErrorAction SilentlyContinue
+            if ($key -and $key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) {
+                Remove-Item -Path $Saved.Path -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+}
+
+# ---------------------------------------------------------------- applying / reverting tweaks
+
+function Get-LexTweakRegistryPlan {
+    # The full list of registry writes for a tweak, including service startup changes.
+    param([Parameter(Mandatory)][hashtable]$Tweak)
+    $plan = @()
+    if ($Tweak.ContainsKey('Registry')) { $plan += @($Tweak.Registry) }
+    if ($Tweak.ContainsKey('Services')) {
+        # Services are changed through their registry Start value so the exact original can be restored.
+        $startValues = @{ Automatic = 2; Manual = 3; Disabled = 4 }
+        foreach ($svc in @($Tweak.Services)) {
+            $svcPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$($svc.Name)"
+            if (-not (Test-Path $svcPath)) { continue }   # service not present on this Windows edition
+            $plan += @{ Path = $svcPath; Name = 'Start'; Type = 'DWord'; Value = $startValues[$svc.StartupType] }
+        }
+    }
+    return ,$plan
+}
+
+function Invoke-LexTweak {
+    # Applies one tweak definition (see Tweaks.ps1). Saves original values first.
+    param([Parameter(Mandatory)][hashtable]$Tweak, [switch]$DryRun)
+
+    $id = $Tweak.Id
+    if (Test-LexTweakApplied $id) { Write-LexLog "$($Tweak.Name): already applied, skipping."; return $true }
+
+    if ($Tweak.ContainsKey('Condition') -and $Tweak.Condition) {
+        $reason = & $Tweak.Condition
+        if ($reason) { Write-LexLog "$($Tweak.Name): skipped ($reason)." 'Warn'; return $false }
+    }
+
+    $registry = Get-LexTweakRegistryPlan -Tweak $Tweak
+
+    if ($DryRun) {
+        Write-LexLog "[dry run] $($Tweak.Name)"
+        foreach ($r in $registry) { Write-LexLog ("    set {0}\{1} = {2} ({3})" -f $r.Path, $r.Name, $r.Value, $r.Type) }
+        if ($Tweak.ContainsKey('Apply')) { Write-LexLog "    runs a command (see src\Tweaks.ps1, id '$id')" }
+        return $true
+    }
+
+    $record = @{ AppliedAt = (Get-Date).ToString('o'); Registry = @(); Data = $null }
+    try {
+        foreach ($r in $registry) {
+            $record.Registry += ,(Get-LexRegistryValue -Path $r.Path -Name $r.Name)
+            Set-LexRegistryValue -Path $r.Path -Name $r.Name -Type $r.Type -Value $r.Value
+        }
+        if ($Tweak.ContainsKey('Apply') -and $Tweak.Apply) {
+            $record.Data = & $Tweak.Apply
+        }
+    } catch {
+        Write-LexLog "$($Tweak.Name): failed ($($_.Exception.Message)). Rolling back this tweak." 'Error'
+        $saved = @($record.Registry)
+        [array]::Reverse($saved)
+        foreach ($s in $saved) {
+            try { Restore-LexRegistryValue -Saved $s } catch { }
+        }
+        return $false
+    }
+
+    $script:State.Applied[$id] = $record
+    Save-LexState
+    Write-LexLog "$($Tweak.Name): applied." 'Ok'
+    return $true
+}
+
+function Undo-LexTweak {
+    param([Parameter(Mandatory)][string]$Id, [hashtable]$Tweak)
+    if (-not (Test-LexTweakApplied $Id)) { return $true }
+    $record = $script:State.Applied[$Id]
+    $name = $Id
+    if ($Tweak) { $name = $Tweak.Name }
+
+    $ok = $true
+    if ($Tweak -and $Tweak.ContainsKey('Revert') -and $Tweak.Revert) {
+        try { & $Tweak.Revert $record.Data } catch { $ok = $false; Write-LexLog "${name}: revert command failed ($($_.Exception.Message))." 'Error' }
+    }
+    $saved = @()
+    if ($record.ContainsKey('Registry') -and $record.Registry) { $saved = @($record.Registry) }
+    [array]::Reverse($saved)
+    foreach ($s in $saved) {
+        try { Restore-LexRegistryValue -Saved $s } catch { $ok = $false; Write-LexLog "${name}: could not restore $($s.Path)\$($s.Name) ($($_.Exception.Message))." 'Error' }
+    }
+
+    if ($ok) {
+        $script:State.Applied.Remove($Id)
+        Save-LexState
+        Write-LexLog "${name}: reverted." 'Ok'
+    }
+    return $ok
+}
+
+function New-LexRestorePoint {
+    param([string]$Description = 'Lex OS - before tweaks')
+    if (-not (Get-Command Checkpoint-Computer -ErrorAction SilentlyContinue)) {
+        Write-LexLog 'Restore points need Windows PowerShell 5.1 (use Start-LexOS.cmd). Skipping.' 'Warn'
+        return $false
+    }
+    try {
+        Enable-ComputerRestore -Drive "$($env:SystemDrive)\" -ErrorAction SilentlyContinue
+        # Windows only allows one restore point per 24h unless this is set to 0.
+        $freqKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
+        $old = Get-LexRegistryValue -Path $freqKey -Name 'SystemRestorePointCreationFrequency'
+        Set-LexRegistryValue -Path $freqKey -Name 'SystemRestorePointCreationFrequency' -Type DWord -Value 0
+        try {
+            Checkpoint-Computer -Description $Description -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop
+        } finally {
+            Restore-LexRegistryValue -Saved $old
+        }
+        Write-LexLog 'System restore point created.' 'Ok'
+        return $true
+    } catch {
+        Write-LexLog "Could not create a restore point ($($_.Exception.Message)). Lex OS can still undo its own changes." 'Warn'
+        return $false
+    }
+}
+
+function Get-LexAppliedIds { return @($script:State.Applied.Keys) }
+
+Export-ModuleMember -Function Initialize-LexOS, Write-LexLog, Test-LexAdmin, Test-LexTweakApplied,
+    Invoke-LexTweak, Undo-LexTweak, New-LexRestorePoint, Get-LexAppliedIds, Get-LexTweakRegistryPlan,
+    Get-LexRegistryValue, Set-LexRegistryValue, Restore-LexRegistryValue
