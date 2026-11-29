@@ -21,7 +21,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Menu', 'List', 'Apply', 'Revert', 'Check', 'FixAntiCheat', 'FixStore')][string]$Action = 'Menu',
+    [ValidateSet('Menu', 'List', 'Apply', 'Revert', 'Check', 'FixAntiCheat', 'FixStore', 'ClearShaderCache')][string]$Action = 'Menu',
     [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Max')][string]$Preset = 'Extreme',
     [string[]]$Ids,
     [switch]$DryRun,
@@ -226,6 +226,21 @@ function Repair-StoreXbox {
     Write-LexLog 'Store and Xbox repair done. Restart, open the Xbox app once (it reinstalls Gaming Services if needed), then run menu 7.' 'Ok'
 }
 
+function Clear-ShaderCache {
+    # GPU shader caches: safe to delete (games rebuild them); worth doing after a GPU driver update.
+    $dirs = @("$env:LOCALAPPDATA\NVIDIA\DXCache", "$env:LOCALAPPDATA\NVIDIA\GLCache", "$env:LOCALAPPDATA\NVIDIA Corporation\NV_Cache",
+              "$env:ProgramData\NVIDIA Corporation\NV_Cache", "$env:LOCALAPPDATA\D3DSCache", "$env:LOCALAPPDATA\AMD\DxCache",
+              "$env:LOCALAPPDATA\AMD\DxcCache", "$env:LOCALAPPDATA\AMD\GLCache", "$env:LOCALAPPDATA\AMD\VkCache")
+    $freed = 0L
+    foreach ($d in $dirs) {
+        if (-not (Test-Path -LiteralPath $d)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $d -Recurse -File -Force -ErrorAction SilentlyContinue)) {
+            try { $len = $f.Length; Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop; $freed += $len } catch { }   # in-use files are skipped
+        }
+    }
+    Write-LexLog ("Shader caches cleared ({0:N0} MB). The first launch of each game rebuilds them (play a minute before benchmarking)." -f ($freed / 1MB)) 'Ok'
+}
+
 function Read-Choice([string]$Prompt) { Write-Host $Prompt -NoNewline -ForegroundColor White; return "$(Read-Host)".Trim() }
 
 function Wait-Enter { Write-Host ''; Read-Host '  Press Enter to go back' | Out-Null }
@@ -268,6 +283,7 @@ function Show-Menu {
         Write-Host '  T  LexTune      test experimental tweaks one by one, keep only the ones that win on this PC'
         Write-Host '  8  MAX          Experimental + Memory Integrity/hypervisor off. Breaks FACEIT, may break Valorant' -ForegroundColor Magenta
         Write-Host '  9  Fix Microsoft Store and Xbox'
+        Write-Host '  C  Clear GPU shader caches (do this after a GPU driver update)'
         Write-Host '  Q  Quit'
         Write-Host ''
         switch ((Read-Choice '  Choose: ').ToUpper()) {
@@ -300,6 +316,7 @@ function Show-Menu {
                 Wait-Enter
             }
             '9' { Show-Header; Repair-StoreXbox; Wait-Enter }
+            'C' { Show-Header; Clear-ShaderCache; Wait-Enter }
             'X' { Show-Header; Invoke-TweakSet (Get-PresetTweaks 'Experimental'); Wait-Enter }
             'T' {
                 try { & (Join-Path $PSScriptRoot 'bench\LexTune.ps1') }
@@ -344,6 +361,7 @@ switch ($Action) {
     }
     'FixAntiCheat' { Repair-AntiCheat }
     'FixStore' { Repair-StoreXbox }
+    'ClearShaderCache' { Clear-ShaderCache }
     'Revert' {
         if ($Ids) { foreach ($id in $Ids) { Undo-LexTweak -Id $id -Tweak (Get-TweakById $id) | Out-Null } }
         else { Undo-All }

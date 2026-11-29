@@ -73,6 +73,9 @@ function Get-FrameTimes {
     $style = [Globalization.NumberStyles]::Float
     $frames = New-Object System.Collections.Generic.List[double]
     $lat = New-Object System.Collections.Generic.List[double]
+    # Displayed frame pacing (what reaches the screen): catches G-SYNC/capped microstutter that present timing hides.
+    $dispCol = @('MsBetweenDisplayChange') | Where-Object { $cols -contains $_ } | Select-Object -First 1
+    $disp = New-Object System.Collections.Generic.List[double]
     $carry = 0.0
     foreach ($r in $rows) {
         $v = 0.0
@@ -87,6 +90,10 @@ function Get-FrameTimes {
             }
         }
         if ($ok) { $frames.Add($v + $carry); $carry = 0.0 }
+        if ($dispCol) {
+            $dv = 0.0
+            if ([double]::TryParse([string]$r.$dispCol, $style, $culture, [ref]$dv) -and $dv -gt 0) { $disp.Add($dv) }
+        }
         if ($latCol) {
             $l = 0.0
             if ([double]::TryParse([string]$r.$latCol, $style, $culture, [ref]$l) -and $l -gt 0) { $lat.Add($l) }
@@ -104,7 +111,7 @@ function Get-FrameTimes {
         # MsPCLatency is all NA without Reflex; fall back to the next column that has data.
         $label = $latLabel[$latCol]
     }
-    return @{ Frames = $frames.ToArray(); Latency = $lat.ToArray(); Column = $ftCol; LatencyColumn = $label; GeneratedFrames = $generated; ComposedPct = $composed }
+    return @{ Frames = $frames.ToArray(); Latency = $lat.ToArray(); Column = $ftCol; LatencyColumn = $label; GeneratedFrames = $generated; ComposedPct = $composed; Displayed = $disp.ToArray() }
 }
 
 function Get-QuantileR8 {
@@ -247,6 +254,9 @@ function Show-Stats {
     if ($Result.GeneratedFrames -gt 0) {
         Write-Host "  Frame generation detected: $($Result.GeneratedFrames) generated frames were left out (numbers are real frames only)." -ForegroundColor Yellow
     }
+    if ($Result.Displayed) {
+        Write-Host ("  Displayed: avg {0} fps, 1% low {1}, 0.1% low {2}  (frame pacing on screen)" -f $Result.Displayed.AvgFps, $Result.Displayed.Low1, $Result.Displayed.Low01) -ForegroundColor Gray
+    }
     if ($Result.ComposedPct -ge 20) {
         Write-Host "  $($Result.ComposedPct)% of frames went through the desktop compositor (Composed), not independent flip: use fullscreen or close overlays for lower latency." -ForegroundColor Yellow
     }
@@ -323,6 +333,10 @@ function New-Result {
         if ($c.Latency.Count -gt 0) { $allLat.AddRange([double[]]$c.Latency) }
         $runs += ,(Get-FrameStats -Frames $c.Frames -Latency $c.Latency)
     }
+    $allDisp = New-Object System.Collections.Generic.List[double]
+    foreach ($c in $Captures) { if ($c.ContainsKey('Displayed') -and $c.Displayed.Count -gt 0) { $allDisp.AddRange([double[]]$c.Displayed) } }
+    $dispStats = $null
+    if ($allDisp.Count -ge 100) { $dispStats = Get-FrameStats -Frames $allDisp.ToArray() }
     return [ordered]@{
         Tool   = 'LexBench 0.2'
         Label  = $RunLabel
@@ -330,6 +344,7 @@ function New-Result {
         LatencyMetric   = @($Captures | ForEach-Object { $_.LatencyColumn } | Where-Object { $_ } | Select-Object -First 1) -join ''
         GeneratedFrames = [int](@($Captures | ForEach-Object { $_.GeneratedFrames } | Measure-Object -Sum).Sum)
         ComposedPct     = [int](@($Captures | ForEach-Object { $_.ComposedPct } | Measure-Object -Maximum).Maximum)
+        Displayed       = $dispStats
         PresentMon      = $script:PresentMonName
         Game   = $GameName
         Date   = (Get-Date).ToUniversalTime().ToString('o')

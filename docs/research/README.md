@@ -31,9 +31,10 @@ secondary source, the report says so and marks its confidence.
 |---|---|---|---|
 | A | Hardcore latency community (Calypto, BoringBoredom, FR33THY, Duckleeng, PC-Tuning scripts, GoInterruptPolicy/TimerResolution issues, LDAT measurements) | 64 | [round2/A-latency.md](round2/A-latency.md) |
 | B | Enthusiast forums (Level1Techs, AnandTech, HardForum, Overclockers UK, NTLite, NVIDIA dev forums, Microsoft Q&A, Bitsum...) | 61 | [round2/B-forums.md](round2/B-forums.md) |
-| C | Reddit and competitive communities | (see file when finished) | round2/C-reddit.md |
+| C | Reddit and competitive communities (read through the Arctic Shift Reddit archive) | 79 | [round2/C-reddit.md](round2/C-reddit.md) |
 | D | Network stack, NIC drivers, bufferbloat, netcode | 90 | [round2/D-network.md](round2/D-network.md) |
 | E | Zen 5 X3D + RTX 50 platform internals, BIOS | 60 | [round2/E-platform.md](round2/E-platform.md) |
+| | **Round 2 total** | **354** | |
 
 Many big forums (overclock.net, Guru3D, Blur Busters, TechPowerUp, ElevenForum) block automated reading and
 are not counted; snippets from them were only used as leads.
@@ -45,4 +46,5 @@ are not counted; snippets from them were only used as leads.
 - **Added**: overlay stutter fix for Discord/Chromium (`OverlayMinFPS=0`), network defaults repair (auto-tuning, RSS), game traffic QoS (DSCP 46), Wi-Fi Maximum Performance in the power plan, NIC selective suspend off and receive buffers raised.
 - **New checks**: NVIDIA driver vs Windows update (34 vs 72 FPS measured below 581.94), page file off, dual-CCD X3D readiness, HAGS, leftover MPO kill switch, Windows mouse-stutter update, leftover boot timer overrides (forced HPET measured ~5x worse 99th-percentile frame times), RWEverything driver (anti-cheat block risk).
 - **LexBench**: flags captures that went through the desktop compositor instead of independent flip.
+- **From Reddit**: monitoring-app warning (Afterburner power monitoring 104 vs 153 fps), 25H2 MPO kill-switch check, lost GPU interrupt pin check, shader cache cleaner (menu C), LexBench displayed-frame pacing, G-SYNC cap formula and more game settings.
 - **Docs**: BIOS guide round-2 corrections (AGESA 1.2.7.1, stock PBO limits + CoreCycler, judge by score not clock), Reflex / frame generation / frame limiter / mouse polling guidance, network and router guide.

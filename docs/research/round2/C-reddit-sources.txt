@@ -1,0 +1,104 @@
+# C - Reddit / competitive communities. Sources ACTUALLY opened (none appear in docs/research/*-sources.txt).
+# Reddit blocks this environment (old.reddit, www.reddit .json, WebFetch all refused). Threads were read in full (post + comment tree)
+# through the Arctic Shift Reddit archive API (arctic-shift.photon-reddit.com/api/posts/ids and /api/comments/tree); canonical URLs below.
+
+## Reddit threads with usable content
+https://www.reddit.com/r/AMDHelp/comments/1hkt1ul/9800x3d_isnt_using_the_3d_vcache_core/
+https://www.reddit.com/r/AMDHelp/comments/1o93sj0/do_we_not_actually_need_to_have_game_bar/
+https://www.reddit.com/r/AMDHelp/comments/1pqj155/disable_mpo_windows_11_25h2_solution/
+https://www.reddit.com/r/AMDHelp/comments/1rkqx7w/disabling_mpo_in_25h2_w_rx9070xt_psa/
+https://www.reddit.com/r/AMDHelp/comments/1x4qeph/dpc_latency_guide_733_µs_to_116_µs_1_hour_10/
+https://www.reddit.com/r/AMDHelp/comments/1xftkl4/9800x3d_hitting_95c_issue_finally_fixed/
+https://www.reddit.com/r/Amd/comments/1f4wxun/hardware_canucks_the_massive_performance_increase/
+https://www.reddit.com/r/Amd/comments/1f71cid/windows_11_24h2_23h2_update_how_big_is_the/
+https://www.reddit.com/r/Amd/comments/1fums7b/psa_disabling_memory_integrity_in_windows_11_24h2/
+https://www.reddit.com/r/Amd/comments/1gcdb6s/gigabyte_x3d_turbo_mode_test_falls_short_of/
+https://www.reddit.com/r/Amd/comments/1qfwu2q/asus_800series_boards_are_killing_ryzen_7_9800x3d/
+https://www.reddit.com/r/Amd/comments/1qkxznk/amd_claims_ddr54800_is_within_1_fps_difference_of/
+https://www.reddit.com/r/Amd/comments/1xdibl8/amd_ryzen_chipset_driver_release_notes_809281124/
+https://www.reddit.com/r/CODWarzone/comments/1xrgka5/mw4_massive_fps_drops_this_helped_me_a_lot_5900x/
+https://www.reddit.com/r/CODWarzone/comments/1xswu3o/solved_stutters_fps_drops_on_pc/
+https://www.reddit.com/r/CODWarzone/comments/1y26a24/after_2_weeks_i_managed_to_find_out_all_issues/
+https://www.reddit.com/r/FACEITcom/comments/1ulgdna/the_ac_wont_run_because_memory_integrity_is/
+https://www.reddit.com/r/FACEITcom/comments/1uyfgw3/out_of_nowhere_had_to_activate_memory_integrity/
+https://www.reddit.com/r/FACEITcom/comments/1v5wlim/update_to_this_solution_has_been_found_check/
+https://www.reddit.com/r/FACEITcom/comments/1wf30rw/is_memory_integrity_really_tanking_your_fps/
+https://www.reddit.com/r/FACEITcom/comments/1xfpgpr/core_isolationmemory_integrity_cause_input_lag/
+https://www.reddit.com/r/FACEITcom/comments/1xkucsf/memory_integrity_is_killing_my_cs2_performance/
+https://www.reddit.com/r/FortNiteBR/comments/1j1pv56/fortnite_high_cpu_usage_stuttering_fix_for_dx12/
+https://www.reddit.com/r/FortniteCompetitive/comments/1mj6ikw/dx12_performance_mode_launching_tomorrow/
+https://www.reddit.com/r/FortniteCompetitive/comments/1n942ok/the_new_performance_mode_was_an_welcoming_change/
+https://www.reddit.com/r/GlobalOffensive/comments/1icvaqk/hidden_launch_options_for_rawinput_enabledisable/
+https://www.reddit.com/r/GlobalOffensive/comments/1jnibn5/average_fps_has_decreased_by_29_since_december/
+https://www.reddit.com/r/GlobalOffensive/comments/1n0f4gq/new_hidden_launch_options_to_emulate_rawinput_0/
+https://www.reddit.com/r/GlobalOffensive/comments/1r2k09r/any_launch_options_worth_using_in_2026/
+https://www.reddit.com/r/MouseReview/comments/1rkmwxb/polling_rate_test/
+https://www.reddit.com/r/MouseReview/comments/1rqm3cj/in_my_experience_the_8k_polling_rate_push_is_the/
+https://www.reddit.com/r/MouseReview/comments/1s4suaq/8k_polling_rate_is_mostly_placebo_for_the_average/
+https://www.reddit.com/r/MouseReview/comments/1se1pva/8k_polling_analysis_by_igorlabs/
+https://www.reddit.com/r/OptimizedGaming/comments/1dr35y0/which_windows_1011_power_plan_should_you_pick_for/
+https://www.reddit.com/r/OptimizedGaming/comments/1i2de1p/psa_dont_use_rtsschange_your_rtss_framerate/
+https://www.reddit.com/r/OptimizedGaming/comments/1n6g8ii/finally_achieved_ultralow_latency/
+https://www.reddit.com/r/OptimizedGaming/comments/1upgcp9/i_was_today_years_old_when_i_learned_that_frame/
+https://www.reddit.com/r/OptimizedGaming/comments/1vm8cr1/rabbit_hole_of_optimization_fse_fso_mpo_on_or_off/
+https://www.reddit.com/r/OptimizedGaming/comments/1vwcjkb/gsync_microstutter_when_fps_is_capped_despite/
+https://www.reddit.com/r/OptimizedGaming/comments/1w33sl7/so_does_nvidia_reflex_conflict_with_hags_hardware/
+https://www.reddit.com/r/OptimizedGaming/comments/1w754jb/i_built_a_lowlatency_tuner_for_the_realtek/
+https://www.reddit.com/r/OptimizedGaming/comments/1wj429m/does_reflex_on_enable_frame_limiter_eliminate_all/
+https://www.reddit.com/r/OptimizedGaming/comments/1xwexoi/mw4_warzone_pc_performance_guide_with_comparisons/
+https://www.reddit.com/r/OptimizedGaming/comments/qw22sb/optimization_information_guide/
+https://www.reddit.com/r/Rainbow6/comments/1rm21mx/game_freezes_on_this_frame_when_starting_and_i/
+https://www.reddit.com/r/Rainbow6/comments/1rouoj1/frame_drops_randomly_in_game/
+https://www.reddit.com/r/VALORANT/comments/1mghrhm/anyone_else_got_decent_fps_gains_after_the_ue5/
+https://www.reddit.com/r/VALORANT/comments/1mj4vrv/unreal_engine_5_doesnt_have_to_equal_bad/
+https://www.reddit.com/r/VALORANT/comments/1mxgdv6/crossair_downgrades_your_fps_after_ue5/
+https://www.reddit.com/r/VALORANT/comments/1rg2gvg/any_high_ranks_cap_fps/
+https://www.reddit.com/r/ValorantTechSupport/comments/1guv56o/van_185_error_in_valorant/
+https://www.reddit.com/r/ValorantTechSupport/comments/1l7arlj/van_1067_occurring_after_roughly_57_mins/
+https://www.reddit.com/r/apexlegends/comments/1w4ljsh/after_years_of_regularly_finetuning_my_pc_i/
+https://www.reddit.com/r/cs2/comments/1fp82r0/anyone_uses_vulkan_over_dx11/
+https://www.reddit.com/r/cs2/comments/1qt5sw8/cs2_extensive_settings_benchmark_testing/
+https://www.reddit.com/r/cs2/comments/1sz99f8/rtx_5080_ag2_dx11_feeling_degraded_with_each/
+https://www.reddit.com/r/nvidia/comments/1hfqufu/we_tested_the_nvidia_app_performance_problems/
+https://www.reddit.com/r/nvidia/comments/1kinyik/nvidia_driver_causing_cpu_performance_drop_and/
+https://www.reddit.com/r/nvidia/comments/1q0t63x/aspect_ratio_vs_fullscreen_vs_no_scaling_vs/
+https://www.reddit.com/r/nvidia/comments/1qivhcp/2026_fresh_look_at_the_nvidia_low_latency_mode/
+https://www.reddit.com/r/nvidia/comments/1rhmqsh/when_you_have_vsync_on_lowlatency_mode_ultra/
+https://www.reddit.com/r/nvidia/comments/1sck3kx/has_mfg_latency_reduced/
+https://www.reddit.com/r/nvidia/comments/1tfv78i/solidarity_about_vsyncgsynclow_latency_mode_fps/
+https://www.reddit.com/r/overclocking/comments/1hloa7u/9800x3d_losing_fpsmicrostuttering_turn_off_gpu/
+https://www.reddit.com/r/overclocking/comments/1mzuhib/9800x3d_pbo_feels_pointless_vs_allcore_oc/
+https://www.reddit.com/r/overclocking/comments/1px7x3t/everybodys_chasing_max_clocks_while_im_chasing/
+https://www.reddit.com/r/overclocking/comments/1t3jpgu/ddr5_4400cl24_111_9800x3d_game_benchmark_results/
+https://www.reddit.com/r/overclocking/comments/1v8wu48/9850x3d9800x3d_oc_comparison_in_a_cpulimited/
+
+## Non-Reddit sources (opened directly)
+https://www.igorslab.de/en/latencies-and-marketing-why-in-the-end-only-end-to-end-matters-and-why-8k-polling-is-often-smaller-in-practice-than-advertised/
+https://www.windowslatest.com/2026/10/14/microsoft-admits-a-windows-11-bug-is-causing-stutter-in-games-and-its-not-your-mouse-or-drivers-fault/
+https://wccftech.com/how-fps-limiters-impact-gameplay-a-guide/
+https://prosettings.net/lists/cs2/
+https://prosettings.net/lists/valorant/
+https://prosettings.net/lists/fortnite/
+https://turbosmurfs.gg/article/best-cs2-mouse-settings
+https://steamdb.com/en/articles/cs2-best-settings-for-competitive
+https://raw.githubusercontent.com/DominicKlmNL/apex-legends-config/main/README.md
+https://raw.githubusercontent.com/DominicKlmNL/apex-legends-config/main/launchoptions-steam.md
+https://raw.githubusercontent.com/AveYo/Gaming/main/clear_shader_cache.bat
+https://www.nvidia.com/el-gr/geforce/release-notes/NVAPP/11_0_2/Web/nvapp-v11_0_2-web-release-highlights/  (opened; did not contain the Game Filters note)
+
+## Opened but removed by moderators / empty (no usable content; not counted)
+https://www.reddit.com/r/VALORANT/comments/1kbjrl1/core_isolation_taking_too_much_performance/
+https://www.reddit.com/r/GlobalOffensive/comments/1n0sjsy/since_were_talking_fps_using_process_lasso_on_a/
+https://www.reddit.com/r/GlobalOffensive/comments/1p3nhe0/reflex_enabled_enabledboost_and_hags_together/
+https://www.reddit.com/r/OptimizedGaming/comments/1tuhr8p/stop_ruining_your_pc_with_magic_registry_edits/
+https://www.reddit.com/r/OptimizedGaming/comments/1x4qiwf/dpc_latency_guide_733_µs_to_116_µs_1_hour_10/
+https://www.reddit.com/r/FACEITcom/comments/1xaoemj/memory_integrity_vs_hidusbf_controller_overclock/
+https://www.reddit.com/r/OptimizedGaming/comments/1xgbvpm/tested_2_common_windows_11_fps_tweaks_on_an_rtx/
+https://www.reddit.com/r/FortniteCompetitive/comments/1xpltg6/fortnite_1_fps_drops_every_59_seconds/
+https://www.reddit.com/r/FortniteCompetitive/comments/1w70o24/i_diagnosed_my_fortnite_stutter_with_tracing/
+https://www.reddit.com/r/FortniteCompetitive/comments/1w5aqax/240_fps_can_still_feel_bad_in_fortnite_if_the/
+https://www.reddit.com/r/FortniteCompetitive/comments/1j1r9m8/fortnite_high_cpu_usage_stuttering_fix_for_dx12/
+https://www.reddit.com/r/OptimizedGaming/comments/1x9vdvy/tested_50_windows_latency_tweaks_for_cs2_1_fps/
+
+## Tried, blocked (not counted)
+https://old.reddit.com/r/OptimizedGaming/wiki/index (blocked), https://www.reddit.com/*.json (403), https://api.pullpush.io (rate-limit refusal), https://forums.ea.com/discussions/battlefield-6-technical-issues-en/mouse-stutter-125-hz-polling-rate-cause-has-been-found-devs-please-read-/13039017 (403), https://blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/14/ (403), https://prosettings.net/blog/cs2-best-settings/ (404), https://www.tomshardware.com/pc-components/gpus/we-tested-nvidia-app-performance-problems-games-run-up-to-15-percent-slower-with-the-app (body not returned)

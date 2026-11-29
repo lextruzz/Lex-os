@@ -118,6 +118,33 @@ function Get-LexCompatibility {
     if ($dwm -and ($dwm.PSObject.Properties.Name -contains 'OverlayTestMode') -and $dwm.OverlayTestMode -eq 5) {
         Add-Row 'Performance' 'Multi-plane overlay' 'WARN' 'Disabled by another tweak tool (OverlayTestMode=5). Borderless games lose independent flip: delete that value and restart.'
     }
+    if ($gd -and ($gd.PSObject.Properties.Name -contains 'DisableOverlays') -and $gd.DisableOverlays -eq 1) {
+        Add-Row 'Performance' 'Multi-plane overlay' 'WARN' 'Disabled (GraphicsDrivers\DisableOverlays=1, the 25H2 method). Breaks FreeSync and independent flip: delete that value and restart.'
+    }
+    # Hardware-polling apps (sensor reads stall the CPU/GPU; Afterburner power monitoring measured 104 vs 153 fps)
+    $pollers = @{ 'MSIAfterburner' = 'MSI Afterburner (turn off GPU power monitoring)'; 'HWiNFO64' = 'HWiNFO'; 'HWiNFO32' = 'HWiNFO'
+                  'iCUE' = 'Corsair iCUE'; 'ArmouryCrate' = 'ASUS Armoury Crate'; 'LightingService' = 'ASUS Aura lighting'
+                  'MSI.CentralServer' = 'MSI Center / Mystic Light'; 'L-Connect 3' = 'Lian Li L-Connect'; 'AMDRSSrcExt' = 'AMD Software overlay helper' }
+    $running = @()
+    foreach ($pn in $pollers.Keys) { if (Get-Process -Name $pn -ErrorAction SilentlyContinue) { $running += $pollers[$pn] } }
+    if ($running.Count -gt 0) {
+        Add-Row 'Performance' 'Monitoring apps running' 'WARN' ((($running | Select-Object -Unique) -join ', ') + ' poll hardware sensors and can cost FPS; close them while gaming.')
+    }
+    # GPU interrupt pin silently reset by a GPU driver reinstall
+    $lexState = Join-Path $env:ProgramData 'LexOS\state.json'
+    if (Test-Path $lexState) {
+        try {
+            $ls = Get-Content $lexState -Raw | ConvertFrom-Json
+            if ($ls.Applied -and ($ls.Applied.PSObject.Properties.Name -contains 'irq-affinity')) {
+                $pinned = $false
+                foreach ($d in @(Get-PnpDevice -PresentOnly -Class Display -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'PCI\*' })) {
+                    $ap = Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Enum\$($d.InstanceId)\Device Parameters\Interrupt Management\Affinity Policy" -ErrorAction SilentlyContinue
+                    if ($ap -and ($ap.PSObject.Properties.Name -contains 'DevicePolicy') -and $ap.DevicePolicy -eq 4) { $pinned = $true }
+                }
+                if (-not $pinned) { Add-Row 'Performance' 'GPU interrupt pin' 'WARN' 'Lost (a GPU driver reinstall resets it). Undo and re-apply "GPU interrupts pinned" in menu 4.' }
+            }
+        } catch { }
+    }
     # Mouse stutter bug in 24H2/25H2/26H2 fixed by the October 2026 update (UBR 9711)
     $cv2 = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
     if ($cv2 -and ($cv2.PSObject.Properties.Name -contains 'UBR')) {
@@ -140,7 +167,7 @@ function Get-LexCompatibility {
         $vc = Get-Service -Name 'amd3dvcacheSvc' -ErrorAction SilentlyContinue
         if (-not $vc -or "$($vc.Status)" -ne 'Running') { Add-Row 'Performance' 'AMD V-Cache service' 'FAIL' 'Not running: install the latest AMD chipset driver so games run on the V-Cache cores.' }
         else { Add-Row 'Performance' 'AMD V-Cache service' 'OK' 'Running' }
-        if (-not (Get-AppxPackage -Name 'Microsoft.XboxGamingOverlay' -ErrorAction SilentlyContinue)) { Add-Row 'Performance' 'Game Bar (X3D steering)' 'FAIL' 'AMD uses Game Bar to detect games on dual-CCD X3D: reinstall Xbox Game Bar from the Store.' }
+        if (-not (Get-AppxPackage -Name 'Microsoft.XboxGamingOverlay' -ErrorAction SilentlyContinue)) { Add-Row 'Performance' 'Game Bar (X3D steering)' 'WARN' 'Not installed. AMD has used Game Bar to detect games on dual-CCD X3D: reinstall Xbox Game Bar from the Store to be safe.' }
         $gm = Get-ItemProperty 'HKCU:\Software\Microsoft\GameBar' -ErrorAction SilentlyContinue
         if ($gm -and ($gm.PSObject.Properties.Name -contains 'AutoGameModeEnabled') -and $gm.AutoGameModeEnabled -eq 0) { Add-Row 'Performance' 'Game Mode (X3D steering)' 'FAIL' 'Off: turn Game Mode on so AMD can send games to the V-Cache cores.' }
     }

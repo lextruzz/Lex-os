@@ -109,3 +109,34 @@ Don't use injection tools (Special K) in anti-cheat games.
 **Mouse polling and debounce** (Igor's Lab, NVIDIA LDAT): 1000 Hz minimum (125 Hz adds up to 3 ms);
 2000-4000 Hz only if the CPU has headroom; lowest stable debounce (going from 0 to 1 ms debounce cost
 0.9 ms at 1 kHz and 2.0 ms at 8 kHz). Plug the mouse straight into a motherboard USB port, not a hub.
+
+## More from the competitive communities (research round 2, Reddit; details in research/round2/C-reddit.md)
+
+**G-SYNC / FreeSync recipe** (measured lowest latency without tearing): G-SYNC on, V-Sync **On in the NVIDIA
+Control Panel** (off in game), Reflex On, and an FPS cap of `refresh - refresh^2 / 4096`
+(240 Hz -> 226, 165 Hz -> 158, 144 Hz -> 139). In Overwatch 2 that measured 7.5 ms vs 13.7 ms with an RTSS cap.
+Leave the GPU ~15-20% headroom under the cap. Competitive players far above the refresh rate can instead run
+uncapped with Reflex On + Boost.
+
+**Limiters:** in-game cap or NVIDIA driver cap; if you use RTSS, set it to its "NVIDIA Reflex" limiter mode,
+not the default. Never Special K in online games.
+
+**NVIDIA app:** turn off Game Filters and Photo Mode (measured 72 vs 79 vs 83 fps).
+
+**Background apps:** close hardware-monitoring software while playing. MSI Afterburner with GPU power monitoring
+cost a 9800X3D 104 vs 153 fps in one game. Lex OS menu 7 warns when these are running.
+
+**After a GPU driver update:** Lex OS menu **C** clears shader caches; play a minute before benchmarking so they rebuild.
+
+**CS2:** repeatable test map: workshop `de_dust2_benchmark` (ID 3240880604). Most old launch options do nothing
+now. `-vulkan` is reportedly not allowed on FACEIT.
+
+**Valorant (Unreal Engine 5 since July 2025):** after each update, play one Deathmatch to build the shader cache
+before judging performance. VAN 1067 has been fixed for some players by removing an SD card / card reader.
+
+**Call of Duty:** `RendererWorkerCount` around physical cores minus 2, VRAM target 70-80%, Steam voice chat off.
+
+**Apex:** launch options `-dev -high +exec autoexec`; video settings live in `videoconfig.txt`.
+
+**FACEIT:** can force Memory Integrity on per account. Measured cost was small in one CapFrameX test; benchmark
+your own games before and after.
