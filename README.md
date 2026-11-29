@@ -5,6 +5,8 @@ games, and measures the result, all on top of a normal Windows install.
 
 > Status: **v0.1, untested on real hardware.** Test on your own PC before selling it.
 
+**First time? Follow [docs/INSTALL-GUIDE.md](docs/INSTALL-GUIDE.md) step by step.**
+
 ## Build Lex OS (one double-click)
 
 1. Download the official Windows 11 ISO from Microsoft (free): https://www.microsoft.com/software-download/windows11
