@@ -21,6 +21,7 @@ games, and measures the result, all on top of a normal Windows install.
 .\builder\Build-LexISO.ps1 -IsoPath D:\Win11_24H2_English_x64.iso
 .\builder\Build-LexISO.ps1 -IsoPath D:\Win11.iso -Edition 'Windows 11 Home' -FirstBootPreset Performance
 .\builder\Build-LexISO.ps1 -IsoPath D:\Win11.iso -LocalUser Lex          # local account, no Microsoft account
+.\builder\Build-LexISO.ps1 -IsoPath D:\Win11.iso -Experimental           # leaner image + Experimental preset (Valorant/FACEIT safe)
 .\builder\Build-LexISO.ps1 -IsoPath D:\Win11.iso -DisableDefender     # experimental
 ```
 
@@ -41,6 +42,7 @@ Disk selection in setup stays manual, so it never wipes a drive by itself.
 | `src/LexOS.Core.psm1` | The engine. Saves every original value before changing it, so everything can be undone. |
 | `src/Compat.ps1` | Game / Store / Xbox compatibility check and the one-click anti-cheat fix. |
 | `bench/LexBench.ps1` | Before/after benchmarks with PresentMon: avg FPS, 1% and 0.1% lows, latency. |
+| `bench/LexTune.ps1` | Auto-tuner (menu T): applies each Extreme/Experimental tweak, benchmarks it, keeps only the ones that beat run-to-run noise on this PC, resumes itself after restarts. |
 | `builder/Build-LexISO.ps1` | **Lex OS Image Builder**: turns the customer's own Windows 11 ISO into a stripped Lex OS installer. |
 | `docs/COMPATIBILITY.md` | Which games work and what anti-cheats need. |
 | `docs/BIOS-GUIDE.md` | BIOS/RAM tuning for 9850X3D/9800X3D + RTX 5080 (EXPO, PBO + Curve Optimizer, FCLK, subtimings, stability tests). |
@@ -56,7 +58,8 @@ Disk selection in setup stays manual, so it never wipes a drive by itself.
 | **EXTREME** (default) | Basic + Performance + timer resolution service (0.507 ms), NVIDIA low-latency profile, core unparking, MSI mode, fewer svchost processes, hard service cuts, unused devices off, fullscreen optimizations off, Defender real-time off (if Tamper Protection is off), Spectre off (older Intel only) | All work |
 | **Performance** | Basic + Defender game/shader-cache exclusions, network card latency tuning, Fault Tolerant Heap off, windowed-game flip model, device power saving off, power throttling off, telemetry tasks off, debloat, games at High priority | All work |
 | **Basic** | Clean Windows: gaming power plan, Game Mode, no background recording, telemetry/ads/widgets off, no peer-to-peer uploads, Edge not in background, Sticky Keys popup off | All work |
-| **MAX** (menu 8) | Extreme + Memory Integrity off, hypervisor/VBS off, and experimental tweaks (GPU locked at full clocks, GPU interrupt pinning) | FACEIT blocked, Valorant may refuse |
+| **EXPERIMENTAL** (menu X) | Extreme + aggressive/unproven tweaks (GPU locked at full clocks, GPU interrupt pinning, and more from research round 2). Verify per PC with **LexTune** | All work |
+| **MAX** (menu 8) | Experimental + Memory Integrity off and hypervisor/VBS off. Not for sale builds | FACEIT blocked, Valorant may refuse |
 
 Every tweak was checked against the research in [docs/research](docs/research) (381 sources). Tweaks
 that turned out to be placebo or harmful were removed or fixed: Win32PrioritySeparation (it's the

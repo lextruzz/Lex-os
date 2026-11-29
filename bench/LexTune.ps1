@@ -1,0 +1,234 @@
+<#
+.SYNOPSIS
+    LexTune - finds which Extreme/Experimental tweaks actually help on THIS PC.
+
+.DESCRIPTION
+    For each candidate tweak: apply it, restart if it needs one (LexTune resumes by itself after you
+    sign in), benchmark the same game scene with LexBench, and compare against the current best.
+    A tweak is kept only if it beats the run-to-run noise (better 1% lows or average FPS without
+    hurting the other); otherwise it is undone. The kept set is your tuned Lex OS for this hardware.
+
+    Before starting: apply the Performance preset (or Basic), close background apps, and pick a
+    repeatable scene (Fortnite replay, CS2 benchmark map, Valorant Range route).
+
+.EXAMPLE
+    .\LexTune.ps1 -Game FortniteClient-Win64-Shipping
+    .\LexTune.ps1 -Game cs2 -Candidates timer-service, cpu-idle-off, msi-mode
+    .\LexTune.ps1 -Reset          # forget an unfinished tuning session
+#>
+[CmdletBinding()]
+param(
+    [string]$Game,
+    [ValidateRange(2, 10)][int]$Runs = 3,
+    [ValidateRange(20, 600)][int]$Seconds = 60,
+    [string[]]$Candidates,
+    [switch]$Resume,
+    [switch]$Reset
+)
+
+$ErrorActionPreference = 'Stop'
+$Root      = Split-Path -Parent $PSScriptRoot
+$env:LEXOS_ROOT = $Root
+$LexOS     = Join-Path $Root 'LexOS.ps1'
+$Bench     = Join-Path $PSScriptRoot 'LexBench.ps1'
+$TuneDir   = Join-Path $env:ProgramData 'LexOS\tune'
+$StatePath = Join-Path $TuneDir 'state.json'
+$LexState  = Join-Path $env:ProgramData 'LexOS\state.json'
+$RunOnce   = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce'
+
+. (Join-Path $Root 'src\Tweaks.ps1')
+$Catalog = @(Get-LexTweaks)
+
+function Say([string]$t, [string]$c = 'Gray') { Write-Host "  $t" -ForegroundColor $c }
+
+function Get-Tweak([string]$Id) { return $Catalog | Where-Object { $_.Id -eq $Id } | Select-Object -First 1 }
+
+function Test-Applied([string]$Id) {
+    if (-not (Test-Path $LexState)) { return $false }
+    $s = Get-Content $LexState -Raw | ConvertFrom-Json
+    if (-not $s.Applied) { return $false }
+    return [bool]($s.Applied.PSObject.Properties.Name -contains $Id)
+}
+
+function Invoke-LexOS([string[]]$Arguments) {
+    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$LexOS`"") + $Arguments
+    $p = Start-Process -FilePath 'powershell.exe' -ArgumentList $argList -Wait -PassThru -NoNewWindow
+    return $p.ExitCode
+}
+
+function Save-State($s) {
+    if (-not (Test-Path $TuneDir)) { New-Item -ItemType Directory -Path $TuneDir -Force | Out-Null }
+    $s | ConvertTo-Json -Depth 8 | Set-Content -Path $StatePath -Encoding UTF8
+}
+
+function Read-State { return (Get-Content $StatePath -Raw | ConvertFrom-Json) }
+
+function Measure-Scene([string]$Label) {
+    $out = Join-Path $TuneDir ("{0}.json" -f ($Label -replace '[^A-Za-z0-9_-]', ''))
+    if (Test-Path $out) { Remove-Item $out -Force }
+    Write-Host ''
+    Say "Benchmark: $Label  (same scene as before, $Runs x $Seconds s)" 'Cyan'
+    & $Bench -Game $script:State.Game -Label $Label -Runs $Runs -Seconds $Seconds -ResultPath $out -NoCompare
+    if (-not (Test-Path $out)) { throw "LexBench did not produce a result for $Label" }
+    return $out
+}
+
+function Get-Spread($result) {
+    $avgs = @($result.Runs | ForEach-Object { [double]$_.AvgFps })
+    if ($avgs.Count -lt 2) { return 0.0 }
+    $m = ($avgs | Measure-Object -Average).Average
+    return ((($avgs | Measure-Object -Maximum).Maximum - ($avgs | Measure-Object -Minimum).Minimum) / $m * 100)
+}
+
+function Get-Pct([double]$From, [double]$To) {
+    if ($From -eq 0) { return 0.0 }
+    return ($To - $From) / $From * 100
+}
+
+function Compare-ToBest([string]$BestPath, [string]$NewPath) {
+    $a = Get-Content $BestPath -Raw | ConvertFrom-Json
+    $b = Get-Content $NewPath -Raw | ConvertFrom-Json
+    $dAvg   = Get-Pct $a.Total.AvgFps $b.Total.AvgFps
+    $dLow   = Get-Pct $a.Total.Low1 $b.Total.Low1
+    $dLow01 = Get-Pct $a.Total.Low01 $b.Total.Low01
+    # Noise floor: the bigger of 1.5% and the measured run-to-run spread of either capture.
+    $noise = [Math]::Max(1.5, [Math]::Max((Get-Spread $a), (Get-Spread $b)))
+    $keep = (($dLow -ge $noise -and $dAvg -ge -1.0) -or ($dAvg -ge $noise -and $dLow -ge -1.0))
+    return [pscustomobject]@{
+        Avg = [Math]::Round($dAvg, 1); Low1 = [Math]::Round($dLow, 1); Low01 = [Math]::Round($dLow01, 1)
+        Noise = [Math]::Round($noise, 1); Keep = $keep
+    }
+}
+
+function Request-Reboot([string]$Why) {
+    $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -NoExit -File `"$PSCommandPath`" -Resume"
+    New-ItemProperty -Path $RunOnce -Name 'LexTune' -PropertyType String -Value $cmd -Force | Out-Null
+    Write-Host ''
+    Say "$Why needs a restart. LexTune continues automatically after you sign in." 'Yellow'
+    Read-Host '  Save your work, then press Enter to restart' | Out-Null
+    Restart-Computer -Force
+    exit 0
+}
+
+function Add-Result($s, [string]$Id, [string]$Name, [string]$Decision, $Cmp) {
+    $r = [pscustomobject]@{ Id = $Id; Name = $Name; Decision = $Decision; Avg = $null; Low1 = $null; Low01 = $null }
+    if ($Cmp) { $r.Avg = $Cmp.Avg; $r.Low1 = $Cmp.Low1; $r.Low01 = $Cmp.Low01 }
+    $s.Results = @($s.Results) + $r
+}
+
+# ------------------------------------------------------------------ start / resume
+
+$me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run LexTune as administrator (Start-LexOS.cmd > T).' }
+
+if ($Reset) { Remove-Item $StatePath -Force -ErrorAction SilentlyContinue; Say 'Tuning session cleared.' 'Green'; return }
+
+Write-Host ''
+Write-Host '  LEXTUNE - keep only the tweaks that win on this PC' -ForegroundColor Cyan
+
+if ((Test-Path $StatePath) -and -not $Resume) {
+    if ("$(Read-Host '  An unfinished tuning session exists. Continue it? (y/n)')".Trim() -eq 'y') { $Resume = $true }
+    else { Remove-Item $StatePath -Force }
+}
+
+if ($Resume -and (Test-Path $StatePath)) {
+    $script:State = Read-State
+} else {
+    if (-not $Game) {
+        Say 'Game process name, e.g. FortniteClient-Win64-Shipping, cs2, VALORANT-Win64-Shipping' 'DarkGray'
+        $Game = "$(Read-Host '  Game')".Trim()
+    }
+    if (-not $Game) { Say 'No game entered.' 'Yellow'; return }
+    if (-not $Candidates) {
+        # Default: every Extreme/Experimental tweak that is not on yet and does not turn off security features.
+        $Candidates = @($Catalog | Where-Object {
+            ($_.Level -eq 'Extreme' -or $_.Level -eq 'Experimental') -and -not ($_.ContainsKey('Security') -and $_.Security) -and -not (Test-Applied $_.Id)
+        } | ForEach-Object { $_.Id })
+    }
+    $Candidates = @($Candidates | Where-Object { Get-Tweak $_ })
+    if ($Candidates.Count -eq 0) { Say 'Nothing to test: all candidate tweaks are already on.' 'Yellow'; return }
+    Say ("Will test {0} tweak(s): {1}" -f $Candidates.Count, ($Candidates -join ', '))
+    Say "Each test is $Runs runs x $Seconds s in the same scene. Tweaks that need a restart will restart the PC." 'DarkGray'
+    if ("$(Read-Host '  Start? (y/n)')".Trim() -ne 'y') { return }
+    $script:State = [pscustomobject]@{
+        Game = ($Game -replace '\.exe$', ''); Queue = $Candidates; Index = 0
+        Best = $null; Phase = 'baseline'; Results = @()
+    }
+    Save-State $script:State
+}
+
+# ------------------------------------------------------------------ main loop
+
+while ($true) {
+    $s = $script:State
+    if ($s.Phase -eq 'baseline') {
+        $s.Best = Measure-Scene 'tune-baseline'
+        $s.Phase = 'apply'; Save-State $s
+        continue
+    }
+    $queue = @($s.Queue)
+    if ($s.Index -ge $queue.Count) { break }
+    $id = $queue[$s.Index]
+    $t = Get-Tweak $id
+
+    if ($s.Phase -eq 'apply') {
+        Write-Host ''
+        Say ("[{0}/{1}] Testing: {2}" -f ($s.Index + 1), $queue.Count, $t.Name) 'White'
+        Invoke-LexOS @('-Action', 'Apply', '-Ids', $id, '-Force', '-NoRestorePoint') | Out-Null
+        if (-not (Test-Applied $id)) {
+            Say 'Skipped (not applicable on this PC; see the message above).' 'Yellow'
+            Add-Result $s $id $t.Name 'skipped' $null
+            $s.Index++; Save-State $s; continue
+        }
+        $s.Phase = 'measure'; Save-State $s
+        if ($t.Reboot) { Request-Reboot $t.Name }
+        continue
+    }
+
+    if ($s.Phase -eq 'measure') {
+        $res = Measure-Scene "tune-$id"
+        $cmp = Compare-ToBest $s.Best $res
+        $line = "Avg {0:+0.0;-0.0}%  1% low {1:+0.0;-0.0}%  0.1% low {2:+0.0;-0.0}%  (noise {3}%)" -f $cmp.Avg, $cmp.Low1, $cmp.Low01, $cmp.Noise
+        if ($cmp.Keep) {
+            Say "KEEP  $line" 'Green'
+            $s.Best = $res
+            Add-Result $s $id $t.Name 'kept' $cmp
+            $s.Index++; $s.Phase = 'apply'; Save-State $s
+            continue
+        }
+        Say "UNDO  $line" 'Red'
+        Invoke-LexOS @('-Action', 'Revert', '-Ids', $id) | Out-Null
+        Add-Result $s $id $t.Name 'undone' $cmp
+        $s.Index++; $s.Phase = 'apply'; Save-State $s
+        if ($t.Reboot) { Request-Reboot "Undoing $($t.Name)" }
+        continue
+    }
+    throw "Unknown LexTune phase '$($s.Phase)'. Run LexTune -Reset and start again."
+}
+
+# ------------------------------------------------------------------ report
+
+Remove-ItemProperty -Path $RunOnce -Name 'LexTune' -ErrorAction SilentlyContinue
+$s = $script:State
+Write-Host ''
+Write-Host '  LEXTUNE RESULTS' -ForegroundColor Cyan
+$colors = @{ kept = 'Green'; undone = 'Red'; skipped = 'DarkGray' }
+foreach ($r in @($s.Results)) {
+    $nums = ''
+    if ($null -ne $r.Avg) { $nums = "Avg {0:+0.0;-0.0}%  1% low {1:+0.0;-0.0}%" -f $r.Avg, $r.Low1 }
+    Write-Host ("  {0,-8} {1,-50} {2}" -f "$($r.Decision)".ToUpper(), $r.Name, $nums) -ForegroundColor $colors["$($r.Decision)"]
+}
+$base = Get-Content (Join-Path $TuneDir 'tune-baseline.json') -Raw | ConvertFrom-Json
+$best = Get-Content $s.Best -Raw | ConvertFrom-Json
+Write-Host ''
+Say ("Overall: Avg {0} -> {1} FPS, 1% low {2} -> {3} FPS" -f $base.Total.AvgFps, $best.Total.AvgFps, $base.Total.Low1, $best.Total.Low1) 'White'
+
+$resultsDir = Join-Path $PSScriptRoot 'results'
+if (-not (Test-Path $resultsDir)) { New-Item -ItemType Directory -Path $resultsDir -Force | Out-Null }
+$report = Join-Path $resultsDir ("lextune-{0}-{1}.json" -f $s.Game, (Get-Date -Format 'yyyyMMdd-HHmmss'))
+[pscustomobject]@{
+    Game = $s.Game; Date = (Get-Date).ToUniversalTime().ToString('o'); Results = @($s.Results)
+    Baseline = $base.Total; Final = $best.Total; System = $best.System
+} | ConvertTo-Json -Depth 8 | Set-Content -Path $report -Encoding UTF8
+Say "Report saved: $report" 'DarkGray'
+Remove-Item $StatePath -Force -ErrorAction SilentlyContinue

@@ -34,6 +34,7 @@
     .\Build-LexISO.ps1 -IsoPath D:\Downloads\Win11_24H2_English_x64.iso
     .\Build-LexISO.ps1 -IsoPath .\Win11.iso -Edition 'Windows 11 Home' -OutputIso D:\LexOS-Home.iso
     .\Build-LexISO.ps1 -IsoPath .\Win11.iso -LocalUser Lex          # local account, no password, no Microsoft account
+    .\Build-LexISO.ps1 -IsoPath .\Win11.iso -Experimental           # leaner image + Experimental preset (anti-cheat safe)
     .\Build-LexISO.ps1 -IsoPath .\Win11.iso -DisableDefender     # experimental, see notes
 #>
 [CmdletBinding()]
@@ -42,7 +43,8 @@ param(
     [string]$Edition = 'Windows 11 Pro',
     [string]$OutputIso = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'LexOS.iso'),
     [string]$WorkDir = "$env:SystemDrive\LexBuild",
-    [ValidateSet('Basic', 'Performance', 'Extreme', 'Max')][string]$FirstBootPreset = 'Extreme',
+    [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Max')][string]$FirstBootPreset = 'Extreme',
+    [switch]$Experimental,
     [string]$LocalUser,
     [Security.SecureString]$LocalPassword,
     [switch]$AllowDeviceEncryption,
@@ -52,6 +54,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
+if ($Experimental -and -not $PSBoundParameters.ContainsKey('FirstBootPreset')) { $FirstBootPreset = 'Experimental' }
 $IsoDir   = Join-Path $WorkDir 'iso'
 $MountDir = Join-Path $WorkDir 'mount'
 $script:Hives = @()
@@ -177,6 +180,7 @@ Write-Host '  LEX OS IMAGE BUILDER' -ForegroundColor Cyan
 Write-Host "  ISO:        $IsoPath"
 Write-Host "  Edition:    $Edition"
 Write-Host "  First boot: Lex OS $FirstBootPreset preset"
+if ($Experimental) { Write-Host '  Image:      EXPERIMENTAL (leaner: Paint, Media Player, Snipping Tool, speech/narrator voices, PDF printer, SSH client removed)' -ForegroundColor Cyan }
 Write-Host "  Output:     $OutputIso"
 if ($FirstBootPreset -eq 'Extreme') {
     Write-Host '  The Extreme preset turns OFF Spectre/Meltdown mitigations and (if Tamper Protection is off) Defender' -ForegroundColor Yellow
@@ -235,7 +239,7 @@ try {
         'Microsoft.GamingApp', 'Microsoft.XboxGamingOverlay', 'Microsoft.XboxGameOverlay', 'Microsoft.XboxIdentityProvider',
         'Microsoft.XboxSpeechToTextOverlay', 'Microsoft.Xbox.TCUI', 'Microsoft.GamingServices',
         'Microsoft.SecHealthUI', 'Microsoft.WindowsNotepad', 'Microsoft.WindowsCalculator', 'Microsoft.WindowsTerminal',
-        'Microsoft.Windows.Photos', 'Microsoft.Paint', 'Microsoft.ScreenSketch', 'Microsoft.ZuneMusic',
+        'Microsoft.Windows.Photos',
         'Microsoft.MicrosoftEdge.Stable', 'Microsoft.ApplicationCompatibilityEnhancements', 'Microsoft.GetHelp',
         'Microsoft.DolbyAudioExtensions',
         # Shell packages: normally system apps (never provisioned), listed here in case a build provisions them.
@@ -249,6 +253,8 @@ try {
                       'Microsoft.Services.Store', 'Microsoft.Winget', 'MicrosoftWindows.Client.')
     # Removed even though they match a keep prefix: Widgets.
     $forceRemove = @('MicrosoftWindows.Client.WebExperience')
+    # Standard builds keep Paint, Snipping Tool and Media Player; the experimental build drops them too.
+    if (-not $Experimental) { $keep += @('Microsoft.Paint', 'Microsoft.ScreenSketch', 'Microsoft.ZuneMusic') }
     foreach ($p in @(Get-AppxProvisionedPackage -Path $MountDir)) {
         $name = $p.DisplayName
         $isKept = ($keep -contains $name)
@@ -264,6 +270,7 @@ try {
     $capPrefixes = @('Browser.InternetExplorer', 'MathRecognizer', 'Microsoft.Windows.WordPad', 'App.StepsRecorder',
                      'Media.WindowsMediaPlayer', 'Microsoft.Windows.PowerShell.ISE', 'App.Support.QuickAssist',
                      'Print.Fax.Scan', 'Language.Handwriting', 'Language.OCR', 'Hello.Face', 'Microsoft.Wallpapers.Extended')
+    if ($Experimental) { $capPrefixes += @('Language.Speech', 'Language.TextToSpeech', 'OpenSSH.Client', 'Print.Management.Console', 'Microsoft.Windows.MSPaint') }
     # Never removed: DirectX.Configuration.Database (game GPU configs), OneCoreUAP.OneSync, Notepad, Wi-Fi/Ethernet drivers.
     foreach ($c in @(Get-WindowsCapability -Path $MountDir | Where-Object { "$($_.State)" -eq 'Installed' })) {
         $base = $c.Name.Split('~')[0]
@@ -273,7 +280,10 @@ try {
             catch { Warn "could not remove $($c.Name) ($($_.Exception.Message))" }
         }
     }
-    foreach ($f in @('Recall', 'MicrosoftWindowsPowerShellV2Root', 'MicrosoftWindowsPowerShellV2', 'WorkFolders-Client', 'Printing-XPSServices-Features')) {
+    $features = @('Recall', 'MicrosoftWindowsPowerShellV2Root', 'MicrosoftWindowsPowerShellV2', 'WorkFolders-Client', 'Printing-XPSServices-Features')
+    if ($Experimental) { $features += @('Printing-PrintToPDFServices-Features', 'SmbDirect', 'MSRDC-Infrastructure') }
+    # Never disabled: Hyper-V / VirtualMachinePlatform / HypervisorPlatform / Containers (FACEIT and Vanguard need VBS).
+    foreach ($f in $features) {
         $feat = Get-WindowsOptionalFeature -Path $MountDir -FeatureName $f -ErrorAction SilentlyContinue
         if ($feat -and "$($feat.State)" -eq 'Enabled') {
             try { Disable-WindowsOptionalFeature -Path $MountDir -FeatureName $f -ErrorAction Stop | Out-Null; Info "disabled $f" }

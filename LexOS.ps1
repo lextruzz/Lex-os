@@ -22,7 +22,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Menu', 'List', 'Apply', 'Revert', 'Check', 'FixAntiCheat', 'FixStore')][string]$Action = 'Menu',
-    [ValidateSet('Basic', 'Performance', 'Extreme', 'Max')][string]$Preset = 'Extreme',
+    [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Max')][string]$Preset = 'Extreme',
     [string[]]$Ids,
     [switch]$DryRun,
     [switch]$NoRestorePoint,
@@ -48,7 +48,8 @@ $AllTweaks = @()
 foreach ($c in $CategoryOrder) { $AllTweaks += @($catalog | Where-Object { $_.Category -eq $c }) }
 $AllTweaks += @($catalog | Where-Object { $CategoryOrder -notcontains $_.Category })
 $LevelsByPreset = @{ Basic = @('Basic'); Performance = @('Basic', 'Performance'); Extreme = @('Basic', 'Performance', 'Extreme')
-                    Max = @('Basic', 'Performance', 'Extreme', 'Max') }
+                    Experimental = @('Basic', 'Performance', 'Extreme', 'Experimental')
+                    Max = @('Basic', 'Performance', 'Extreme', 'Experimental', 'Max') }
 
 # ---------------------------------------------------------------- helpers
 
@@ -74,7 +75,7 @@ function Show-Header {
 function Show-TweakList {
     $i = 0
     $category = ''
-    $levelColors = @{ Basic = 'DarkGreen'; Performance = 'DarkYellow'; Extreme = 'Red'; Max = 'Magenta' }
+    $levelColors = @{ Basic = 'DarkGreen'; Performance = 'DarkYellow'; Extreme = 'Red'; Experimental = 'Cyan'; Max = 'Magenta' }
     foreach ($t in $AllTweaks) {
         $i++
         if ($t.Category -ne $category) {
@@ -246,7 +247,9 @@ function Show-Menu {
         Write-Host '  5  Benchmark a game (LexBench)'
         Write-Host '  6  Undo everything'
         Write-Host '  7  Game compatibility check (Valorant, FACEIT, Store, Xbox)'
-        Write-Host '  8  MAX          Extreme + Memory Integrity/hypervisor off + experimental tweaks. Breaks FACEIT, may break Valorant' -ForegroundColor Magenta
+        Write-Host '  X  EXPERIMENTAL Extreme + aggressive tweaks; Valorant/FACEIT still work. Verify with LexTune (T)' -ForegroundColor Cyan
+        Write-Host '  T  LexTune      test experimental tweaks one by one, keep only the ones that win on this PC'
+        Write-Host '  8  MAX          Experimental + Memory Integrity/hypervisor off. Breaks FACEIT, may break Valorant' -ForegroundColor Magenta
         Write-Host '  9  Fix Microsoft Store and Xbox'
         Write-Host '  Q  Quit'
         Write-Host ''
@@ -280,6 +283,13 @@ function Show-Menu {
                 Wait-Enter
             }
             '9' { Show-Header; Repair-StoreXbox; Wait-Enter }
+            'X' { Show-Header; Invoke-TweakSet (Get-PresetTweaks 'Experimental'); Wait-Enter }
+            'T' {
+                try { & (Join-Path $PSScriptRoot 'bench\LexTune.ps1') }
+                catch { Write-LexLog "LexTune stopped: $($_.Exception.Message)" 'Error' }
+                Initialize-LexOS   # LexTune changed tweaks in separate processes: reload the saved state
+                Wait-Enter
+            }
             'Q' { return }
         }
     }

@@ -4,11 +4,11 @@
 #
 # Fields:
 #   Id, Name, Category
-#   Level    : Basic | Performance | Extreme | Max
-#              Presets: Basic = Basic; Performance = Basic + Performance; Extreme = Basic + Performance + Extreme
-#              (keeps every anti-cheat working); Max = everything, including tweaks that block FACEIT and can
-#              block Valorant (Memory Integrity off, hypervisor off) and experimental tweaks with no proven gain
-#              (GPU locked at full clocks, GPU interrupt pinning). Max is for benchmarking and PCs without those games.
+#   Level    : Basic | Performance | Extreme | Experimental | Max
+#              Presets: Basic = Basic; Performance = Basic + Performance; Extreme = + Extreme;
+#              Experimental = + Experimental (aggressive / unproven, but Valorant and FACEIT still work;
+#              meant to be verified per PC with bench\LexTune.ps1); Max = everything, including the tweaks that
+#              block FACEIT and can block Valorant (Memory Integrity off, hypervisor off). Max is not for sale builds.
 #   Summary  : one line shown in the menu
 #   Notes    : honest note on what it does and how much it actually helps
 #   Reboot   : $true if it takes effect after a restart
@@ -368,7 +368,7 @@ function Get-LexTweaks {
 
         # ------------------------------------------------------------ CPU & GPU (extreme latency)
         @{
-            Id = 'gpu-max-clocks'; Name = 'NVIDIA GPU locked at full clocks'; Category = 'CPU & GPU'; Level = 'Max'; Reboot = $true
+            Id = 'gpu-max-clocks'; Name = 'NVIDIA GPU locked at full clocks'; Category = 'CPU & GPU'; Level = 'Experimental'; Reboot = $true
             Summary = 'Stops the NVIDIA GPU from dropping to power-saving clock states between frames.'
             Notes = 'Experimental: no measured gain over the NVIDIA profile''s "Prefer maximum performance" (in Extreme) or in-game Reflex Boost. GPU idles hotter and louder.'
             Condition = {
@@ -407,7 +407,7 @@ function Get-LexTweaks {
             }
         }
         @{
-            Id = 'irq-affinity'; Name = 'GPU interrupts pinned to their own core'; Category = 'CPU & GPU'; Level = 'Max'; Reboot = $true
+            Id = 'irq-affinity'; Name = 'GPU interrupts pinned to their own core'; Category = 'CPU & GPU'; Level = 'Experimental'; Reboot = $true
             Summary = 'Moves GPU interrupts to CPU 4, away from core 0 where Windows does most housekeeping.'
             Notes = 'Experimental "IRQ mapping": results depend on the PC, so benchmark it. The network card is left alone on purpose: pinning it breaks multi-core packet handling (RSS).'
             Condition = {

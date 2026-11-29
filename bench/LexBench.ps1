@@ -24,7 +24,9 @@ param(
     [ValidateRange(10, 600)][int]$Seconds = 60,
     [ValidateRange(0, 60)][int]$Delay = 5,
     [string[]]$CsvPath,
-    [string[]]$Compare
+    [string[]]$Compare,
+    [string]$ResultPath,      # write the result JSON here (used by LexTune)
+    [switch]$NoCompare        # skip the "compare with an earlier result?" prompt
 )
 
 $ErrorActionPreference = 'Stop'
@@ -287,6 +289,7 @@ function Save-Result {
     $safeLabel = ($Result.Label -replace '[^A-Za-z0-9_-]', '')
     $path = Join-Path $ResultsDir ("{0}-{1}-{2}.json" -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $safeLabel, $safeGame)
     $Result | ConvertTo-Json -Depth 6 | Set-Content -Path $path -Encoding UTF8
+    if ($ResultPath) { Copy-Item -LiteralPath $path -Destination $ResultPath -Force }
     Write-Host "  Saved: $path" -ForegroundColor DarkGray
     return $path
 }
@@ -388,7 +391,7 @@ $saved = Save-Result $result
 $safeGameName = ($Game -replace '[^A-Za-z0-9_-]', '')
 $others = @(Get-ChildItem -Path $ResultsDir -Filter "*-$safeGameName.json" -ErrorAction SilentlyContinue |
     Where-Object { $_.FullName -ne $saved } | Sort-Object LastWriteTime -Descending | Select-Object -First 5)
-if ($others.Count -gt 0) {
+if ($others.Count -gt 0 -and -not $NoCompare) {
     Write-Host ''
     Write-Host '  Compare with an earlier result?' -ForegroundColor White
     for ($i = 0; $i -lt $others.Count; $i++) { Write-Host ("    {0}  {1}" -f ($i + 1), $others[$i].Name) }
