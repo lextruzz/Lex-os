@@ -80,6 +80,11 @@ function Get-FrameTimes {
     foreach ($r in $rows) {
         $v = 0.0
         $ok = [double]::TryParse([string]$r.$ftCol, $style, $culture, [ref]$v) -and $v -gt 0
+        # Displayed pacing counts every frame that reached the screen, generated or not.
+        if ($dispCol) {
+            $dv = 0.0
+            if ([double]::TryParse([string]$r.$dispCol, $style, $culture, [ref]$dv) -and $dv -gt 0) { $disp.Add($dv) }
+        }
         if ($hasType) {
             $ft = "$($r.FrameType)"
             # Only frames PresentMon tags as generated (AMD AFMF / FSR-FG, Intel XeSS-FG); everything else is a real frame.
@@ -90,10 +95,6 @@ function Get-FrameTimes {
             }
         }
         if ($ok) { $frames.Add($v + $carry); $carry = 0.0 }
-        if ($dispCol) {
-            $dv = 0.0
-            if ([double]::TryParse([string]$r.$dispCol, $style, $culture, [ref]$dv) -and $dv -gt 0) { $disp.Add($dv) }
-        }
         if ($latCol) {
             $l = 0.0
             if ([double]::TryParse([string]$r.$latCol, $style, $culture, [ref]$l) -and $l -gt 0) { $lat.Add($l) }
@@ -420,7 +421,8 @@ while ($r -le $Runs) {
         Remove-Item $csv -ErrorAction SilentlyContinue
         $secs = 0.0; foreach ($f in $cap.Frames) { $secs += $f }; $secs = $secs / 1000.0
         if ($secs -lt 0.8 * $Seconds) {
-            Write-Host ("  Run $r only captured {0:N0} s of gameplay (expected {1} s): the game or replay probably stopped. Redoing it." -f $secs, $Seconds) -ForegroundColor Yellow
+            Write-Host ("  Run $r only captured {0:N0} s of gameplay (expected {1} s): the game or replay probably stopped or was minimized." -f $secs, $Seconds) -ForegroundColor Yellow
+            if ("$(Read-Host '  Redo this run? (y/n)')".Trim() -ne 'y') { throw "run $r was too short" }
             continue
         }
         $captures += ,$cap

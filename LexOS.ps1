@@ -123,12 +123,15 @@ function Invoke-TweakSet {
     # One screen listing the Windows security features this will switch off. Customers must know.
     $security = @()
     if (-not $DryRun -and -not $Force) {
-        $security = @($Tweaks | Where-Object { $_.ContainsKey('Security') -and $_.Security -and -not (Test-LexTweakApplied $_.Id) } | Where-Object {
-            # Only list what will really change: skip tweaks whose check says they don't apply on this PC.
-            $skip = $null
-            if ($_.ContainsKey('Condition') -and $_.Condition) { try { $skip = & $_.Condition 6>$null } catch { $skip = 'check failed' } }
-            -not $skip
-        })
+        Set-LexQuiet $true   # the real run logs these checks; don't log them twice
+        try {
+            $security = @($Tweaks | Where-Object { $_.ContainsKey('Security') -and $_.Security -and -not (Test-LexTweakApplied $_.Id) } | Where-Object {
+                # Only list what will really change: skip tweaks whose check says they don't apply on this PC.
+                $skip = $null
+                if ($_.ContainsKey('Condition') -and $_.Condition) { try { $skip = & $_.Condition } catch { $skip = 'check failed' } }
+                -not $skip
+            })
+        } finally { Set-LexQuiet $false }
     }
     if ($security.Count -gt 0) {
         Write-Host ''

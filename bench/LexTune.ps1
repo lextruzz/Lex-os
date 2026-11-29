@@ -23,6 +23,7 @@ param(
     [ValidateRange(20, 600)][int]$Seconds = 60,
     [string[]]$Candidates,
     [switch]$Resume,
+    [switch]$AfterReboot,     # set by the logon task that resumes LexTune after a restart
     [switch]$Reset
 )
 
@@ -108,7 +109,7 @@ function Remove-ResumeTask { Unregister-ScheduledTask -TaskName $TaskName -Confi
 function Request-Reboot([string]$Why) {
     # An elevated logon task (RunOnce would start without admin rights and stop immediately).
     $u = "$env:USERDOMAIN\$env:USERNAME"
-    $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$PSCommandPath`" -Resume"
+    $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$PSCommandPath`" -Resume -AfterReboot"
     $t = New-ScheduledTaskTrigger -AtLogOn -User $u
     $p = New-ScheduledTaskPrincipal -UserId $u -RunLevel Highest -LogonType Interactive
     Register-ScheduledTask -TaskName $TaskName -Action $a -Trigger $t -Principal $p -Force | Out-Null
@@ -136,7 +137,12 @@ function Clear-Session {
         $old = Read-State
         if ("$($old.Phase)" -eq 'measure' -and @($old.Queue).Count -gt [int]$old.Index) {
             $pending = @($old.Queue)[[int]$old.Index]
-            if (Test-Applied $pending) { Say "Undoing $pending (it was applied but not measured)." 'Yellow'; Invoke-LexOS @('-Action', 'Revert', '-Ids', $pending) | Out-Null }
+            if (Test-Applied $pending) {
+                Say "Undoing $pending (it was applied but not measured)." 'Yellow'
+                Invoke-LexOS @('-Action', 'Revert', '-Ids', $pending) | Out-Null
+                $pt = Get-Tweak $pending
+                if ($pt -and $pt.Reboot) { Say 'Restart the PC before starting a new LexTune session, so that undo fully takes effect.' 'Yellow' }
+            }
         }
         Remove-Item $StatePath -Force -ErrorAction SilentlyContinue
     }
@@ -158,7 +164,7 @@ if ($Resume -and (Test-Path $StatePath)) {
     $script:State = Read-State
     Remove-ResumeTask
     if ($script:State.PSObject.Properties.Name -contains 'Runs') { $Runs = [int]$script:State.Runs; $Seconds = [int]$script:State.Seconds }
-    $resumedAfterReboot = $true
+    $resumedAfterReboot = [bool]$AfterReboot
 } else {
     if (-not $Game) {
         Say 'Game process name, e.g. FortniteClient-Win64-Shipping, cs2, VALORANT-Win64-Shipping' 'DarkGray'
@@ -229,7 +235,7 @@ while ($true) {
             if (-not $cmp2.Keep) { Say 'Not confirmed by the second measurement.' 'Yellow'; $cmp = $cmp2 }
             else { $res = $res2 }
         }
-        $line = "Avg {0:+0.0;-0.0}%  1% low {1:+0.0;-0.0}%  0.1% low {2:+0.0;-0.0}%  (noise {3}%)" -f $cmp.Avg, $cmp.Low1, $cmp.Low01, $cmp.Noise
+        $line = "Avg {0:+0.0;-0.0}%  1% low {1:+0.0;-0.0}%  0.1% low {2:+0.0;-0.0}%  (noise {3})" -f $cmp.Avg, $cmp.Low1, $cmp.Low01, $cmp.Noise
         if ($cmp.Keep) {
             Say "KEEP  $line" 'Green'
             $s.Best = $res

@@ -29,11 +29,15 @@ function Initialize-LexOS {
     $script:State = Read-LexState
 }
 
+$script:LexQuiet = $false
+function Set-LexQuiet([bool]$On) { $script:LexQuiet = $On }   # used while pre-checking Conditions
+
 function Write-LexLog {
     param(
         [Parameter(Mandatory)][string]$Message,
         [ValidateSet('Info', 'Ok', 'Warn', 'Error')][string]$Level = 'Info'
     )
+    if ($script:LexQuiet) { return }
     $colors = @{ Info = 'Gray'; Ok = 'Green'; Warn = 'Yellow'; Error = 'Red' }
     $line = "[{0}] [{1}] {2}" -f (Get-Date -Format 'HH:mm:ss'), $Level.ToUpper(), $Message
     Write-Host $line -ForegroundColor $colors[$Level]
@@ -266,18 +270,18 @@ function Undo-LexTweak {
     }
     $name = $Tweak.Name
 
-    $ok = $true
-    if ($Tweak.ContainsKey('Revert') -and $Tweak.Revert) {
-        try { & $Tweak.Revert $record.Data } catch { $ok = $false; Write-LexLog "${name}: revert command failed ($($_.Exception.Message))." 'Error' }
-    }
-
-    # Only restore values this tweak is allowed to touch.
+    # Only restore values this tweak is allowed to touch. Checked first, so a failure changes nothing.
     $allowed = @{}
     try { foreach ($p in (Get-LexTweakRegistryPlan -Tweak $Tweak)) { $allowed["$($p.Path)|$($p.Name)"] = $true } }
     catch {
         # Can't verify which values belong to this tweak right now: keep the record so undo can be retried.
         Write-LexLog "${name}: could not check this PC ($($_.Exception.Message)); nothing was undone. Try again later." 'Error'
         return $false
+    }
+
+    $ok = $true
+    if ($Tweak.ContainsKey('Revert') -and $Tweak.Revert) {
+        try { & $Tweak.Revert $record.Data } catch { $ok = $false; Write-LexLog "${name}: revert command failed ($($_.Exception.Message))." 'Error' }
     }
     $saved = @()
     if ($record.ContainsKey('Registry') -and $record.Registry) { $saved = @($record.Registry) }
@@ -330,6 +334,6 @@ function New-LexRestorePoint {
 
 function Get-LexAppliedIds { return @($script:State.Applied.Keys) }
 
-Export-ModuleMember -Function Initialize-LexOS, Write-LexLog, Test-LexAdmin, Test-LexTweakApplied,
+Export-ModuleMember -Function Initialize-LexOS, Write-LexLog, Set-LexQuiet, Test-LexAdmin, Test-LexTweakApplied,
     Invoke-LexTweak, Undo-LexTweak, New-LexRestorePoint, Get-LexAppliedIds, Get-LexTweakRegistryPlan,
     Get-LexRegistryValue, Set-LexRegistryValue, Restore-LexRegistryValue
