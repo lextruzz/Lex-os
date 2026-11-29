@@ -15,7 +15,8 @@
          handwriting/OCR/math, legacy Media Player, PowerShell ISE, Windows Hello face, Recall,
          PowerShell 2.0, Work Folders).
       4. Removes OneDrive setup, blocks Outlook/Dev Home/Teams auto-installs, turns off reserved storage.
-      5. Lets setup create a local account (no Microsoft account required).
+      5. Local account: -LocalUser creates it in the answer file (works even online on 24H2/25H2);
+         without it, setup offers an interactive local account where Windows still allows it.
       6. Copies Lex OS into the image; on first sign-in it applies the chosen preset and restarts.
       7. Cleans the component store (/ResetBase) and recompresses the image.
       8. Builds LexOS.iso (needs oscdimg.exe from the free Windows ADK "Deployment Tools").
@@ -23,11 +24,16 @@
     Kept on purpose so games, the Store and Xbox work: Windows Update, Edge + WebView2, Xbox apps,
     Microsoft Store, Gaming Services dependencies, TPM/Secure Boot support, Windows Security app.
 
-    Needs: admin, Windows 10/11 host, ~25 GB free on the work drive, 20-40 minutes.
+    Never removed (anti-cheat needs them): Hyper-V/VirtualMachinePlatform/Device Guard, TPM and Secure
+    Boot support, DirectX configuration database.
+
+    Needs: admin, a Windows 11 host (Windows 10's DISM is too old for 24H2+ images), ~25 GB free on the
+    work drive, 20-40 minutes.
 
 .EXAMPLE
     .\Build-LexISO.ps1 -IsoPath D:\Downloads\Win11_24H2_English_x64.iso
     .\Build-LexISO.ps1 -IsoPath .\Win11.iso -Edition 'Windows 11 Home' -OutputIso D:\LexOS-Home.iso
+    .\Build-LexISO.ps1 -IsoPath .\Win11.iso -LocalUser Lex          # local account, no password, no Microsoft account
     .\Build-LexISO.ps1 -IsoPath .\Win11.iso -DisableDefender     # experimental, see notes
 #>
 [CmdletBinding()]
@@ -36,7 +42,10 @@ param(
     [string]$Edition = 'Windows 11 Pro',
     [string]$OutputIso = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'LexOS.iso'),
     [string]$WorkDir = "$env:SystemDrive\LexBuild",
-    [ValidateSet('Basic', 'Performance', 'Extreme')][string]$FirstBootPreset = 'Extreme',
+    [ValidateSet('Basic', 'Performance', 'Extreme', 'Max')][string]$FirstBootPreset = 'Extreme',
+    [string]$LocalUser,
+    [Security.SecureString]$LocalPassword,
+    [switch]$AllowDeviceEncryption,
     [switch]$DisableDefender,
     [switch]$Force
 )
@@ -63,6 +72,16 @@ function Invoke-Native {
 
 function Set-OfflineReg([string]$Key, [string]$Name, [string]$Type, [string]$Value) {
     Invoke-Native 'reg.exe' @('add', $Key, '/v', $Name, '/t', $Type, '/d', $Value, '/f')
+}
+
+function Set-OfflineRegSafe([string]$Key, [string]$Name, [string]$Type, [string]$Value) {
+    # For values some builds protect with ACLs: warn instead of failing the build.
+    try { Set-OfflineReg $Key $Name $Type $Value } catch { Warn "skipped $Key\$Name ($($_.Exception.Message))" }
+}
+
+function Get-UnattendPassword([string]$Plain) {
+    # Answer-file "obscured" password: Base64(UTF-16LE(password + 'Password')).
+    [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Plain + 'Password'))
 }
 
 function Remove-OfflineRegKey([string]$Key) {
@@ -110,15 +129,43 @@ if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
 if (-not (Test-Path -LiteralPath $IsoPath)) { throw "ISO not found: $IsoPath" }
 $IsoPath = (Resolve-Path -LiteralPath $IsoPath).Path
 if ($WorkDir -match '\s') { throw "-WorkDir can't contain spaces (oscdimg boot paths): $WorkDir" }
+if ([Environment]::OSVersion.Version.Build -lt 22000) {
+    throw 'Run the builder on Windows 11. Windows 10''s DISM is too old to service Windows 11 24H2+ images correctly.'
+}
+if ($LocalUser) {
+    $reserved = @('administrator', 'guest', 'defaultaccount', 'system', 'wdagutilityaccount', 'none', 'user')
+    if ($reserved -contains $LocalUser.ToLowerInvariant() -or $LocalUser -match '["/\\\[\]:;|=,+*?<>@]' -or $LocalUser.Length -gt 20) {
+        throw "-LocalUser '$LocalUser' isn't a valid Windows account name (max 20 chars, no special characters, not a reserved name)."
+    }
+}
 if (Test-Path -LiteralPath $WorkDir) { throw "$WorkDir already exists. Delete it (or pick another -WorkDir) and run again." }
 
+$hostArch = $env:PROCESSOR_ARCHITECTURE.ToLowerInvariant()
+$localOscdimg = Join-Path $PSScriptRoot 'tools\oscdimg.exe'
 $oscdimg = @(
-    (Join-Path $PSScriptRoot 'tools\oscdimg.exe'),
-    "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe"
+    $localOscdimg,
+    "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\$hostArch\Oscdimg\oscdimg.exe"
 ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $oscdimg) {
-    throw ('oscdimg.exe not found. Install the free Windows ADK and tick only "Deployment Tools" ' +
-           '(https://learn.microsoft.com/windows-hardware/get-started/adk-install), or copy oscdimg.exe into builder\tools\.')
+    # Microsoft's symbol server hosts oscdimg.exe; accept it only if the SHA-256 matches (same check tiny11 uses).
+    Write-Host '  oscdimg.exe (Microsoft''s ISO tool) is missing. Download it from Microsoft (about 450 KB)?' -ForegroundColor Yellow
+    $go = $Force
+    if (-not $go) { $go = ("$(Read-Host '  Download? (y/n)')".Trim() -eq 'y') }
+    if (-not $go) {
+        throw ('oscdimg.exe not found. Install the free Windows ADK and tick only "Deployment Tools" ' +
+               '(https://learn.microsoft.com/windows-hardware/get-started/adk-install), or copy oscdimg.exe into builder\tools\.')
+    }
+    $url  = 'https://msdl.microsoft.com/download/symbols/oscdimg.exe/688CABB065000/oscdimg.exe'
+    $want = '2000160B2C5044691B2F9A0AC308E5207F273D4880A572457AF16D05886BA861'
+    New-Item -ItemType Directory -Path (Split-Path $localOscdimg) -Force | Out-Null
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest -Uri $url -OutFile "$localOscdimg.tmp" -UseBasicParsing
+    if ((Get-FileHash -LiteralPath "$localOscdimg.tmp" -Algorithm SHA256).Hash -ne $want) {
+        Remove-Item -LiteralPath "$localOscdimg.tmp" -Force
+        throw 'Downloaded oscdimg.exe does not match the expected SHA-256; refusing to use it.'
+    }
+    Move-Item -LiteralPath "$localOscdimg.tmp" -Destination $localOscdimg -Force
+    $oscdimg = $localOscdimg
 }
 
 $drive = Split-Path -Qualifier $WorkDir
@@ -132,10 +179,15 @@ Write-Host "  Edition:    $Edition"
 Write-Host "  First boot: Lex OS $FirstBootPreset preset"
 Write-Host "  Output:     $OutputIso"
 if ($FirstBootPreset -eq 'Extreme') {
-    Write-Host '  The Extreme preset turns OFF: Memory Integrity, the Hyper-V hypervisor/VBS, Spectre/Meltdown' -ForegroundColor Yellow
-    Write-Host '  mitigations and (if Tamper Protection is off) Defender real-time protection. Undo is in the Lex OS menu.' -ForegroundColor Yellow
+    Write-Host '  The Extreme preset turns OFF Spectre/Meltdown mitigations and (if Tamper Protection is off) Defender' -ForegroundColor Yellow
+    Write-Host '  real-time protection. Memory Integrity and VBS stay ON so FACEIT and Valorant work. Undo is in the Lex OS menu.' -ForegroundColor Yellow
+}
+if ($FirstBootPreset -eq 'Max') {
+    Write-Host '  MAX also turns OFF Memory Integrity and the hypervisor: FACEIT will not run and Valorant may refuse to start.' -ForegroundColor Magenta
 }
 if ($DisableDefender) { Write-Host '  -DisableDefender: Microsoft Defender is disabled in the image (experimental).' -ForegroundColor Yellow }
+if ($LocalUser) { Write-Host "  Account:    local '$LocalUser' (created by setup, no Microsoft account)" }
+else { Write-Host '  Account:    chosen during setup (tip: -LocalUser NAME guarantees a local account on new Windows builds)' }
 if (-not $Force) {
     if ("$(Read-Host '  Build it? (y/n)')".Trim() -ne 'y') { return }
 }
@@ -157,11 +209,19 @@ try {
     $sources = Join-Path $IsoDir 'sources'
     $src = Join-Path $sources 'install.wim'
     if (-not (Test-Path -LiteralPath $src)) { $src = Join-Path $sources 'install.esd' }
-    $images = @(Get-WindowsImage -ImagePath $src)
-    $pick = $images | Where-Object { $_.ImageName -eq $Edition } | Select-Object -First 1
-    if (-not $pick) { throw ("Edition '$Edition' not in this ISO. Available: " + (($images | ForEach-Object { $_.ImageName }) -join ', ')) }
+    # Match by English name or by edition ID, so translated ISOs ("Windows 11 Professionnel") work too.
+    $editionIds = @{ 'Windows 11 Pro' = 'Professional'; 'Windows 11 Home' = 'Core'; 'Windows 11 Education' = 'Education'
+                     'Windows 11 Pro for Workstations' = 'ProfessionalWorkstation'; 'Windows 11 Pro Education' = 'ProfessionalEducation' }
+    $wantId = $editionIds[$Edition]
+    if (-not $wantId) { $wantId = $Edition }
+    $images = @(Get-WindowsImage -ImagePath $src | ForEach-Object { Get-WindowsImage -ImagePath $src -Index $_.ImageIndex })
+    $pick = $images | Where-Object { $_.ImageName -eq $Edition -or $_.EditionId -eq $wantId } | Select-Object -First 1
+    if (-not $pick) { throw ("Edition '$Edition' not in this ISO. Available: " + (($images | ForEach-Object { "$($_.ImageName) ($($_.EditionId))" }) -join ', ')) }
+    $arch = switch ([int]$pick.Architecture) { 9 { 'amd64' } 12 { 'arm64' } default { $null } }
+    if (-not $arch) { throw "Unsupported image architecture ($($pick.Architecture)); use an x64 or ARM64 Windows 11 ISO." }
+    Info "$($pick.ImageName) ($($pick.EditionId), $arch, build $($pick.Version))"
     $wim = Join-Path $WorkDir 'install.wim'
-    Export-WindowsImage -SourceImagePath $src -SourceIndex $pick.ImageIndex -DestinationImagePath $wim -CompressionType Maximum | Out-Null
+    Export-WindowsImage -SourceImagePath $src -SourceIndex $pick.ImageIndex -DestinationImagePath $wim -CompressionType Maximum -CheckIntegrity | Out-Null
     Remove-Item -LiteralPath $src -Force
 
     Step 'Mounting the image'
@@ -176,15 +236,17 @@ try {
         'Microsoft.XboxSpeechToTextOverlay', 'Microsoft.Xbox.TCUI', 'Microsoft.GamingServices',
         'Microsoft.SecHealthUI', 'Microsoft.WindowsNotepad', 'Microsoft.WindowsCalculator', 'Microsoft.WindowsTerminal',
         'Microsoft.Windows.Photos', 'Microsoft.Paint', 'Microsoft.ScreenSketch', 'Microsoft.ZuneMusic',
-        'Microsoft.MicrosoftEdge.Stable', 'Microsoft.ApplicationCompatibilityEnhancements',
+        'Microsoft.MicrosoftEdge.Stable', 'Microsoft.ApplicationCompatibilityEnhancements', 'Microsoft.GetHelp',
+        'Microsoft.DolbyAudioExtensions',
+        # Shell packages: normally system apps (never provisioned), listed here in case a build provisions them.
+        'MicrosoftWindows.Client.CBS', 'MicrosoftWindows.Client.Core', 'MicrosoftWindows.Client.FileExp',
         'Microsoft.HEIFImageExtension', 'Microsoft.HEVCVideoExtension', 'Microsoft.VP9VideoExtensions',
         'Microsoft.WebMediaExtensions', 'Microsoft.WebpImageExtension', 'Microsoft.RawImageExtension',
         'Microsoft.AV1VideoExtension', 'Microsoft.AVCEncoderVideoExtension', 'Microsoft.MPEG2VideoExtension'
     )
-    # Frameworks, plus the Windows 11 shell packages (Start, Search, File Explorer) that newer builds list as provisioned.
-    $keepPrefixes = @('Microsoft.VCLibs', 'Microsoft.UI.Xaml', 'Microsoft.NET.Native', 'Microsoft.WindowsAppRuntime', 'Microsoft.Services.Store',
-                      'Microsoft.Winget', 'MicrosoftWindows.Client.', 'MicrosoftWindows.UndockedDevKit', 'Microsoft.Windows.ShellExperienceHost',
-                      'Microsoft.Windows.StartMenuExperienceHost', 'Microsoft.AAD.BrokerPlugin', 'Microsoft.AccountsControl')
+    # Frameworks the Store, Xbox app and games depend on. (Widgets = MicrosoftWindows.Client.WebExperience is removed.)
+    $keepPrefixes = @('Microsoft.VCLibs', 'Microsoft.UI.Xaml', 'Microsoft.NET.Native', 'Microsoft.WindowsAppRuntime',
+                      'Microsoft.Services.Store', 'Microsoft.Winget')
     foreach ($p in @(Get-AppxProvisionedPackage -Path $MountDir)) {
         $name = $p.DisplayName
         $isKept = ($keep -contains $name)
@@ -198,7 +260,8 @@ try {
     Step 'Removing optional components'
     $capPrefixes = @('Browser.InternetExplorer', 'MathRecognizer', 'Microsoft.Windows.WordPad', 'App.StepsRecorder',
                      'Media.WindowsMediaPlayer', 'Microsoft.Windows.PowerShell.ISE', 'App.Support.QuickAssist',
-                     'Print.Fax.Scan', 'Language.Handwriting', 'Language.OCR', 'Hello.Face')
+                     'Print.Fax.Scan', 'Language.Handwriting', 'Language.OCR', 'Hello.Face', 'Microsoft.Wallpapers.Extended')
+    # Never removed: DirectX.Configuration.Database (game GPU configs), OneCoreUAP.OneSync, Notepad, Wi-Fi/Ethernet drivers.
     foreach ($c in @(Get-WindowsCapability -Path $MountDir | Where-Object { "$($_.State)" -eq 'Installed' })) {
         $base = $c.Name.Split('~')[0]
         $match = @($capPrefixes | Where-Object { $base -eq $_ -or $base -like "$_.*" }).Count -gt 0   # e.g. Hello.Face.20134
@@ -219,6 +282,8 @@ try {
     Step 'Removing OneDrive setup'
     Remove-ProtectedFile (Join-Path $MountDir 'Windows\System32\OneDriveSetup.exe')
     Remove-ProtectedFile (Join-Path $MountDir 'Windows\SysWOW64\OneDriveSetup.exe')
+    $odLink = Join-Path $MountDir 'Users\Default\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\OneDrive.lnk'
+    if (Test-Path -LiteralPath $odLink) { Remove-Item -LiteralPath $odLink -Force -ErrorAction SilentlyContinue }
 
     # ------------------------------------------------------------------ 6. offline registry
     Step 'Applying offline settings'
@@ -229,10 +294,33 @@ try {
     # Local account in setup, no reserved storage, no surprise app installs
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE' 'BypassNRO' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Microsoft\Windows\CurrentVersion\ReserveManager' 'ShippedWithReserves' 'REG_DWORD' '0'
-    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Microsoft\Windows\CurrentVersion\Communications' 'ConfigureChatAutoInstall' 'REG_DWORD' '0'
+    Set-OfflineRegSafe 'HKLM\LEX_SOFTWARE\Microsoft\Windows\CurrentVersion\Communications' 'ConfigureChatAutoInstall' 'REG_DWORD' '0'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsConsumerFeatures' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry' 'REG_DWORD' '0'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\Windows Chat' 'ChatIcon' 'REG_DWORD' '3'
+    # Copilot, Recall and AI analysis off
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 'REG_DWORD' '1'
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'AllowRecallEnablement' 'REG_DWORD' '0'
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 'REG_DWORD' '1'
+    # Widgets (its app is removed), Store push-installs, Teams, old Mail, cloud content
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' 'REG_DWORD' '0'
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\PushToInstall' 'DisablePushToInstall' 'REG_DWORD' '1'
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Teams' 'DisableInstallation' 'REG_DWORD' '1'
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\Windows Mail' 'PreventRun' 'REG_DWORD' '1'
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableConsumerAccountStateContent' 'REG_DWORD' '1'
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableCloudOptimizedContent' 'REG_DWORD' '1'
+    # Start menu: no pins for apps that were removed
+    Set-OfflineRegSafe 'HKLM\LEX_SOFTWARE\Microsoft\PolicyManager\current\device\Start' 'ConfigureStartPins' 'REG_SZ' '{"pinnedList": [{}]}'
+    # Search stays local; no privacy-settings page after setup; Edge first-run off (Edge + WebView2 stay installed)
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'AllowCloudSearch' 'REG_DWORD' '0'
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'EnableDynamicContentInWSB' 'REG_DWORD' '0'
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\OOBE' 'DisablePrivacyExperience' 'REG_DWORD' '1'
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Edge' 'HideFirstRunExperience' 'REG_DWORD' '1'
+    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\OneDrive' 'DisableFileSyncNGSC' 'REG_DWORD' '1'
+    # 24H2 auto-encrypts more PCs; with a local account the key isn't backed up anywhere and it costs disk speed.
+    if (-not $AllowDeviceEncryption) {
+        Set-OfflineReg 'HKLM\LEX_SYSTEM\ControlSet001\Control\BitLocker' 'PreventDeviceEncryption' 'REG_DWORD' '1'
+    }
     Remove-OfflineRegKey 'HKLM\LEX_SOFTWARE\Microsoft\WindowsUpdate\Orchestrator\UScheduler_Oobe\DevHomeUpdate'
     Remove-OfflineRegKey 'HKLM\LEX_SOFTWARE\Microsoft\WindowsUpdate\Orchestrator\UScheduler_Oobe\OutlookUpdate'
     Remove-OfflineRegKey 'HKLM\LEX_SOFTWARE\Microsoft\WindowsUpdate\Orchestrator\UScheduler\DevHomeUpdate'
@@ -246,6 +334,17 @@ try {
                      'SubscribedContent-353694Enabled', 'SubscribedContent-353696Enabled')) {
         Set-OfflineReg $cdm $v 'REG_DWORD' '0'
     }
+    Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 'REG_DWORD' '1'
+    Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 'REG_DWORD' '1'
+    Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowCopilotButton' 'REG_DWORD' '0'
+    Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsSpotlightFeatures' 'REG_DWORD' '1'
+    Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\CloudContent' 'DisableTailoredExperiencesWithDiagnosticData' 'REG_DWORD' '1'
+    Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions' 'REG_DWORD' '1'
+    Set-OfflineReg "$cdm" 'SubscribedContent-310093Enabled' 'REG_DWORD' '0'
+    Set-OfflineReg "$cdm" 'SubscribedContent-338393Enabled' 'REG_DWORD' '0'
+    Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement' 'ScoobeSystemSettingEnabled' 'REG_DWORD' '0'
+    Remove-OfflineRegKey "$cdm\Subscriptions"
+    Remove-OfflineRegKey "$cdm\SuggestedApps"
     $ErrorActionPreference = 'Continue'
     & reg.exe delete 'HKLM\LEX_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Run' /v OneDriveSetup /f 2>$null | Out-Null
     $ErrorActionPreference = 'Stop'
@@ -283,6 +382,13 @@ try {
 @echo off
 :: Lex OS first sign-in: install the toolkit to C:\LexOS, apply the $FirstBootPreset preset, restart.
 set "LEXSRC=%WINDIR%\Setup\Scripts\LexOS"
+:: One-time autologon is used up; make sure it's off, and remove the cached answer file.
+reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v AutoLogonCount /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v AutoAdminLogon /t REG_SZ /d 0 /f >nul 2>&1
+reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v DefaultPassword /f >nul 2>&1
+del /f /q "%WINDIR%\Panther\unattend.xml" "%WINDIR%\Panther\unattend-original.xml" >nul 2>&1
+net accounts /maxpwage:unlimited >nul 2>&1
+powershell -NoProfile -Command "Get-AppxPackage -Name 'Microsoft.Windows.Ai.Copilot.Provider' | Remove-AppxPackage -ErrorAction SilentlyContinue"
 xcopy "%LEXSRC%" "%SystemDrive%\LexOS\" /E /I /Y /Q >nul
 echo Applying Lex OS $FirstBootPreset. This takes a few minutes; the PC restarts when it's done.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%SystemDrive%\LexOS\LexOS.ps1" -Action Apply -Preset $FirstBootPreset -Force -NoRestorePoint
@@ -293,7 +399,12 @@ shutdown /r /t 20 /c "Lex OS is set up. Restarting in 20 seconds."
 
     # ------------------------------------------------------------------ 8. shrink
     Step 'Cleaning the component store (this is the slow part)'
-    Invoke-Native 'dism.exe' @("/Image:$MountDir", '/Cleanup-Image', '/StartComponentCleanup', '/ResetBase')
+    $ErrorActionPreference = 'Continue'
+    & dism.exe "/Image:$MountDir" /Cleanup-Image /StartComponentCleanup /ResetBase | Out-Null
+    $rc = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($rc -eq -2146498554) { Warn 'Cleanup skipped: some removals finish on first boot (the ISO is a bit larger, everything still works).' }
+    elseif ($rc -ne 0 -and $rc -ne 3010) { throw "DISM component cleanup failed (exit $rc)" }
 
     Step 'Saving the image'
     Dismount-WindowsImage -Path $MountDir -Save | Out-Null
@@ -301,12 +412,40 @@ shutdown /r /t 20 /c "Lex OS is set up. Restarting in 20 seconds."
 
     Step 'Recompressing'
     $final = Join-Path $sources 'install.wim'
-    Export-WindowsImage -SourceImagePath $wim -SourceIndex 1 -DestinationImagePath $final -CompressionType Maximum | Out-Null
+    Export-WindowsImage -SourceImagePath $wim -SourceIndex 1 -DestinationImagePath $final -CompressionType Maximum -CheckIntegrity | Out-Null
     Remove-Item -LiteralPath $wim -Force
 
     # ------------------------------------------------------------------ 9. unattended setup
     Step 'Writing autounattend.xml'
     # Disk selection stays manual on purpose: setup never wipes a drive without the user choosing it.
+    $accountXml = ''
+    if ($LocalUser) {
+        $plain = ''
+        if ($LocalPassword) {
+            $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($LocalPassword)
+            try { $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+        }
+        $pw = Get-UnattendPassword $plain
+        $name = [Security.SecurityElement]::Escape($LocalUser)
+        $accountXml = @"
+      <UserAccounts>
+        <LocalAccounts>
+          <LocalAccount wcm:action="add">
+            <Name>$name</Name>
+            <DisplayName>$name</DisplayName>
+            <Group>Administrators</Group>
+            <Password><Value>$pw</Value><PlainText>false</PlainText></Password>
+          </LocalAccount>
+        </LocalAccounts>
+      </UserAccounts>
+      <AutoLogon>
+        <Username>$name</Username>
+        <Enabled>true</Enabled>
+        <LogonCount>1</LogonCount>
+        <Password><Value>$pw</Value><PlainText>false</PlainText></Password>
+      </AutoLogon>
+"@
+    }
     $unattend = @'
 <?xml version="1.0" encoding="utf-8"?>
 <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
@@ -319,7 +458,7 @@ shutdown /r /t 20 /c "Lex OS is set up. Restarting in 20 seconds."
   </settings>
   <settings pass="oobeSystem">
     <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
-      <OOBE>
+%ACCOUNT%      <OOBE>
         <HideEULAPage>true</HideEULAPage>
         <HideOnlineAccountScreens>true</HideOnlineAccountScreens>
         <ProtectYourPC>3</ProtectYourPC>
@@ -335,6 +474,7 @@ shutdown /r /t 20 /c "Lex OS is set up. Restarting in 20 seconds."
   </settings>
 </unattend>
 '@
+    $unattend = $unattend.Replace('processorArchitecture="amd64"', "processorArchitecture=`"$arch`"").Replace("%ACCOUNT%", $accountXml)
     Set-Content -Path (Join-Path $IsoDir 'autounattend.xml') -Value $unattend -Encoding UTF8
 
     # ------------------------------------------------------------------ 10. ISO
@@ -342,7 +482,11 @@ shutdown /r /t 20 /c "Lex OS is set up. Restarting in 20 seconds."
     # Boot file paths must not be quoted when passed through PowerShell; -WorkDir is checked for spaces above.
     $etfs = Join-Path $IsoDir 'boot\etfsboot.com'
     $efi  = Join-Path $IsoDir 'efi\microsoft\boot\efisys.bin'
-    Invoke-Native $oscdimg @('-m', '-o', '-u2', '-udfver102', "-bootdata:2#p0,e,b$etfs#pEF,e,b$efi", $IsoDir, $OutputIso)
+    if (-not (Test-Path -LiteralPath $efi)) { throw "Boot file missing from the ISO: $efi" }
+    # Boot files always come from the customer's own ISO (right Secure Boot certificate for that Windows build).
+    if (Test-Path -LiteralPath $etfs) { $bootData = "-bootdata:2#p0,e,b$etfs#pEF,e,b$efi" }
+    else { $bootData = "-bootdata:1#pEF,e,b$efi" }   # UEFI-only media (e.g. ARM64)
+    Invoke-Native $oscdimg @('-m', '-o', '-u2', '-udfver102', '-lLEXOS', $bootData, $IsoDir, $OutputIso)
 
     Step 'Done'
     Info "ISO: $OutputIso"

@@ -4,8 +4,10 @@
 #
 # Fields:
 #   Id, Name, Category
-#   Level    : Basic | Performance | Extreme
-#              Presets: Basic = Basic; Performance = Basic + Performance; Extreme = everything.
+#   Level    : Basic | Performance | Extreme | Max
+#              Presets: Basic = Basic; Performance = Basic + Performance; Extreme = Basic + Performance + Extreme
+#              (keeps every anti-cheat working); Max = everything, including the tweaks that block FACEIT and
+#              can block Valorant (Memory Integrity off, hypervisor off). Max is only for PCs without those games.
 #   Summary  : one line shown in the menu
 #   Notes    : honest note on what it does and how much it actually helps
 #   Reboot   : $true if it takes effect after a restart
@@ -176,7 +178,7 @@ function Get-LexTweaks {
             )
             Services = @(
                 @{ Name = 'DiagTrack'; StartupType = 'Disabled' }
-                @{ Name = 'dmwappushservice'; StartupType = 'Disabled' }
+                @{ Name = 'dmwappushservice'; StartupType = 'Manual' }
             )
         }
         @{
@@ -230,7 +232,8 @@ function Get-LexTweaks {
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsRunInBackground_ForceAllowTheseApps'; Type = 'MultiString'; Value = @(
                     'Microsoft.GamingApp_8wekyb3d8bbwe', 'Microsoft.XboxGamingOverlay_8wekyb3d8bbwe', 'Microsoft.XboxIdentityProvider_8wekyb3d8bbwe',
                     'Microsoft.Xbox.TCUI_8wekyb3d8bbwe', 'Microsoft.WindowsStore_8wekyb3d8bbwe', 'Microsoft.StorePurchaseApp_8wekyb3d8bbwe',
-                    'Microsoft.GamingServices_8wekyb3d8bbwe', 'Microsoft.XboxGameOverlay_8wekyb3d8bbwe', 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe') }
+                    'Microsoft.GamingServices_8wekyb3d8bbwe', 'Microsoft.XboxGameOverlay_8wekyb3d8bbwe', 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe',
+                    'Microsoft.XboxSpeechToTextOverlay_8wekyb3d8bbwe') }
             )
         }
         @{
@@ -612,18 +615,26 @@ function Get-LexTweaks {
 
         # ------------------------------------------------------------ SECURITY TRADE-OFFS (extreme)
         @{
-            Id = 'memory-integrity-off'; Name = 'Memory Integrity (HVCI) off'; Category = 'Security trade-offs'; Level = 'Extreme'; Reboot = $true; Security = $true
-            Summary = 'Turns off Core Isolation > Memory Integrity. Often the biggest single FPS gain in CPU-bound games.'
-            Notes = 'Lowers protection against kernel-level malware. Some anti-cheats or work/school policies may require it ON. If the setting is locked (UEFI lock / company policy) it has no effect; check Windows Security after restarting.'
+            Id = 'memory-integrity-off'; Name = 'Memory Integrity (HVCI) off'; Category = 'Security trade-offs'; Level = 'Max'; Reboot = $true; Security = $true
+            Summary = 'Turns off Core Isolation > Memory Integrity. Often the biggest single FPS gain in CPU-bound games. BREAKS FACEIT; Valorant may refuse to start (VAN:Restriction 5).'
+            Notes = 'Lowers protection against kernel-level malware. FACEIT requires it for everyone since Aug 2026; Riot requires it for some accounts and for Vanguard On-Demand. Only for PCs that do not play those games.'
+            Condition = {
+                $hv = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' -ErrorAction SilentlyContinue
+                if ($hv -and ($hv.PSObject.Properties.Name -contains 'Locked') -and $hv.Locked -eq 1) { return 'Memory Integrity is locked on (UEFI lock or company policy); it cannot be turned off from Windows' }
+                if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT') { return 'FACEIT is installed and requires Memory Integrity/VBS' }
+                if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\vgk') { Write-LexLog '    Riot Vanguard is installed: if Valorant shows VAN:Restriction, use Fix anti-cheat (menu 7 > F).' 'Warn' }
+            }
             Registry = @(
                 @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'; Name = 'Enabled'; Type = 'DWord'; Value = 0 }
             )
         }
         @{
-            Id = 'hypervisor-off'; Name = 'Hyper-V hypervisor and VBS off'; Category = 'Security trade-offs'; Level = 'Extreme'; Reboot = $true; Security = $true
-            Summary = 'Stops Windows booting its hypervisor, which turns off all virtualization-based security.'
-            Notes = 'Removes the hypervisor layer between Windows and the hardware: measurable FPS and latency gains in CPU-bound games. Breaks WSL2, Docker, Windows Sandbox, Android apps and Hyper-V VMs until undone.'
+            Id = 'hypervisor-off'; Name = 'Hyper-V hypervisor and VBS off'; Category = 'Security trade-offs'; Level = 'Max'; Reboot = $true; Security = $true
+            Summary = 'Stops Windows booting its hypervisor, which turns off all virtualization-based security. BREAKS FACEIT; Valorant may refuse to start.'
+            Notes = 'Removes the hypervisor layer between Windows and the hardware: measurable FPS and latency gains in CPU-bound games. Breaks FACEIT, Vanguard On-Demand, WSL2, Docker, Windows Sandbox, Android apps and Hyper-V VMs until undone.'
             Condition = {
+                if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT') { return 'FACEIT is installed and requires VBS + IOMMU (hypervisor must stay on)' }
+                if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\vgk') { Write-LexLog '    Riot Vanguard is installed: if Valorant shows VAN:Restriction, use Fix anti-cheat (menu 7 > F).' 'Warn' }
                 if (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue) {
                     $vol = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction SilentlyContinue
                     if ($vol -and "$($vol.ProtectionStatus)" -eq 'On') { return 'BitLocker is on; changing boot settings would ask for your recovery key' }
@@ -683,12 +694,13 @@ function Get-LexTweaks {
         # ------------------------------------------------------------ DEEP RUNTIME (v0.3)
         @{
             Id = 'game-priority'; Name = 'Games always launch at High CPU priority'; Category = 'Gaming'; Level = 'Performance'; Reboot = $false
-            Summary = 'Fortnite, Valorant, CS2, Apex, CoD, R6, PUBG, Overwatch, Marvel Rivals, Deadlock, Rocket League, LoL and more start at High priority.'
+            Summary = 'Fortnite, CS2, Apex, CoD, R6, PUBG, Overwatch, Marvel Rivals, Deadlock, Rocket League, Battlefield 6 and more start at High priority.'
             Notes = 'Uses Windows'' built-in per-program performance options (no injection, nothing anti-cheat sees as tampering). High, not Realtime, so the system stays responsive.'
             Registry = {
-                $games = @('FortniteClient-Win64-Shipping.exe', 'VALORANT-Win64-Shipping.exe', 'cs2.exe', 'r5apex.exe', 'r5apex_dx12.exe',
+                # Riot games (VALORANT, League) are left out on purpose: Riot's VAN 9002 fix says to keep their IFEO keys clean.
+                $games = @('FortniteClient-Win64-Shipping.exe', 'cs2.exe', 'r5apex.exe', 'r5apex_dx12.exe',
                            'cod.exe', 'RainbowSix.exe', 'TslGame.exe', 'Overwatch.exe', 'Marvel-Win64-Shipping.exe', 'project8.exe',
-                           'RocketLeague.exe', 'League of Legends.exe', 'destiny2.exe', 'EscapeFromTarkov.exe', 'FragPunk.exe',
+                           'RocketLeague.exe', 'destiny2.exe', 'EscapeFromTarkov.exe', 'FragPunk.exe',
                            'Discovery.exe', 'bf6.exe', 'GTA5.exe', 'GTA5_Enhanced.exe', 'Minecraft.Windows.exe')
                 $ifeo = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options'
                 $out = @()
@@ -733,6 +745,13 @@ function Get-LexTweaks {
             Id = 'timer-service'; Name = 'Timer resolution service (0.5 ms)'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $false
             Summary = 'A tiny background program that holds the Windows timer at 0.5 ms from boot, for tighter frame pacing and input timing.'
             Notes = 'Works together with "Global timer resolution requests" (both are in Extreme). Costs a little idle power. Compiled on your PC from source in Tweaks.ps1; about 1 MB of RAM.'
+            Condition = {
+                # Smart App Control blocks unsigned programs, which would stop LexTimer.exe from running.
+                $sac = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue
+                if ($sac -and ($sac.PSObject.Properties.Name -contains 'VerifiedAndReputablePolicyState') -and $sac.VerifiedAndReputablePolicyState -eq 1) {
+                    return 'Smart App Control is on and would block the timer program'
+                }
+            }
             Apply = {
                 $bin = Join-Path $env:ProgramData 'LexOS\bin'
                 if (-not (Test-Path $bin)) { New-Item -ItemType Directory -Path $bin -Force | Out-Null }

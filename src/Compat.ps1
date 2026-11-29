@@ -42,12 +42,76 @@ function Get-LexCompatibility {
     else { Add-Row 'Anti-cheat' 'Kernel debugging' 'OK' 'Off' }
     if ($bcd -match 'nx\s+AlwaysOff') { Add-Row 'Anti-cheat' 'DEP' 'FAIL' 'Disabled. Games and anti-cheats need it: bcdedit /set nx OptIn' }
     else { Add-Row 'Anti-cheat' 'DEP' 'OK' 'On' }
+    if ($bcd -match 'nointegritychecks\s+Yes') { Add-Row 'Anti-cheat' 'Driver signature checks' 'FAIL' 'Disabled. Anti-cheats refuse to run: bcdedit /deletevalue nointegritychecks' }
+
+    # UEFI boot + GPT disk (Call of Duty BO7/Warzone, Battlefield 6, Valorant need UEFI with Secure Boot)
+    if ($bcd -match 'winload\.efi') { Add-Row 'Anti-cheat' 'UEFI boot' 'OK' 'Windows boots in UEFI mode' }
+    else { Add-Row 'Anti-cheat' 'UEFI boot' 'FAIL' 'Windows boots in legacy BIOS mode. Convert the disk with mbr2gpt and switch BIOS to UEFI.' }
+    try {
+        $style = (Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(':') -ErrorAction Stop | Get-Disk -ErrorAction Stop).PartitionStyle
+        if ("$style" -eq 'GPT') { Add-Row 'Anti-cheat' 'System disk' 'OK' 'GPT' }
+        else { Add-Row 'Anti-cheat' 'System disk' 'FAIL' "$style. Call of Duty and Battlefield need GPT + UEFI: use mbr2gpt /convert." }
+    } catch { }
+
+    # VBS, IOMMU and hypervisor: FACEIT requires all of them for every player since Aug 2026
+    $faceit = Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT'
+    $vbsRunning = $false; $dma = $false
+    try {
+        $dgi = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+        $vbsRunning = ([int]$dgi.VirtualizationBasedSecurityStatus -eq 2)
+        $dma = (@($dgi.AvailableSecurityProperties) -contains 3)
+    } catch { }
+    $need = 'WARN'; if ($faceit) { $need = 'FAIL' }
+    if ($vbsRunning) { Add-Row 'Anti-cheat' 'VBS' 'OK' 'Running' }
+    else { Add-Row 'Anti-cheat' 'VBS' $need 'Not running. FACEIT requires it; Riot can require it. Use "Fix anti-cheat" (F) and enable SVM/VT-x in BIOS.' }
+    if ($dma) { Add-Row 'Anti-cheat' 'IOMMU / DMA protection' 'OK' 'Available' }
+    else { Add-Row 'Anti-cheat' 'IOMMU / DMA protection' $need 'Not available. FACEIT requires it: enable IOMMU (AMD) or VT-d (Intel) in BIOS.' }
+    if ($bcd -match 'hypervisorlaunchtype\s+Off') { Add-Row 'Anti-cheat' 'Hypervisor' $need 'Turned off (hypervisorlaunchtype off). FACEIT will not run: use "Fix anti-cheat" (F).' }
+
+    # Exploit Protection must be at Windows defaults (Riot VAN 9002)
+    try {
+        $m = Get-ProcessMitigation -System -ErrorAction Stop
+        $off = @()
+        if ("$($m.DEP.Enable)" -eq 'OFF') { $off += 'DEP' }
+        if ("$($m.CFG.Enable)" -eq 'OFF') { $off += 'CFG' }
+        if ("$($m.ASLR.BottomUp)" -eq 'OFF') { $off += 'Bottom-up ASLR' }
+        if ("$($m.ASLR.HighEntropy)" -eq 'OFF') { $off += 'High-entropy ASLR' }
+        if ("$($m.SEHOP.Enable)" -eq 'OFF') { $off += 'SEHOP' }
+        if ("$($m.Heap.TerminateOnError)" -eq 'OFF') { $off += 'Heap integrity' }
+        if ($off.Count -gt 0) { Add-Row 'Anti-cheat' 'Exploit Protection' 'FAIL' ("Turned off: " + ($off -join ', ') + ". Valorant shows VAN 9002: reset them to default in Windows Security > App & browser control.") }
+        else { Add-Row 'Anti-cheat' 'Exploit Protection' 'OK' 'Windows defaults' }
+    } catch { }
+    }
+
+    # Windows build (Riot can require 26100+ on Windows 11)
+    $build = [Environment]::OSVersion.Version.Build
+    if ($build -ge 26100) { Add-Row 'Anti-cheat' 'Windows build' 'OK' "$build" }
+    else { Add-Row 'Anti-cheat' 'Windows build' 'WARN' "$build. Update Windows: Riot can require 24H2 (26100) or newer." }
+
+    # Storage / Wi-Fi drivers Riot lists as incompatible with Vanguard
+    foreach ($drv in @('secnvme', 'solidnvm', 'asstahci64', 'mtkwl6ex')) {
+        $st = Get-SvcStart $drv
+        if ($null -ne $st -and $st -ne 4) { Add-Row 'Anti-cheat' "Driver $drv" 'WARN' 'Riot lists this driver as incompatible with Vanguard. Switch to the standard Microsoft driver if Valorant errors.' }
+    }
+
+    # Kernel-mode Hardware-enforced Stack Protection breaks EAC/BattlEye (error 1275)
+    $kss = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\KernelShadowStacks' -ErrorAction SilentlyContinue
+    $eacOrBe = (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\EasyAntiCheat') -or (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\EasyAntiCheat_EOS') -or (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\BEService')
+    if ($eacOrBe -and $kss -and ($kss.PSObject.Properties.Name -contains 'Enabled') -and $kss.Enabled -eq 1) {
+        Add-Row 'Anti-cheat' 'Kernel stack protection' 'WARN' 'On. Easy Anti-Cheat / BattlEye games can fail with error 1275: turn it off in Windows Security > Core isolation.'
+    }
+
+    # Smart App Control blocks unsigned programs (incl. Lex OS's timer service)
+    $sac = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue
+    if ($sac -and ($sac.PSObject.Properties.Name -contains 'VerifiedAndReputablePolicyState')) {
+        $sacState = @{ 0 = 'Off'; 1 = 'On (blocks unsigned programs)'; 2 = 'Evaluation' }[[int]$sac.VerifiedAndReputablePolicyState]
+        Add-Row 'Anti-cheat' 'Smart App Control' 'INFO' "$sacState"
     }
 
     $vgk = Get-SvcStart 'vgk'
     if ($null -eq $vgk) { Add-Row 'Anti-cheat' 'Riot Vanguard' 'INFO' 'Not installed' }
     elseif ($vgk -eq 4 -or (Get-SvcStart 'vgc') -eq 4) { Add-Row 'Anti-cheat' 'Riot Vanguard' 'FAIL' 'Vanguard service is disabled. Reinstall Vanguard from the Riot Client.' }
-    else { Add-Row 'Anti-cheat' 'Riot Vanguard' 'OK' 'Installed and enabled' }
+    else { Add-Row 'Anti-cheat' 'Riot Vanguard' 'OK' 'Installed and enabled (if Valorant shows VAN 57, set the vgc service to Automatic)' }
 
     # Memory Integrity: off is faster, but Riot can require it for some accounts (VAN:Restriction).
     # Ask Windows what is actually running (2 = HVCI) rather than reading the setting.
@@ -69,6 +133,7 @@ function Get-LexCompatibility {
         'InstallService' = 'Store installs'; 'wuauserv' = 'Windows Update'; 'BITS' = 'Background downloads'
         'DoSvc' = 'Store downloads'; 'ClipSVC' = 'Store licences'; 'AppXSvc' = 'App installs'; 'LicenseManager' = 'Licences'
         'TokenBroker' = 'Account tokens'; 'wlidsvc' = 'Microsoft account'; 'iphlpsvc' = 'Xbox party (Teredo)'
+        'msiserver' = 'Windows Installer'; 'WinHttpAutoProxySvc' = 'WinHTTP (IP Helper needs it)'
     }
     $storeProblems = 0
     foreach ($svc in $needed.Keys) {
@@ -79,12 +144,27 @@ function Get-LexCompatibility {
         }
         if ($start -eq 4) { Add-Row 'Store & Xbox' $needed[$svc] 'FAIL' "$svc is disabled. Set it to Manual, or undo the tweak that disabled it."; $storeProblems++ }
     }
-    foreach ($pkg in @('Microsoft.WindowsStore', 'Microsoft.GamingApp', 'Microsoft.XboxIdentityProvider', 'Microsoft.XboxGamingOverlay')) {
+    foreach ($pkg in @('Microsoft.WindowsStore', 'Microsoft.StorePurchaseApp', 'Microsoft.DesktopAppInstaller', 'Microsoft.GamingApp',
+                       'Microsoft.XboxIdentityProvider', 'Microsoft.Xbox.TCUI', 'Microsoft.XboxGamingOverlay')) {
         if (-not (Get-AppxPackage -Name $pkg -ErrorAction SilentlyContinue)) {
             Add-Row 'Store & Xbox' $pkg 'WARN' 'Not installed for this user. Install it from the Microsoft Store or with winget.'
             $storeProblems++
         }
     }
+    # Party chat: IPv6 tunnels must not be disabled (Teredo), hosts file must not block Xbox/EAC
+    $tcp6 = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -ErrorAction SilentlyContinue
+    if ($tcp6 -and ($tcp6.PSObject.Properties.Name -contains 'DisabledComponents')) {
+        $dc = [int64]$tcp6.DisabledComponents -band 0xFF
+        if (($dc -band 0x01) -or $dc -eq 0xFF) { Add-Row 'Store & Xbox' 'Teredo (party chat)' 'FAIL' 'IPv6 tunnels are disabled (DisabledComponents). Xbox party chat fails: delete that registry value and restart.'; $storeProblems++ }
+    }
+    $hosts = Join-Path $env:WINDIR 'System32\drivers\etc\hosts'
+    if (Test-Path -LiteralPath $hosts) {
+        $bad = @(Get-Content -LiteralPath $hosts -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^\s*#' -and $_ -match '(xboxlive|teredo|easyanticheat|battleye|riotgames|faceit|ipv6\.microsoft\.com)' })
+        if ($bad.Count -gt 0) { Add-Row 'Store & Xbox' 'Hosts file' 'WARN' "$($bad.Count) line(s) block Xbox / anti-cheat servers. Remove them from $hosts."; $storeProblems++ }
+    }
+    $wv2 = (Test-Path 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') -or
+           (Test-Path 'HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}')
+    if (-not $wv2) { Add-Row 'Store & Xbox' 'Edge WebView2' 'WARN' 'Not found. The Xbox app and Store sign-in need it: install the WebView2 Runtime from Microsoft.'; $storeProblems++ }
     if ($storeProblems -eq 0) { Add-Row 'Store & Xbox' 'Services and apps' 'OK' 'Everything the Store and Xbox need is present and enabled' }
     return $rows.ToArray()
 }

@@ -21,8 +21,8 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Menu', 'List', 'Apply', 'Revert', 'Check', 'FixAntiCheat')][string]$Action = 'Menu',
-    [ValidateSet('Basic', 'Performance', 'Extreme')][string]$Preset = 'Extreme',
+    [ValidateSet('Menu', 'List', 'Apply', 'Revert', 'Check', 'FixAntiCheat', 'FixStore')][string]$Action = 'Menu',
+    [ValidateSet('Basic', 'Performance', 'Extreme', 'Max')][string]$Preset = 'Extreme',
     [string[]]$Ids,
     [switch]$DryRun,
     [switch]$NoRestorePoint,
@@ -46,7 +46,8 @@ $catalog = @(Get-LexTweaks)
 $AllTweaks = @()
 foreach ($c in $CategoryOrder) { $AllTweaks += @($catalog | Where-Object { $_.Category -eq $c }) }
 $AllTweaks += @($catalog | Where-Object { $CategoryOrder -notcontains $_.Category })
-$LevelsByPreset = @{ Basic = @('Basic'); Performance = @('Basic', 'Performance'); Extreme = @('Basic', 'Performance', 'Extreme') }
+$LevelsByPreset = @{ Basic = @('Basic'); Performance = @('Basic', 'Performance'); Extreme = @('Basic', 'Performance', 'Extreme')
+                    Max = @('Basic', 'Performance', 'Extreme', 'Max') }
 
 # ---------------------------------------------------------------- helpers
 
@@ -72,7 +73,7 @@ function Show-Header {
 function Show-TweakList {
     $i = 0
     $category = ''
-    $levelColors = @{ Basic = 'DarkGreen'; Performance = 'DarkYellow'; Extreme = 'Red' }
+    $levelColors = @{ Basic = 'DarkGreen'; Performance = 'DarkYellow'; Extreme = 'Red'; Max = 'Magenta' }
     foreach ($t in $AllTweaks) {
         $i++
         if ($t.Category -ne $category) {
@@ -156,16 +157,54 @@ function Repair-AntiCheat {
     foreach ($id in $ids) {
         if (Test-LexTweakApplied $id) { Undo-LexTweak -Id $id -Tweak (Get-TweakById $id) | Out-Null }
     }
-    # Make sure they end up ON, even if they were off before Lex OS (undo alone only restores the old value).
+    # Make sure they end up ON, even if another tool turned them off (Microsoft's documented VBS/HVCI keys).
     try {
-        Set-LexRegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' -Name 'Enabled' -Type 'DWord' -Value 1
+        $dg = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
+        Set-LexRegistryValue -Path $dg -Name 'EnableVirtualizationBasedSecurity' -Type 'DWord' -Value 1
+        Set-LexRegistryValue -Path $dg -Name 'RequirePlatformSecurityFeatures' -Type 'DWord' -Value 1
+        Set-LexRegistryValue -Path "$dg\Scenarios\HypervisorEnforcedCodeIntegrity" -Name 'Enabled' -Type 'DWord' -Value 1
+        Set-LexRegistryValue -Path "$dg\Scenarios\HypervisorEnforcedCodeIntegrity" -Name 'WasEnabledBy' -Type 'DWord' -Value 2
         $ErrorActionPreference = 'Continue'
         bcdedit /set hypervisorlaunchtype auto 2>$null | Out-Null
         $ErrorActionPreference = 'Stop'
-        Write-LexLog 'Memory Integrity and the hypervisor are on. Restart, then launch the game.' 'Ok'
+        Write-LexLog 'Memory Integrity, VBS and the hypervisor are set to ON. Restart, then run menu 7 to confirm VBS is running.' 'Ok'
+        Write-LexLog 'If VBS still is not running after the restart, enable in BIOS: SVM/AMD-V (or Intel VT-x), IOMMU (or VT-d), Secure Boot, fTPM/PTT.' 'Warn'
     } catch {
         Write-LexLog "Could not turn Memory Integrity on ($($_.Exception.Message)). Turn it on in Windows Security > Device security > Core isolation." 'Error'
     }
+}
+
+function Repair-StoreXbox {
+    # Put back what the Microsoft Store, Xbox app, Gaming Services and party chat need.
+    $defaults = [ordered]@{
+        'XblAuthManager' = 3; 'XblGameSave' = 3; 'XboxNetApiSvc' = 3; 'XboxGipSvc' = 3; 'InstallService' = 3; 'wuauserv' = 3
+        'BITS' = 3; 'DoSvc' = 2; 'ClipSVC' = 3; 'AppXSvc' = 3; 'LicenseManager' = 3; 'TokenBroker' = 3; 'wlidsvc' = 3
+        'msiserver' = 3; 'WinHttpAutoProxySvc' = 3; 'iphlpsvc' = 2; 'GamingServices' = 2; 'GamingServicesNet' = 3
+    }
+    foreach ($svc in $defaults.Keys) {
+        $k = "HKLM:\SYSTEM\CurrentControlSet\Services\$svc"
+        if (-not (Test-Path $k)) { continue }
+        $p = Get-ItemProperty -Path $k -ErrorAction SilentlyContinue
+        if ($p -and ($p.PSObject.Properties.Name -contains 'Start') -and $p.Start -eq 4) {
+            try { Set-LexRegistryValue -Path $k -Name 'Start' -Type 'DWord' -Value $defaults[$svc]; Write-LexLog "  $svc re-enabled" 'Ok' }
+            catch { Write-LexLog "  could not re-enable $svc ($($_.Exception.Message))" 'Warn' }
+        }
+    }
+    $ErrorActionPreference = 'Continue'
+    Start-Service -Name 'iphlpsvc' -ErrorAction SilentlyContinue
+    netsh interface teredo set state type=default 2>$null | Out-Null
+    foreach ($pkg in @('Microsoft.GamingServices', 'Microsoft.XboxIdentityProvider', 'Microsoft.Xbox.TCUI', 'Microsoft.WindowsStore')) {
+        foreach ($a in @(Get-AppxPackage -AllUsers -Name $pkg -ErrorAction SilentlyContinue)) {
+            $manifest = Join-Path $a.InstallLocation 'AppxManifest.xml'
+            if (Test-Path -LiteralPath $manifest) { Add-AppxPackage -DisableDevelopmentMode -Register $manifest -ErrorAction SilentlyContinue }
+        }
+    }
+    if (-not (Get-AppxPackage -Name 'Microsoft.WindowsStore' -ErrorAction SilentlyContinue)) {
+        Write-LexLog '  Microsoft Store is missing; reinstalling it (wsreset -i runs in the background, give it a few minutes).' 'Warn'
+        Start-Process -FilePath 'wsreset.exe' -ArgumentList '-i' -WindowStyle Hidden -ErrorAction SilentlyContinue
+    }
+    $ErrorActionPreference = 'Stop'
+    Write-LexLog 'Store and Xbox repair done. Restart, open the Xbox app once (it reinstalls Gaming Services if needed), then run menu 7.' 'Ok'
 }
 
 function Read-Choice([string]$Prompt) { Write-Host $Prompt -NoNewline -ForegroundColor White; return "$(Read-Host)".Trim() }
@@ -199,13 +238,15 @@ function Show-Menu {
         Show-Header
         Write-Host "  Tweaks on: $(@(Get-LexAppliedIds).Count) of $($AllTweaks.Count)" -ForegroundColor DarkGray
         Write-Host ''
-        Write-Host '  1  EXTREME      everything, maximum FPS and lowest latency' -ForegroundColor Red
+        Write-Host '  1  EXTREME      maximum FPS and lowest latency; every anti-cheat game still works' -ForegroundColor Red
         Write-Host '  2  Performance  Basic + Performance tweaks, no security trade-offs' -ForegroundColor Yellow
         Write-Host '  3  Basic        clean, debloated Windows'
         Write-Host '  4  Pick tweaks one by one'
         Write-Host '  5  Benchmark a game (LexBench)'
         Write-Host '  6  Undo everything'
         Write-Host '  7  Game compatibility check (Valorant, FACEIT, Store, Xbox)'
+        Write-Host '  8  MAX          Extreme + Memory Integrity/hypervisor off. Breaks FACEIT, may break Valorant' -ForegroundColor Magenta
+        Write-Host '  9  Fix Microsoft Store and Xbox'
         Write-Host '  Q  Quit'
         Write-Host ''
         switch ((Read-Choice '  Choose: ').ToUpper()) {
@@ -230,6 +271,14 @@ function Show-Menu {
                 if ((Read-Choice '  F = fix anti-cheat, Enter = back: ').ToUpper() -eq 'F') { Repair-AntiCheat }
                 Wait-Enter
             }
+            '8' {
+                Show-Header
+                Write-Host '  MAX turns off Memory Integrity and the Windows hypervisor.' -ForegroundColor Magenta
+                Write-Host '  FACEIT will not run, Valorant may show VAN:Restriction, WSL2/Docker/Android apps stop.' -ForegroundColor Magenta
+                if ((Read-Choice '  Only for PCs without those games. Continue? (y/n): ') -eq 'y') { Invoke-TweakSet (Get-PresetTweaks 'Max') }
+                Wait-Enter
+            }
+            '9' { Show-Header; Repair-StoreXbox; Wait-Enter }
             'Q' { return }
         }
     }
@@ -266,6 +315,7 @@ switch ($Action) {
         }
     }
     'FixAntiCheat' { Repair-AntiCheat }
+    'FixStore' { Repair-StoreXbox }
     'Revert' {
         if ($Ids) { foreach ($id in $Ids) { Undo-LexTweak -Id $id -Tweak (Get-TweakById $id) | Out-Null } }
         else { Undo-All }
