@@ -121,13 +121,16 @@ function Invoke-TweakSet {
     param([array]$Tweaks)
     if (-not $Tweaks -or $Tweaks.Count -eq 0) { Write-LexLog 'Nothing to apply.'; return }
     # One screen listing the Windows security features this will switch off. Customers must know.
-    $security = @($Tweaks | Where-Object { $_.ContainsKey('Security') -and $_.Security -and -not (Test-LexTweakApplied $_.Id) } | Where-Object {
-        # Only list what will really change: skip tweaks whose check says they don't apply on this PC.
-        $skip = $null
-        if ($_.ContainsKey('Condition') -and $_.Condition) { try { $skip = & $_.Condition } catch { $skip = 'check failed' } }
-        -not $skip
-    })
-    if ($security.Count -gt 0 -and -not $DryRun -and -not $Force) {
+    $security = @()
+    if (-not $DryRun -and -not $Force) {
+        $security = @($Tweaks | Where-Object { $_.ContainsKey('Security') -and $_.Security -and -not (Test-LexTweakApplied $_.Id) } | Where-Object {
+            # Only list what will really change: skip tweaks whose check says they don't apply on this PC.
+            $skip = $null
+            if ($_.ContainsKey('Condition') -and $_.Condition) { try { $skip = & $_.Condition 6>$null } catch { $skip = 'check failed' } }
+            -not $skip
+        })
+    }
+    if ($security.Count -gt 0) {
         Write-Host ''
         Write-Host '  This turns OFF these Windows security features for maximum FPS:' -ForegroundColor Yellow
         foreach ($t in $security) { Write-Host "    - $($t.Name)" -ForegroundColor Yellow }
@@ -166,7 +169,7 @@ function Undo-All {
 
 function Repair-AntiCheat {
     # Valorant (VAN:Restriction) and FACEIT can require Memory Integrity / virtualization security for some accounts.
-    $ids = @('memory-integrity-off', 'hypervisor-off')
+    $ids = @('memory-integrity-off', 'hypervisor-off', 'spectre-off')   # spectre-off: FACEIT needs the Meltdown fix on Intel
     foreach ($id in $ids) {
         if (Test-LexTweakApplied $id) { Undo-LexTweak -Id $id -Tweak (Get-TweakById $id) | Out-Null }
     }

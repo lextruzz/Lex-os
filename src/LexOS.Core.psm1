@@ -274,7 +274,11 @@ function Undo-LexTweak {
     # Only restore values this tweak is allowed to touch.
     $allowed = @{}
     try { foreach ($p in (Get-LexTweakRegistryPlan -Tweak $Tweak)) { $allowed["$($p.Path)|$($p.Name)"] = $true } }
-    catch { Write-LexLog "${name}: could not rebuild its plan ($($_.Exception.Message)); restoring saved values for its own paths only." 'Warn' }
+    catch {
+        # Can't verify which values belong to this tweak right now: keep the record so undo can be retried.
+        Write-LexLog "${name}: could not check this PC ($($_.Exception.Message)); nothing was undone. Try again later." 'Error'
+        return $false
+    }
     $saved = @()
     if ($record.ContainsKey('Registry') -and $record.Registry) { $saved = @($record.Registry) }
     [array]::Reverse($saved)

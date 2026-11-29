@@ -183,7 +183,8 @@ function Get-LexCompatibility {
         $hvciRunning = (@($dg.SecurityServicesRunning) -contains 2); $hvciKnown = $true
     } catch { }
     if (-not $hvciKnown) {
-        Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'Unknown (run as administrator to check)'
+        if ($isAdmin) { Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'Unknown (could not query Device Guard; check Windows Security > Device security)' }
+        else { Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'Unknown (run as administrator to check)' }
     } elseif ($hvciRunning) {
         Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'On (safest for anti-cheat, costs FPS)'
     } else {

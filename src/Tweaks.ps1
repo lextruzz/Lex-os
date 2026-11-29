@@ -739,8 +739,10 @@ function Get-LexTweaks {
                 param($data)
                 foreach ($id in @($data.Disabled)) {
                     if (-not $id) { continue }
-                    try { Enable-PnpDevice -InstanceId $id -Confirm:$false -ErrorAction Stop }
-                    catch { Write-LexLog "    could not re-enable $id (it may have been removed): $($_.Exception.Message)" 'Warn' }
+                    if (-not (Get-PnpDevice -InstanceId $id -ErrorAction SilentlyContinue)) {
+                        Write-LexLog "    $id is no longer on this PC, skipping" 'Warn'; continue
+                    }
+                    Enable-PnpDevice -InstanceId $id -Confirm:$false -ErrorAction Stop   # a real failure keeps the record for a retry
                 }
             }
         }
@@ -967,7 +969,7 @@ public static class LexTimer {
         @{
             Id = 'nvidia-profile'; Name = 'NVIDIA driver tuned for low latency'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $false
             Summary = 'Low Latency Mode On, power "Prefer maximum performance", texture filtering High performance, unlimited shader cache, highest refresh rate.'
-            Notes = 'Applied to the NVIDIA global profile with NVIDIA Profile Inspector in merge mode (your other driver settings are kept); the old profile is backed up for undo. Put nvidiaProfileInspector.exe (3.0.2.1 or newer) in tools\. V-Sync is left to the game on purpose: with G-SYNC, NVIDIA recommends V-Sync on + Reflex for the lowest latency.'
+            Notes = 'Applied to the NVIDIA global profile with NVIDIA Profile Inspector in merge mode (your other driver settings are kept); the old profile is backed up for undo. Put nvidiaProfileInspector.exe (3.0.2.1 or newer) in tools\ (on an installed Lex OS, C:\LexOS\tools is admin-only: click Continue when Windows asks). V-Sync is left to the game on purpose: with G-SYNC, NVIDIA recommends V-Sync on + Reflex for the lowest latency.'
             Condition = {
                 if (@(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -like '*NVIDIA*' }).Count -eq 0) { return 'no NVIDIA GPU found' }
                 $npi = Join-Path $env:LEXOS_ROOT 'tools\nvidiaProfileInspector.exe'

@@ -187,11 +187,12 @@ Write-Host "  First boot: Lex OS $FirstBootPreset preset"
 if ($Experimental) { Write-Host '  Image:      EXPERIMENTAL (leaner: Paint, Media Player, Snipping Tool, speech/narrator voices, PDF printer, SSH client removed)' -ForegroundColor Cyan }
 Write-Host "  Output:     $OutputIso"
 if ($FirstBootPreset -eq 'Extreme') {
-    Write-Host '  The Extreme preset turns OFF Spectre/Meltdown mitigations and (if Tamper Protection is off) Defender' -ForegroundColor Yellow
-    Write-Host '  real-time protection. Memory Integrity and VBS stay ON so FACEIT and Valorant work. Undo is in the Lex OS menu.' -ForegroundColor Yellow
+    Write-Host '  The Extreme preset turns OFF Defender real-time protection (only if Tamper Protection is off).' -ForegroundColor Yellow
+    Write-Host '  Memory Integrity, VBS and CPU security mitigations stay ON so FACEIT and Valorant work. Undo is in the Lex OS menu.' -ForegroundColor Yellow
 }
 if ($FirstBootPreset -eq 'Max') {
-    Write-Host '  MAX also turns OFF Memory Integrity and the hypervisor: FACEIT will not run and Valorant may refuse to start.' -ForegroundColor Magenta
+    Write-Host '  MAX also turns OFF Memory Integrity, the hypervisor and (Intel) Spectre/Meltdown mitigations:' -ForegroundColor Magenta
+    Write-Host '  FACEIT will not run and Valorant may refuse to start.' -ForegroundColor Magenta
 }
 if ($DisableDefender) { Write-Host '  -DisableDefender: Microsoft Defender is disabled in the image (experimental).' -ForegroundColor Yellow }
 if ($LocalUser) {
