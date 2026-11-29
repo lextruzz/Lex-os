@@ -70,16 +70,17 @@ Disk selection in setup stays manual, so it never wipes a drive by itself.
 
 | Preset | What's in it | Anti-cheat games |
 |---|---|---|
-| **EXTREME** (default) | Basic + Performance + timer resolution service (0.507 ms), NVIDIA low-latency profile, core unparking, MSI mode, fewer svchost processes, hard service cuts, unused devices off, Defender real-time off (if Tamper Protection is off) | All work |
-| **Performance** | Basic + Defender game/shader-cache exclusions, network card latency tuning, Fault Tolerant Heap off, windowed-game flip model, device power saving off, power throttling off, telemetry tasks off, debloat, games at High priority | All work |
-| **Basic** | Clean Windows: gaming power plan, Game Mode, no background recording, telemetry/ads/widgets off, no peer-to-peer uploads, Edge not in background, Sticky Keys popup off | All work |
-| **EXPERIMENTAL** (menu X) | Extreme + aggressive/unproven tweaks (GPU locked at full clocks, GPU interrupt pinning, and more from research round 2). Verify per PC with **LexTune** | All work |
+| **EXTREME** (default) | Basic + Performance + timer resolution service (0.507 ms) with global timer requests, NVIDIA low-latency profile, core unparking, MSI mode, fewer svchost processes, hard service cuts, SysMain off (16 GB+ RAM), unused devices off, Defender real-time off (if Tamper Protection is off) | All work |
+| **Performance** | Basic + Defender game/shader-cache exclusions, network card latency tuning, game traffic QoS, Discord/browser overlay stutter fix, Fault Tolerant Heap off, windowed-game flip model, device power saving off, power throttling off, telemetry tasks off, debloat, games at High priority | All work |
+| **Basic** | Clean Windows: gaming power plan, Game Mode, hardware GPU scheduling, no background recording, telemetry/ads/widgets off, no peer-to-peer uploads, Edge not in background, network settings repaired, Sticky Keys popup off | All work |
+| **EXPERIMENTAL** (menu X) | Extreme + unproven tweaks that can help on some PCs (GPU interrupt pinning, fullscreen optimizations off). Verify per PC with **LexTune** | All work |
 | **MAX** (menu 8) | Experimental + Memory Integrity off, hypervisor/VBS off, Spectre/Meltdown mitigations off (Intel). Not for sale builds | FACEIT blocked, Valorant may refuse |
 
-Every tweak was checked against the research in [docs/research](docs/research) (381 sources). Tweaks
-that turned out to be placebo or harmful were removed or fixed: Win32PrioritySeparation (it's the
-Windows default), tiny mouse/keyboard buffers, dynamic tick, NetworkThrottlingIndex (raises network
-latency), interrupt moderation off, CPU idle-disable with SMT on, Spectre-off on AMD. See
+Every tweak was checked against the research in [docs/research](docs/research) (735 sources over two
+rounds). Tweaks that turned out to be placebo or harmful were removed or fixed: Win32PrioritySeparation
+(it's the Windows default), tiny mouse/keyboard buffers, dynamic tick, NetworkThrottlingIndex (raises
+network latency), interrupt moderation off, CPU idle-disable with SMT on or on X3D, Spectre-off on AMD,
+locking NVIDIA GPU clocks, forcing V-Sync off. See
 [docs/research/README.md](docs/research/README.md).
 
 Run `.\LexOS.ps1 -Action List` to see every tweak with a one-line explanation.

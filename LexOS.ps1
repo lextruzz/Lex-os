@@ -281,7 +281,7 @@ function Show-Menu {
         Write-Host '  7  Game compatibility check (Valorant, FACEIT, Store, Xbox)'
         Write-Host '  X  EXPERIMENTAL Extreme + aggressive tweaks; Valorant/FACEIT still work. Verify with LexTune (T)' -ForegroundColor Cyan
         Write-Host '  T  LexTune      test experimental tweaks one by one, keep only the ones that win on this PC'
-        Write-Host '  8  MAX          Experimental + Memory Integrity/hypervisor off. Breaks FACEIT, may break Valorant' -ForegroundColor Magenta
+        Write-Host '  8  MAX          Experimental + Memory Integrity/hypervisor/Spectre off. Breaks FACEIT, may break Valorant' -ForegroundColor Magenta
         Write-Host '  9  Fix Microsoft Store and Xbox'
         Write-Host '  C  Clear GPU shader caches (do this after a GPU driver update)'
         Write-Host '  Q  Quit'
@@ -310,7 +310,7 @@ function Show-Menu {
             }
             '8' {
                 Show-Header
-                Write-Host '  MAX turns off Memory Integrity and the Windows hypervisor.' -ForegroundColor Magenta
+                Write-Host '  MAX turns off Memory Integrity, the Windows hypervisor and (Intel) Spectre/Meltdown mitigations.' -ForegroundColor Magenta
                 Write-Host '  FACEIT will not run, Valorant may show VAN:Restriction, WSL2/Docker/Android apps stop.' -ForegroundColor Magenta
                 if ((Read-Choice '  Only for PCs without those games. Continue? (y/n): ') -eq 'y') { Invoke-TweakSet (Get-PresetTweaks 'Max') }
                 Wait-Enter

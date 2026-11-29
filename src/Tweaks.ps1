@@ -379,7 +379,7 @@ function Get-LexTweaks {
 
         # ------------------------------------------------------------ CPU & GPU (extreme latency)
         @{
-            Id = 'msi-mode'; Name = 'MSI mode for GPU, network and NVMe'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
+            Id = 'msi-mode'; Name = 'MSI mode for GPU and network card'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
             Summary = 'Makes sure the GPU and network card use message-signaled interrupts.'
             Notes = 'Avoids shared interrupt lines (lower DPC latency) on devices still using line-based interrupts; devices already on MSI are unchanged. NVMe drives (already MSI-X) are left alone.'
             Registry = {
