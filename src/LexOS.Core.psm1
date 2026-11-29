@@ -104,7 +104,17 @@ function Test-LexTweakApplied {
 function Get-LexRegistryValue {
     # Returns @{ Existed; Type; Value } describing the current value, so it can be restored exactly.
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Name)
-    $result = @{ Path = $Path; Name = $Name; Existed = $false; Type = $null; Value = $null; KeyExisted = [bool](Test-Path $Path) }
+    $result = @{ Path = $Path; Name = $Name; Existed = $false; Type = $null; Value = $null; KeyExisted = [bool](Test-Path $Path); FirstMissing = $null }
+    if (-not $result.KeyExisted) {
+        # Remember the highest key that we are about to create, so undo can remove every empty key it made.
+        $p = $Path
+        while ($p -and -not (Test-Path $p)) {
+            $result.FirstMissing = $p
+            $parent = Split-Path -Path $p -Parent
+            if (-not $parent -or $parent -eq $p) { break }
+            $p = $parent
+        }
+    }
     if ($result.KeyExisted) {
         $key = Get-Item -Path $Path
         if ($key.GetValueNames() -contains $Name) {
@@ -144,11 +154,17 @@ function Restore-LexRegistryValue {
         if ($key.GetValueNames() -contains $Saved.Name) {
             Remove-ItemProperty -Path $Saved.Path -Name $Saved.Name -ErrorAction Stop
         }
-        # Remove keys we created, but only if we left them empty.
+        # Remove keys we created (up to the highest one we made), but only while they are empty.
         if (-not $Saved.KeyExisted) {
-            $key = Get-Item -Path $Saved.Path -ErrorAction Stop
-            if ($key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) {
-                Remove-Item -Path $Saved.Path -Force -ErrorAction Stop
+            $stopAt = $Saved.Path
+            if ($Saved.ContainsKey('FirstMissing') -and $Saved.FirstMissing) { $stopAt = $Saved.FirstMissing }
+            $p = $Saved.Path
+            while ($p) {
+                $key = Get-Item -Path $p -ErrorAction SilentlyContinue
+                if (-not $key -or $key.ValueCount -ne 0 -or $key.SubKeyCount -ne 0) { break }
+                Remove-Item -Path $p -Force -ErrorAction Stop
+                if ($p -eq $stopAt) { break }
+                $p = Split-Path -Path $p -Parent
             }
         }
     }
@@ -257,7 +273,8 @@ function Undo-LexTweak {
 
     # Only restore values this tweak is allowed to touch.
     $allowed = @{}
-    foreach ($p in (Get-LexTweakRegistryPlan -Tweak $Tweak)) { $allowed["$($p.Path)|$($p.Name)"] = $true }
+    try { foreach ($p in (Get-LexTweakRegistryPlan -Tweak $Tweak)) { $allowed["$($p.Path)|$($p.Name)"] = $true } }
+    catch { Write-LexLog "${name}: could not rebuild its plan ($($_.Exception.Message)); restoring saved values for its own paths only." 'Warn' }
     $saved = @()
     if ($record.ContainsKey('Registry') -and $record.Registry) { $saved = @($record.Registry) }
     [array]::Reverse($saved)

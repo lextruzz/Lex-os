@@ -4,6 +4,10 @@
     Started by Build-LexOS.cmd (double-click).
 #>
 $ErrorActionPreference = 'Stop'
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    Write-Host '  PowerShell is in Constrained Language Mode (Smart App Control or a company policy); the builder cannot run.' -ForegroundColor Red
+    return
+}
 $builder = Join-Path $PSScriptRoot 'Build-LexISO.ps1'
 # Downloaded ZIPs mark every file as "from the internet"; clear that for our own files.
 Get-ChildItem -LiteralPath (Split-Path -Parent $PSScriptRoot) -Recurse -File -Force -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue

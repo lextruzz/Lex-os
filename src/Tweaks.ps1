@@ -144,7 +144,11 @@ function Get-LexTweaks {
         @{
             Id = 'hibernate-off'; Name = 'Hibernation and Fast Startup off'; Category = 'Power'; Level = 'Basic'; Reboot = $false
             Summary = 'Makes "Shut down" a real shutdown and frees several GB of disk space.'
-            Notes = 'Fast Startup keeps drivers half-asleep between boots, which can cause odd driver issues after updates.'
+            Notes = 'Fast Startup keeps drivers half-asleep between boots, which can cause odd driver issues after updates. Skipped on laptops (they need hibernation).'
+            Condition = {
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                if (@($chassis | Where-Object { @(8, 9, 10, 14, 30, 31, 32) -contains $_ }).Count -gt 0) { return 'laptop/tablet: keeps battery-saving behaviour' }
+            }
             Apply = {
                 $ErrorActionPreference = 'Continue'
                 $power = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -ErrorAction SilentlyContinue
@@ -314,7 +318,11 @@ function Get-LexTweaks {
         @{
             Id = 'power-throttling-off'; Name = 'Power throttling off'; Category = 'Power'; Level = 'Performance'; Reboot = $true
             Summary = 'Stops Windows from slowing down apps it thinks are in the background.'
-            Notes = 'Mostly matters for apps running beside the game (OBS, Discord) and on laptops; on a desktop on mains power Windows rarely throttles the focused game anyway. Harmless.'
+            Notes = 'Mostly matters for apps running beside the game (OBS, Discord); on a desktop on mains power Windows rarely throttles the focused game anyway. Skipped on laptops (battery life).'
+            Condition = {
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                if (@($chassis | Where-Object { @(8, 9, 10, 14, 30, 31, 32) -contains $_ }).Count -gt 0) { return 'laptop/tablet: keeps battery-saving behaviour' }
+            }
             Registry = @(
                 @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling'; Name = 'PowerThrottlingOff'; Type = 'DWord'; Value = 1 }
             )
@@ -384,7 +392,7 @@ function Get-LexTweaks {
                     $params = "HKLM:\SYSTEM\CurrentControlSet\Enum\$($d.InstanceId)\Device Parameters"
                     if (Test-Path -LiteralPath $params) {
                         # Always listed (devices already on MSI just keep 1), so undo sees the same plan as apply.
-                        $out += @{ Path = "$params\Interrupt Management\MessageSignaledInterruptProperties"; Name = 'MSISupported'; Type = 'DWord'; Value = 1 }
+                        $out += @{ Path = "$params\Interrupt Management\MessageSignaledInterruptProperties"; Name = 'MSISupported'; Type = 'DWord'; Value = 1; Optional = $true }
                     }
                 }
                 return $out
@@ -478,9 +486,11 @@ function Get-LexTweaks {
                 $touched = @()
                 foreach ($c in @($data.Changed)) {
                     if (-not $c) { continue }
-                    $prop = @(Get-NetAdapterAdvancedProperty -Name $c.Adapter -AllProperties -ErrorAction Stop |
+                    # Adapter may be unplugged or reinstalled since: skip it instead of failing the undo.
+                    $prop = @(Get-NetAdapterAdvancedProperty -Name $c.Adapter -AllProperties -ErrorAction SilentlyContinue |
                         Where-Object { $_.RegistryKeyword -eq $c.Keyword }) | Select-Object -First 1
-                    if ($prop) { $prop | Set-NetAdapterAdvancedProperty -RegistryValue $c.Old -NoRestart -ErrorAction Stop }
+                    if (-not $prop) { Write-LexLog "    $($c.Adapter): not present any more, skipping $($c.Keyword)" 'Warn'; continue }
+                    $prop | Set-NetAdapterAdvancedProperty -RegistryValue $c.Old -NoRestart -ErrorAction Stop
                     if ($touched -notcontains $c.Adapter) { $touched += $c.Adapter }
                 }
                 foreach ($n in $touched) { Restart-NetAdapter -Name $n -ErrorAction SilentlyContinue }
@@ -523,10 +533,11 @@ function Get-LexTweaks {
                 $paths = New-Object System.Collections.Generic.List[string]
                 $steam = Get-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam' -ErrorAction SilentlyContinue
                 if ($steam -and ($steam.PSObject.Properties.Name -contains 'InstallPath')) {
-                    $vdf = Join-Path $steam.InstallPath 'steamapps\libraryfolders.vdf'
+                    $vdf = [IO.Path]::Combine([string]$steam.InstallPath, 'steamapps', 'libraryfolders.vdf')
                     if (Test-Path -LiteralPath $vdf) {
                         foreach ($m in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw), '"path"\s+"([^"]+)"')) {
-                            $paths.Add((Join-Path ($m.Groups[1].Value -replace '\\\\', '\') 'steamapps\common'))
+                            # IO.Path doesn't throw for libraries on drives that are currently unplugged.
+                            $paths.Add([IO.Path]::Combine(($m.Groups[1].Value -replace '\\\\', '\'), 'steamapps', 'common'))
                         }
                     }
                 }
@@ -726,7 +737,11 @@ function Get-LexTweaks {
             }
             Revert = {
                 param($data)
-                foreach ($id in @($data.Disabled)) { if ($id) { Enable-PnpDevice -InstanceId $id -Confirm:$false -ErrorAction Stop } }
+                foreach ($id in @($data.Disabled)) {
+                    if (-not $id) { continue }
+                    try { Enable-PnpDevice -InstanceId $id -Confirm:$false -ErrorAction Stop }
+                    catch { Write-LexLog "    could not re-enable $id (it may have been removed): $($_.Exception.Message)" 'Warn' }
+                }
             }
         }
         @{
@@ -921,7 +936,11 @@ public static class LexTimer {
         @{
             Id = 'device-power-saving-off'; Name = 'Devices never power down'; Category = 'Power'; Level = 'Performance'; Reboot = $false
             Summary = 'Unticks "Allow the computer to turn off this device to save power" on every device (USB hubs, mouse, keyboard, network card).'
-            Notes = 'Stops USB and network dropouts and wake-up delays. Desktop PCs only lose a tiny bit of idle power.'
+            Notes = 'Stops USB and network dropouts and wake-up delays. Desktop PCs only lose a tiny bit of idle power. Skipped on laptops.'
+            Condition = {
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                if (@($chassis | Where-Object { @(8, 9, 10, 14, 30, 31, 32) -contains $_ }).Count -gt 0) { return 'laptop/tablet: keeps battery-saving behaviour' }
+            }
             Apply = {
                 $changed = @()
                 foreach ($d in @(Get-CimInstance -Namespace 'root\wmi' -ClassName MSPower_DeviceEnable -ErrorAction SilentlyContinue)) {
@@ -1073,7 +1092,7 @@ public static class LexTimer {
             }
         }
         @{
-            Id = 'game-qos'; Name = 'Game traffic marked high priority (DSCP 46)'; Category = 'Network'; Level = 'Performance'; Reboot = $false
+            Id = 'game-qos'; Name = 'Game traffic marked high priority (DSCP 46)'; Category = 'Network'; Level = 'Performance'; Reboot = $true
             Summary = 'Tags game network packets as real-time so a router or Wi-Fi access point that supports QoS sends them first.'
             Notes = 'Only helps if your router honours DSCP (e.g. SQM/cake diffserv4, Wi-Fi WMM); harmless otherwise. Windows QoS policy only, no effect on anti-cheat. See docs\NETWORK-GUIDE.md for router setup.'
             Registry = @( @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\QoS'; Name = 'Do not use NLA'; Type = 'String'; Value = '1' } )

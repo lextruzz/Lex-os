@@ -177,12 +177,14 @@ function Get-LexCompatibility {
 
     # Memory Integrity: off is faster, but Riot can require it for some accounts (VAN:Restriction).
     # Ask Windows what is actually running (2 = HVCI) rather than reading the setting.
-    $hvciRunning = $false
+    $hvciRunning = $false; $hvciKnown = $false
     try {
         $dg = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
-        $hvciRunning = (@($dg.SecurityServicesRunning) -contains 2)
+        $hvciRunning = (@($dg.SecurityServicesRunning) -contains 2); $hvciKnown = $true
     } catch { }
-    if ($hvciRunning) {
+    if (-not $hvciKnown) {
+        Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'Unknown (run as administrator to check)'
+    } elseif ($hvciRunning) {
         Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'On (safest for anti-cheat, costs FPS)'
     } else {
         Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'Off (faster). If Valorant shows VAN:Restriction or FACEIT asks for it, use "Fix anti-cheat".'

@@ -30,7 +30,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$LexVersion = '0.4.0'
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    Write-Host '  PowerShell is in Constrained Language Mode (Smart App Control or a company policy), which blocks Lex OS.' -ForegroundColor Red
+    exit 1
+}
+$LexVersion = '0.5.0'
+# "-Ids a,b" through cmd arrives as one string; accept commas.
+if ($Ids) { $Ids = @($Ids | ForEach-Object { "$_" -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 $env:LEXOS_ROOT = $PSScriptRoot   # tweaks use this to find tools\ (e.g. NVIDIA Profile Inspector)
 
 # Files downloaded in a zip are marked as "from the internet"; unblock our own files so they load.
@@ -115,7 +121,12 @@ function Invoke-TweakSet {
     param([array]$Tweaks)
     if (-not $Tweaks -or $Tweaks.Count -eq 0) { Write-LexLog 'Nothing to apply.'; return }
     # One screen listing the Windows security features this will switch off. Customers must know.
-    $security = @($Tweaks | Where-Object { $_.ContainsKey('Security') -and $_.Security -and -not (Test-LexTweakApplied $_.Id) })
+    $security = @($Tweaks | Where-Object { $_.ContainsKey('Security') -and $_.Security -and -not (Test-LexTweakApplied $_.Id) } | Where-Object {
+        # Only list what will really change: skip tweaks whose check says they don't apply on this PC.
+        $skip = $null
+        if ($_.ContainsKey('Condition') -and $_.Condition) { try { $skip = & $_.Condition } catch { $skip = 'check failed' } }
+        -not $skip
+    })
     if ($security.Count -gt 0 -and -not $DryRun -and -not $Force) {
         Write-Host ''
         Write-Host '  This turns OFF these Windows security features for maximum FPS:' -ForegroundColor Yellow
@@ -163,7 +174,10 @@ function Repair-AntiCheat {
     try {
         $dg = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
         Set-LexRegistryValue -Path $dg -Name 'EnableVirtualizationBasedSecurity' -Type 'DWord' -Value 1
-        Set-LexRegistryValue -Path $dg -Name 'RequirePlatformSecurityFeatures' -Type 'DWord' -Value 1
+        $cur = Get-ItemProperty -Path $dg -ErrorAction SilentlyContinue
+        if (-not $cur -or -not ($cur.PSObject.Properties.Name -contains 'RequirePlatformSecurityFeatures') -or [int]$cur.RequirePlatformSecurityFeatures -lt 1) {
+            Set-LexRegistryValue -Path $dg -Name 'RequirePlatformSecurityFeatures' -Type 'DWord' -Value 1   # never lowers 3 (Secure Boot + DMA)
+        }
         Set-LexRegistryValue -Path "$dg\Scenarios\HypervisorEnforcedCodeIntegrity" -Name 'Enabled' -Type 'DWord' -Value 1
         Set-LexRegistryValue -Path "$dg\Scenarios\HypervisorEnforcedCodeIntegrity" -Name 'WasEnabledBy' -Type 'DWord' -Value 2
         $ErrorActionPreference = 'Continue'
