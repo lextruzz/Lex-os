@@ -1,51 +1,50 @@
 # Game, Store and Xbox compatibility
 
-Run **menu 7** (or `.\LexOS.ps1 -Action Check`) after applying Lex OS. It checks everything below.
+Run **menu 7** (or `.\LexOS.ps1 -Action Check`, as admin) after applying Lex OS. It checks everything
+below and tells you exactly what to fix. Full research with sources: [research/2-anti-cheat-store-xbox.md](research/2-anti-cheat-store-xbox.md).
+
+## Presets and anti-cheat
+
+| Preset | FACEIT | Valorant | Fortnite / CS2 / Apex / CoD / R6 / PUBG / BF6 |
+|---|---|---|---|
+| Basic, Performance, **Extreme** | Works | Works | Works |
+| **Max** | **Blocked** (needs VBS + IOMMU) | May show VAN:Restriction 5 | Works |
+
+Max turns off Memory Integrity and the hypervisor. That's worth about +3-4% average FPS on Zen 5
+(up to +17% in one game), but FACEIT has required VBS + IOMMU for every player since August 2026 and
+Riot can require Memory Integrity per account. Max tweaks skip themselves when FACEIT is installed.
+**Menu 7 > F** (`-Action FixAntiCheat`) turns everything back on.
 
 ## What anti-cheats need (Lex OS never turns these off)
 
-| Requirement | Who needs it | Where it's set |
+| Requirement | Who needs it | Fix if missing |
 |---|---|---|
-| Secure Boot on | Valorant (Win 11), FACEIT, Battlefield 6, some CoD | BIOS |
-| TPM 2.0 ready | Valorant (Win 11), FACEIT | BIOS (fTPM / PTT) |
-| Test signing and kernel debugging off | All kernel anti-cheats | Default |
-| DEP on | All games | Default |
-| Vanguard services enabled | Valorant | Riot installer |
+| Secure Boot on, UEFI boot, GPT disk | Valorant (Win 11), FACEIT, Battlefield 6, CoD BO7/Warzone, Fortnite tournaments | BIOS: Secure Boot on, CSM off; `mbr2gpt /convert` |
+| TPM 2.0 ready | Valorant (Win 11), FACEIT, BF6 (enforced), CoD | BIOS: fTPM (AMD) / PTT (Intel) |
+| VBS running + IOMMU | FACEIT (everyone), Riot for some accounts and On-Demand mode | BIOS: SVM + IOMMU (AMD) / VT-x + VT-d (Intel); menu 7 > F |
+| Exploit Protection at defaults | Valorant (VAN 9002) | Windows Security > App & browser control > Exploit protection |
+| Test signing, kernel debugging, `nointegritychecks` off | All kernel anti-cheats | bcdedit (menu 7 shows the command) |
+| Kernel stack protection off | EAC / BattlEye games (error 1275) | Windows Security > Core isolation |
+| Windows 11 24H2 (26100) or newer | Riot can require it | Windows Update |
 
-## The one known conflict: Memory Integrity / Hyper-V
-
-Extreme turns off Memory Integrity and the hypervisor because it's one of the biggest FPS wins.
-Riot can require them for **some accounts** (`VAN:Restriction`), and FACEIT may ask for them on some
-PCs. If that happens: **menu 7 > F** (or `.\LexOS.ps1 -Action FixAntiCheat`), restart, play.
-Everything else in Extreme stays on.
-
-## Tested-for list
-
-| Game | Anti-cheat | Expected status with Extreme |
-|---|---|---|
-| Valorant | Vanguard | Works (use Fix if VAN:Restriction) |
-| Fortnite | EAC / BattlEye | Works |
-| CS2 | VAC | Works |
-| CS2 on FACEIT | FACEIT AC | Works (use Fix if asked for Memory Integrity) |
-| Apex Legends | EAC | Works |
-| Call of Duty | Ricochet | Works (needs Secure Boot + TPM on newer titles) |
-| Rainbow Six Siege | BattlEye | Works |
-| PUBG | BattlEye / Wellbia | Works |
-| Marvel Rivals, Overwatch 2, Deadlock, Rocket League, LoL | various | Works |
-
-"Expected" means: nothing Lex OS changes is on the anti-cheat's known block list. Confirm each game on
-real hardware before advertising it.
+Lex OS also leaves Riot's games (VALORANT, League) out of its "High priority" list, because Riot's
+VAN 9002 fix says to keep their per-program settings clean.
 
 ## Microsoft Store and Xbox
 
 Never removed or disabled: Microsoft Store, Store purchase app, App Installer (winget), Xbox app,
-Game Bar, Xbox identity/TCUI, Gaming Services, and the services they need (Xbox Live auth, game saves,
-networking, controllers, Windows Update, BITS, Delivery Optimization, licensing, Microsoft account
-sign-in, IP Helper for party chat). The "Store apps can't run in the background" tweak exempts the
-Xbox app, Game Bar and the Store.
+Game Bar and its overlays, Xbox identity/TCUI, speech-to-text overlay, Gaming Services, Edge WebView2,
+and the services they need (Xbox Live auth, game saves, networking, controllers, Windows Update,
+BITS, Delivery Optimization, licensing, Microsoft account sign-in, Windows Installer, WinHTTP,
+IP Helper for party chat). Xbox and Gaming Services keep their own svchost processes. The "Store
+apps can't run in the background" tweak exempts every Xbox and Store package.
 
-## Before selling the Image Builder
+If something broke anyway (often another tweak tool): **menu 9** (`-Action FixStore`) re-enables the
+services, restarts IP Helper, resets Teredo for party chat, re-registers Gaming Services / Xbox
+identity / Store, and reinstalls the Store if it's missing.
 
-Test one full install from the **newest** official Windows 11 ISO in a VM or on a spare SSD:
-Microsoft keeps changing how setup handles local accounts. If setup insists on a Microsoft account,
-the local-account bypass in the builder needs updating for that build.
+## Before selling
+
+Confirm each game on real hardware with Extreme applied, and test one Image Builder install from the
+newest Windows 11 ISO (Microsoft keeps changing local-account setup). FACEIT's own help pages blocked
+automated reading, so its requirements come from news coverage; check them once by hand.

@@ -39,9 +39,29 @@ function Get-FrameTimes {
     $rows = @(Import-Csv -Path $Path)
     if ($rows.Count -eq 0) { throw "No data in $Path" }
     $cols = $rows[0].PSObject.Properties.Name
+    # PresentMon 1.x and 2.3.1+: MsBetweenPresents. 2.0-2.3.0: FrameTime (CPU start to CPU start; not strictly comparable).
     $ftCol = @('MsBetweenPresents', 'FrameTime') | Where-Object { $cols -contains $_ } | Select-Object -First 1
     if (-not $ftCol) { throw "$Path has no frame-time column (expected MsBetweenPresents or FrameTime)." }
-    $latCol = @('DisplayLatency', 'MsUntilDisplayed') | Where-Object { $cols -contains $_ } | Select-Object -First 1
+    # Latency, best first: Reflex PC latency (--track_pc_latency), 2.0-2.3.0 DisplayLatency, then Present-to-display.
+    $latCol = $null
+    $probe = 0.0
+    foreach ($cand in @('MsPCLatency', 'DisplayLatency', 'MsUntilDisplayed')) {
+        if ($cols -notcontains $cand) { continue }
+        # Use the first column that actually has numbers (MsPCLatency is all NA without Reflex).
+        $hit = $rows | Select-Object -First 2000 | Where-Object {
+            [double]::TryParse([string]$_.$cand, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$probe) -and $probe -gt 0
+        } | Select-Object -First 1
+        if ($hit) { $latCol = $cand; break }
+    }
+    $latLabel = @{ 'MsPCLatency' = 'PC latency (Reflex)'; 'DisplayLatency' = 'Render-to-display latency'; 'MsUntilDisplayed' = 'Present-to-display latency' }
+
+    # Frame generation (AMD/Intel FG are tagged; NVIDIA DLSS FG is NOT): keep real frames only.
+    $generated = 0
+    if ($cols -contains 'FrameType') {
+        $app = @($rows | Where-Object { "$($_.FrameType)" -eq 'Application' -or "$($_.FrameType)" -eq '' -or "$($_.FrameType)" -eq 'NotSet' })
+        $generated = $rows.Count - $app.Count
+        if ($generated -gt 0) { $rows = $app }
+    }
 
     # A process can present on several swap chains (game + overlay/launcher). Keep the busiest one: the game.
     if ($cols -contains 'SwapChainAddress') {
@@ -62,15 +82,34 @@ function Get-FrameTimes {
         }
     }
     if ($frames.Count -lt 100) { throw "$Path only has $($frames.Count) frames; capture longer." }
-    return @{ Frames = $frames.ToArray(); Latency = $lat.ToArray(); Column = $ftCol }
+    $label = $null
+    if ($latCol -and $lat.Count -gt 0) {
+        # MsPCLatency is all NA without Reflex; fall back to the next column that has data.
+        $label = $latLabel[$latCol]
+    }
+    return @{ Frames = $frames.ToArray(); Latency = $lat.ToArray(); Column = $ftCol; LatencyColumn = $label; GeneratedFrames = $generated }
 }
 
+function Get-QuantileR8 {
+    # Math.NET / CapFrameX default quantile (R8) on an ascending-sorted array.
+    param([double[]]$Sorted, [double]$Tau)
+    $n = $Sorted.Count
+    if ($Tau -le 0 -or $n -eq 1) { return $Sorted[0] }
+    if ($Tau -ge 1) { return $Sorted[$n - 1] }
+    $h = ($n + 1.0 / 3.0) * $Tau + 1.0 / 3.0
+    $hf = [int][Math]::Floor($h)
+    if ($hf -lt 1) { return $Sorted[0] }
+    if ($hf -ge $n) { return $Sorted[$n - 1] }
+    return $Sorted[$hf - 1] + ($h - $hf) * ($Sorted[$hf] - $Sorted[$hf - 1])
+}
+
+function Round1([double]$v) { return [Math]::Round($v, 1, [MidpointRounding]::AwayFromZero) }
+
 function Get-FrameStats {
-    # Definitions (same idea as CapFrameX):
-    #   Avg FPS     = frames / total time
-    #   1% low      = average FPS of the slowest 1% of frames
-    #   0.1% low    = average FPS of the slowest 0.1% of frames
-    #   P1 / P0.1   = FPS at the 99th / 99.9th percentile frame time
+    # Same definitions as CapFrameX (FrametimeStatisticProvider):
+    #   Avg FPS   = frames * 1000 / total frame time
+    #   1% low    = 1000 / average of all frame times >= R8 quantile(frame times, 0.99)   (0.1% low: 0.999)
+    #   P1 / P0.1 = R8 quantile of per-frame FPS at 0.01 / 0.001
     param([Parameter(Mandatory)][double[]]$Frames, [double[]]$Latency)
     $n = $Frames.Count
     $sorted = [double[]]$Frames.Clone()
@@ -79,12 +118,16 @@ function Get-FrameStats {
     foreach ($f in $sorted) { $sum += $f }
     $mean = $sum / $n
 
-    $k1  = [Math]::Max(1, [int][Math]::Floor($n * 0.01))
-    $k01 = [Math]::Max(1, [int][Math]::Floor($n * 0.001))
-    $s1 = 0.0;  for ($i = $n - $k1;  $i -lt $n; $i++) { $s1  += $sorted[$i] }
-    $s01 = 0.0; for ($i = $n - $k01; $i -lt $n; $i++) { $s01 += $sorted[$i] }
-    $p99idx  = [Math]::Min($n - 1, [Math]::Max(0, [int][Math]::Ceiling(0.99 * $n) - 1))
-    $p999idx = [Math]::Min($n - 1, [Math]::Max(0, [int][Math]::Ceiling(0.999 * $n) - 1))
+    $lowAvg = {
+        param([double]$tau)
+        $q = Get-QuantileR8 $sorted $tau
+        $s = 0.0; $c = 0
+        for ($i = $n - 1; $i -ge 0 -and $sorted[$i] -ge $q; $i--) { $s += $sorted[$i]; $c++ }
+        if ($c -eq 0) { return 1000.0 / $sorted[$n - 1] }
+        return 1000.0 / ($s / $c)
+    }
+    $fps = New-Object 'double[]' $n
+    for ($i = 0; $i -lt $n; $i++) { $fps[$i] = 1000.0 / $sorted[$n - 1 - $i] }   # ascending FPS
 
     $var = 0.0
     foreach ($f in $sorted) { $var += ($f - $mean) * ($f - $mean) }
@@ -92,11 +135,11 @@ function Get-FrameStats {
     $stats = [ordered]@{
         Frames      = $n
         Seconds     = [Math]::Round($sum / 1000.0, 1)
-        AvgFps      = [Math]::Round(1000.0 / $mean, 1)
-        Low1        = [Math]::Round(1000.0 / ($s1 / $k1), 1)
-        Low01       = [Math]::Round(1000.0 / ($s01 / $k01), 1)
-        P1          = [Math]::Round(1000.0 / $sorted[$p99idx], 1)
-        P01         = [Math]::Round(1000.0 / $sorted[$p999idx], 1)
+        AvgFps      = Round1 (1000.0 / $mean)
+        Low1        = Round1 (& $lowAvg 0.99)
+        Low01       = Round1 (& $lowAvg 0.999)
+        P1          = Round1 (Get-QuantileR8 $fps 0.01)
+        P01         = Round1 (Get-QuantileR8 $fps 0.001)
         FrameTimeMs = [Math]::Round($mean, 3)
         FrameTimeSd = [Math]::Round([Math]::Sqrt($var / $n), 3)
         LatencyMs   = $null
@@ -161,7 +204,12 @@ function Invoke-Capture {
     Write-Host "  Run ${Run}: capturing $Seconds s after a $Delay s delay. Keep playing..." -ForegroundColor Cyan
     $pmArgs = @('--process_name', $Exe, '--output_file', "`"$csv`"", '--delay', "$Delay", '--timed', "$Seconds",
                 '--terminate_after_timed', '--stop_existing_session')
-    $p = Start-Process -FilePath $PresentMon -ArgumentList $pmArgs -NoNewWindow -PassThru -Wait
+    # Newer PresentMon (2.3.1+): Reflex PC latency and frame-generation tagging.
+    $p = Start-Process -FilePath $PresentMon -ArgumentList ($pmArgs + @('--track_pc_latency', '--track_frame_type')) -NoNewWindow -PassThru -Wait
+    if (-not (Test-Path $csv)) {
+        # Older PresentMon doesn't know those flags; capture again without them.
+        $p = Start-Process -FilePath $PresentMon -ArgumentList $pmArgs -NoNewWindow -PassThru -Wait
+    }
     if (-not (Test-Path $csv)) {
         throw "PresentMon did not write a capture (exit code $($p.ExitCode)). Is $Exe running, and is LexBench running as admin?"
     }
@@ -178,7 +226,11 @@ function Show-Stats {
     Write-Host ("  Avg FPS   {0,8}" -f $t.AvgFps)
     Write-Host ("  1% low    {0,8}    (P1 {1})" -f $t.Low1, $t.P1)
     Write-Host ("  0.1% low  {0,8}    (P0.1 {1})" -f $t.Low01, $t.P01)
-    if ($null -ne $t.LatencyMs) { Write-Host ("  Render latency {0} ms (PresentMon)" -f $t.LatencyMs) }
+    if ($null -ne $t.LatencyMs) { Write-Host ("  {0}  {1} ms" -f $Result.LatencyMetric, $t.LatencyMs) }
+    if ($Result.GeneratedFrames -gt 0) {
+        Write-Host "  Frame generation detected: $($Result.GeneratedFrames) generated frames were left out (numbers are real frames only)." -ForegroundColor Yellow
+    }
+    Write-Host '  Tip: turn NVIDIA DLSS Frame Generation OFF for before/after tests; PresentMon cannot separate its frames.' -ForegroundColor DarkGray
     if (@($Result.Runs).Count -gt 1) {
         $avgs = @($Result.Runs | ForEach-Object { [double]$_.AvgFps })
         $m = ($avgs | Measure-Object -Average).Average
@@ -215,6 +267,9 @@ function Compare-Results {
     if ($a.System.Cpu -ne $b.System.Cpu -or $a.System.Gpu -ne $b.System.Gpu) {
         Write-Host '  Warning: these results come from different hardware.' -ForegroundColor Yellow
     }
+    if ($a.PSObject.Properties.Name -contains 'FrameTimeColumn' -and $b.PSObject.Properties.Name -contains 'FrameTimeColumn' -and $a.FrameTimeColumn -ne $b.FrameTimeColumn) {
+        Write-Host "  Warning: different PresentMon versions ($($a.FrameTimeColumn) vs $($b.FrameTimeColumn)); use the same PresentMon for both." -ForegroundColor Yellow
+    }
     Write-Host ''
 }
 
@@ -240,8 +295,12 @@ function New-Result {
         $runs += ,(Get-FrameStats -Frames $c.Frames -Latency $c.Latency)
     }
     return [ordered]@{
-        Tool   = 'LexBench 0.1'
+        Tool   = 'LexBench 0.2'
         Label  = $RunLabel
+        FrameTimeColumn = @($Captures | ForEach-Object { $_.Column } | Select-Object -Unique) -join ','
+        LatencyMetric   = @($Captures | ForEach-Object { $_.LatencyColumn } | Where-Object { $_ } | Select-Object -First 1) -join ''
+        GeneratedFrames = [int](@($Captures | ForEach-Object { $_.GeneratedFrames } | Measure-Object -Sum).Sum)
+        PresentMon      = $script:PresentMonName
         Game   = $GameName
         Date   = (Get-Date).ToUniversalTime().ToString('o')
         Runs   = $runs
@@ -276,6 +335,8 @@ Write-Host '  Tip: same map or replay, same settings, same resolution for every 
 Write-Host ''
 
 $pm = Find-PresentMon
+$script:PresentMonName = $null
+if ($pm) { $script:PresentMonName = Split-Path -Leaf $pm }
 if (-not $pm) {
     Write-Host '  PresentMon not found. Download PresentMon-x.y.z-x64.exe from' -ForegroundColor Yellow
     Write-Host "  https://github.com/GameTechDev/PresentMon/releases and put it in $ToolsDir" -ForegroundColor Yellow

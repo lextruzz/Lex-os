@@ -2,3 +2,6 @@ bench/results/
 bench/tools/*.exe
 *.log
 builder/tools/*.exe
+tools/*.exe
+tools/*.dll
+tools/*.xml

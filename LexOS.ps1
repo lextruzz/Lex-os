@@ -30,7 +30,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$LexVersion = '0.3.0'
+$LexVersion = '0.4.0'
+$env:LEXOS_ROOT = $PSScriptRoot   # tweaks use this to find tools\ (e.g. NVIDIA Profile Inspector)
 
 # Files downloaded in a zip are marked as "from the internet"; unblock our own files so they load.
 Get-ChildItem -Path $PSScriptRoot -Recurse -File -Include *.ps1, *.psm1 -ErrorAction SilentlyContinue |
@@ -245,7 +246,7 @@ function Show-Menu {
         Write-Host '  5  Benchmark a game (LexBench)'
         Write-Host '  6  Undo everything'
         Write-Host '  7  Game compatibility check (Valorant, FACEIT, Store, Xbox)'
-        Write-Host '  8  MAX          Extreme + Memory Integrity/hypervisor off. Breaks FACEIT, may break Valorant' -ForegroundColor Magenta
+        Write-Host '  8  MAX          Extreme + Memory Integrity/hypervisor off + experimental tweaks. Breaks FACEIT, may break Valorant' -ForegroundColor Magenta
         Write-Host '  9  Fix Microsoft Store and Xbox'
         Write-Host '  Q  Quit'
         Write-Host ''

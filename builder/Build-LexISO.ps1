@@ -371,7 +371,7 @@ try {
     $scripts = Join-Path $MountDir 'Windows\Setup\Scripts'
     $lexDest = Join-Path $scripts 'LexOS'
     New-Item -ItemType Directory -Path $lexDest -Force | Out-Null
-    foreach ($item in @('LexOS.ps1', 'Start-LexOS.cmd', 'README.md', 'src', 'bench', 'docs')) {
+    foreach ($item in @('LexOS.ps1', 'Start-LexOS.cmd', 'README.md', 'src', 'bench', 'docs', 'tools')) {
         $from = Join-Path $RepoRoot $item
         if (Test-Path -LiteralPath $from) { Copy-Item -LiteralPath $from -Destination $lexDest -Recurse -Force }
     }

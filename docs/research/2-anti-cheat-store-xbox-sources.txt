@@ -1,0 +1,81 @@
+# Sources actually opened with WebFetch (2026-11-29). Format: [n] URL | what it gave
+# Pages that returned 403/404/timeouts are NOT listed (FACEIT help center, Epic help, fortnite.com, callofduty.com, techspot, EA forums, esports.gg, exitlag, windowsreport, gaijin, easy.ac all refused).
+# Riot / Vanguard (official)
+[1] https://support.riotgames.com/en-us/riot/performance/vanguard-error-codes | full VAN code index (RESTRICTION 1/3/4/5, -117..-1, 0..84, 128..2266, 9001..9101, STATUS_SB_POLICY, STATUS_VMD_9001, Incompatible OEM Driver)
+[2] https://support.riotgames.com/en-us/riot/performance/vanguard-security-requirements | TPM 2.0, Secure Boot, HVCI/VBS, IOMMU may be required (posted 2026-05-31)
+[3] https://support.riotgames.com/riot/penalties/error-van-restriction-5 | RESTRICTION 5 = HVCI/VBS not running
+[4] https://support.riotgames.com/en-us/riot/performance/vanguard-pre-check | On-Demand: Win11 25H2+, Secure Boot, TPM 2.0, IOMMU, VBS, HVCI
+[5] https://support.riotgames.com/riot/performance/error-van-status-sb-policy | reset Secure Boot keys even if SB on
+[6] https://support.riotgames.com/riot/support-tools/enabling-iommu | VT-d / AMD-Vi, Kernel DMA Protection not required, BIOS update for pre-boot DMA flaw
+[7] https://support.riotgames.com/en-us/riot/client/error-van-9002 | Exploit Protection system defaults (CFG, DEP, ASLR x3, SEHOP, heap) + remove Riot program overrides
+[8] https://support.riotgames.com/en-us/riot/performance/error-van-152 | VAN 152 = HWID ban
+[9] https://support.riotgames.com/en-us/riot/performance/error-van-incompatible-software | remove flagged driver/.sys
+[10] https://support.riotgames.com/en-us/riot/client/error-van-9003 | VAN 9003 = Secure Boot off
+[11] https://support.riotgames.com/en-us/riot/client/error-van-9001 | VAN 9001 = TPM 2.0 not enabled
+[12] https://support.riotgames.com/en-us/riot/client/error-van-9005 | VAN 9005 = needs TPM 2.0 + UEFI for VBS
+[13] https://support.riotgames.com/en-us/riot/support-tools/enable-memory-integrity | enabling HVCI, BIOS VT-x/SVM, incompatible drivers, Hyper-V/WHP note
+[14] https://support.riotgames.com/league-of-legends/performance/vanguard-error-codes-and-solutions-lol | LoL index (same code list)
+[15] https://support.riotgames.com/en-us/riot/penalties/error-van-restriction | general RESTRICTION: build 19045+, 26100+ (Win11), TPM, SB, HVCI, IOMMU
+[16] https://support.riotgames.com/riot/penalties/error-van-restriction-4 | Secure Boot config not verified
+[17] https://support.riotgames.com/riot/penalties/error-van-restriction-1 | Secure Boot / UEFI / BIOS update
+[18] https://support.riotgames.com/riot/penalties/error-van-restriction-3 | game must be on Windows drive
+[19] https://riotgames.com/en/news/vanguard-security-update-motherboard | 2025-12-18 pre-boot DMA/IOMMU firmware flaw, CVEs, restriction may extend to Ascendant+
+[20] https://support.riotgames.com/en-us/riot/client/error-van-9006 | Windows 10 20H1+ required
+[21] https://support.riotgames.com/en-us/riot/client/error-van-9101 | system state not verifiable: drivers, clean boot, unmodified Windows
+[22] https://support.riotgames.com/en-us/riot/client/error-van-9004 | Windows 10 20H1+ required
+[23] https://support.riotgames.com/en-us/riot/client/error-van-9100 | VM not supported
+[24] https://support.riotgames.com/en-us/riot/performance/error-van-57 | vgc must be Automatic (unless On-Demand), clean boot
+[25] https://support.riotgames.com/en-us/riot/performance/van-incompatible-oem-driver | secnvme.sys, solidnvm.sys, asstahci64.sys, iastorvd.sys, MediaTek mtkwl6ex.sys
+[26] https://support.riotgames.com/en-us/riot/security/security-software-and-malware-scan | Defender not required; allow vgc.exe/vgk.sys if AV blocks
+[27] https://support.riotgames.com/valorant/support-tools/troubleshooting-the-van-9001-van-9003-or-van-9090-error-on-windows-11-valorant | redirects to the code hub (no new content)
+# Vanguard On-Demand / third-party coverage
+[28] https://www.tomshardware.com/video-games/pc-gaming/riot-vanguard-adds-an-on-demand-mode-that-stops-anti-cheat-loading-at-boot-on-secured-windows-11-pcs | headline only
+[29] https://www.strafe.com/news/read/riot-games-vanguard-anti-cheat-now-launches-on-demand/ | On-Demand announced 2026-06-24, requirements, ~35% eligible
+[30] https://mobilesyrup.com/2026/06/26/you-can-now-use-riots-anti-cheat-on-demand/ | 25H2 driver attestation report, VBS/HVCI/IOMMU
+[31] https://pcgamer.com/games/you-can-finally-turn-riots-vanguard-anti-cheat-off-when-youre-not-playing-a-game/ | headline only
+[32] https://www.thespike.gg/league-of-legends/errors/vanguard-1067-error-fix | VAN 1067: TPM/SB/vgc service; (also wrongly suggests disabling Hyper-V)
+[33] https://laptops251.com/fix-vanguard-detected-incompatible-software-in-windows-11 | categories Vanguard flags (OC/monitoring, RGB, overlays, VMs, old AV)
+[34] https://techcommunity.microsoft.com/discussions/windowsinsiderprogram/memory-integrity-switches-back-off/4468257 | HVCI turning itself off (incompatible drivers), Vanguard user report
+[35] https://secret.club/2020/04/28/anticheat_blocking_overclocking_tools.html | why anti-cheats block vulnerable OC/monitoring drivers
+# FACEIT (official help center returned 403; secondary sources)
+[36] https://www.dust2.us/news/66964/faceit-announces-major-anti-cheat-update | TPM+SB mandatory Nov 2025, IOMMU/VBS >3000 Elo since Aug 2025, Win10 dropped 2026-10-14
+[37] https://community.skin.club/en/news/faceit-strengthens-anti-cheat-tpm-20-iommu-and-the-end-of-windows-10 | TPM+SB from 2025-11-25, IOMMU+VBS rolling out
+[38] https://refrag.gg/blog/cs2-secure-boot-tpm-guide | TPM/SB/GPT/UEFI, SVM + IOMMU >3000 Elo, Win11 Oct 2026
+[39] https://digital-razor.ru/media/articles/game/faceit-anticheat-iommu-vbs-errors-fix/ | IOMMU+VBS all players from Season 9 (2026-08-05); HVCI only when asked; do not disable Hyper-V
+[40] https://cyber.sports.ru/cs/blogs/3565333.html | 2026 requirements; Win10 support extended to Oct 2027 with 22H2+ESU (conflicts with [36])
+[41] https://cybersport.metaratings.ru/news/faceit-vnedrila-dopolnitelnuyu-proverku-na-serverakh-dlya-borby-s-chiterami-644996/ | IOMMU+VBS mandatory for all players, published 2026-08-18
+# EA Javelin / Battlefield 6
+[42] https://www.ea.com/games/battlefield/battlefield-6/news/secure-boot-information | Secure Boot mandatory (Win10+11)
+[43] https://careers.ea.com/games/battlefield/redsec/news/battlefield-6-anticheat-update-season-3 | 2026-06-01: strict TPM enforcement; VBS/HVCI "requirements since launch", enforcement strategy undecided
+# Activision Ricochet
+[44] https://support.activision.com/articles/trusted-platform-module-and-secure-boot | BO7, MW4, Warzone: TPM 2.0 + SB + UEFI + GPT; Win10 22H2+ or Win11; Secure Attestation Wizard errors
+[45] https://www.techradar.com/gaming/pc-gaming/activisions-call-of-duty-black-ops-7-also-has-tpm-2-0-and-secure-boot-requirements-and-kernel-level-anti-cheat-shows-no-signs-of-slowing-down | BO7 TPM+SB at launch
+[46] https://www.tomshardware.com/video-games/pc-gaming/call-of-duty-black-ops-7-will-require-tpm-2-0-windows-secure-boot-for-black-ops-7-activision-testing-ricochet-anti-cheat-update-in-upcoming-season | headline only
+[47] https://www.windowscentral.com/gaming/call-of-duty/this-is-your-casual-reminder-you-cant-play-call-of-duty-warzone-on-pc-from-today-if-you-dont-have-these-two-things-enabled | headline only
+# Epic / EAC / BattlEye
+[48] https://tracker.gg/checkpoint/articles/how-to-enable-secure-boot-tpm-and-iommu-for-fortnite | Fortnite tournaments: SB + TPM + IOMMU from 2026-02-19
+[49] https://battleye.com/support/faq | test signing, kernel debugging, error 1275 (kernel stack protection), BEService, vulnerable drivers, modified kernel
+[50] https://forum.warthunder.com/t/easy-anti-cheat-known-common-issues-and-fixes/102318 | EAC needs DSE + PatchGuard intact, pagefile on, VC++ runtimes, EAC servers not blocked
+[51] https://learn.microsoft.com/en-sg/answers/questions/2184528/is-kernel-mode-hardware-enforced-stack-protection | EAC vs kernel stack protection (community)
+# Microsoft security platform
+[52] https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity | HVCI registry keys, Win32_DeviceGuard fields (VBS status, SecurityServicesRunning 2/5), blocklist enforced with HVCI
+[53] https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/design/microsoft-recommended-driver-block-rules | blocklist on by default since 22H2, enforced with HVCI/SAC/S mode
+[54] https://techcommunity.microsoft.com/blog/windows-itpro-blog/expanding-memory-integrity-protection-across-windows-devices/4551984 | HVCI auto-enable from Oct 2026, explicit disables respected
+[55] https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview | SAC enforcement blocks unknown unsigned code
+[56] https://learn.microsoft.com/en-us/windows/application-management/svchost-service-refactoring | svchost split rationale, SvcHostSplitDisable exceptions
+[57] https://learn.microsoft.com/en-us/windows-hardware/drivers/kernel/enabling-message-signaled-interrupts-in-the-registry | MSISupported is meant to be set by the driver INF
+[58] https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-privacy | LetAppsRunInBackground 0/1/2 (2 = Force deny), ForceAllowTheseApps list of PFNs
+# Store / Xbox / Game Bar
+[59] https://support.xbox.com/en-US/help/games-apps/troubleshooting/troubleshoot-games-windows-10 | page is JS-rendered; no content came back
+[60] https://support.xbox.com/en-US/help/errors/error-code-0x80070422 | JS-rendered; no content (search snippet: Gaming Services repair/enable)
+[61] https://support.xbox.com/en-US/help/games-apps/troubleshooting/gaming-services-repair-tool | JS-rendered; no content (search snippet: Win10 22H2+ needed)
+[62] https://learn.microsoft.com/en-us/answers/questions/5664020/how-to-make-my-gaming-services-run | Gaming Services needs ClipSVC, AppXSvc, Windows Installer, Windows Update, BITS
+[63] https://github.com/ChrisTitusTech/winutil/issues/1733 | winutil tweaks left XboxGipSvc stuck "Starting"; undo failed, fixed by repair install / rebuilding service key
+[64] https://atlasos.net/docs/faq/general/#microsoft-store | Atlas disables Store auto-updates; wsreset -i fix
+[65] https://www.makeuseof.com/fix-xbox-game-pass-0x800700e9-error-windows/ | 0x800700e9 when Delivery Optimization disabled; DoSvc + BITS
+[66] https://learn.microsoft.com/gaming/game-bar/known-issues | Game Bar widget known issues (nothing on services)
+[67] https://techcommunity.microsoft.com/discussions/windowsinsiderprogram/teredo-problem-on-windows-11/2614126 | Teredo offline; fix = netsh teredo + IP Helper Automatic; no Xbox Networking page on Win11
+[68] https://helpdeskgeek.com/how-to-fix-teredo-is-unable-to-qualify-in-windows-10/ | IP Helper (+WinHTTP Auto-Proxy dependency), DisabledComponents, hosts file, Teredo servername
+[69] https://learn.microsoft.com/en-us/answers/a/7775747 | DiagTrack disable thread (no Store/Xbox breakage)
+[70] https://www.github.com/Raphire/Win11Debloat | README (points to wiki)
+[71] https://raw.githubusercontent.com/Raphire/Win11Debloat/master/Config/Apps.json | Identity Provider, TCUI, SpeechToText overlay, Store, Edge marked "unsafe" to remove

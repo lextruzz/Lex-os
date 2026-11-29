@@ -17,9 +17,10 @@ games, and measures the result, all on top of a normal Windows install.
 ## Image Builder
 
 ```powershell
-# admin PowerShell, needs the free Windows ADK "Deployment Tools" for oscdimg.exe
+# admin PowerShell on Windows 11; downloads Microsoft's oscdimg.exe (hash-checked) if the ADK isn't installed
 .\builder\Build-LexISO.ps1 -IsoPath D:\Win11_24H2_English_x64.iso
 .\builder\Build-LexISO.ps1 -IsoPath D:\Win11.iso -Edition 'Windows 11 Home' -FirstBootPreset Performance
+.\builder\Build-LexISO.ps1 -IsoPath D:\Win11.iso -LocalUser Lex          # local account, no Microsoft account
 .\builder\Build-LexISO.ps1 -IsoPath D:\Win11.iso -DisableDefender     # experimental
 ```
 
@@ -42,18 +43,26 @@ Disk selection in setup stays manual, so it never wipes a drive by itself.
 | `bench/LexBench.ps1` | Before/after benchmarks with PresentMon: avg FPS, 1% and 0.1% lows, latency. |
 | `builder/Build-LexISO.ps1` | **Lex OS Image Builder**: turns the customer's own Windows 11 ISO into a stripped Lex OS installer. |
 | `docs/COMPATIBILITY.md` | Which games work and what anti-cheats need. |
+| `docs/BIOS-GUIDE.md` | BIOS/RAM tuning for 9850X3D/9800X3D + RTX 5080 (EXPO, PBO + Curve Optimizer, FCLK, subtimings, stability tests). |
+| `docs/GAME-SETTINGS.md` | Fortnite / CS2 / Valorant settings checklist. |
+| `docs/research/` | The research behind every tweak: 5 reports and the list of every source opened. |
+| `tools/` | Optional: NVIDIA Profile Inspector for the NVIDIA tweak. |
 | `docs/BENCHMARKING.md` | How to get numbers that hold up when people re-test them. |
 
 ## Presets
 
-| Preset | What's in it |
-|---|---|
-| **EXTREME** (default) | Everything: the Basic and Performance tweaks plus IRQ affinity, MSI mode, GPU locked at full clocks, CPU C-states off, global timer resolution, dynamic tick off, small input buffers, fullscreen optimizations off, hard service cuts, and the security trade-offs (Memory Integrity, Hyper-V/VBS, Spectre mitigations, Defender real-time). |
-| **Performance** | Basic tweaks plus scheduler tuning, power throttling off, network card latency tuning, leaner file system, Defender game-folder exclusions, debloat. No security trade-offs. |
-| **Basic** | Clean, debloated Windows: Game Mode, no background recording, telemetry and ads off, power plan, and so on. |
+| Preset | What's in it | Anti-cheat games |
+|---|---|---|
+| **EXTREME** (default) | Basic + Performance + timer resolution service (0.507 ms), NVIDIA low-latency profile, core unparking, MSI mode, fewer svchost processes, hard service cuts, unused devices off, fullscreen optimizations off, Defender real-time off (if Tamper Protection is off), Spectre off (older Intel only) | All work |
+| **Performance** | Basic + Defender game/shader-cache exclusions, network card latency tuning, Fault Tolerant Heap off, windowed-game flip model, device power saving off, power throttling off, telemetry tasks off, debloat, games at High priority | All work |
+| **Basic** | Clean Windows: gaming power plan, Game Mode, no background recording, telemetry/ads/widgets off, no peer-to-peer uploads, Edge not in background, Sticky Keys popup off | All work |
+| **MAX** (menu 8) | Extreme + Memory Integrity off, hypervisor/VBS off, and experimental tweaks (GPU locked at full clocks, GPU interrupt pinning) | FACEIT blocked, Valorant may refuse |
 
-Some Extreme tweaks help on one PC and hurt on another (for example, C-states off can lower boost
-clocks on a hot X3D chip). Benchmark with LexBench and undo the ones that don't pay off on your hardware.
+Every tweak was checked against the research in [docs/research](docs/research) (381 sources). Tweaks
+that turned out to be placebo or harmful were removed or fixed: Win32PrioritySeparation (it's the
+Windows default), tiny mouse/keyboard buffers, dynamic tick, NetworkThrottlingIndex (raises network
+latency), interrupt moderation off, CPU idle-disable with SMT on, Spectre-off on AMD. See
+[docs/research/README.md](docs/research/README.md).
 
 Run `.\LexOS.ps1 -Action List` to see every tweak with a one-line explanation.
 
@@ -85,7 +94,10 @@ Run `.\LexOS.ps1 -Action List` to see every tweak with a one-line explanation.
 
 ```powershell
 .\LexOS.ps1 -Action List
-.\LexOS.ps1 -Action Apply -Preset Extreme|Performance|Basic [-DryRun] [-Force] [-NoRestorePoint]
+.\LexOS.ps1 -Action Apply -Preset Extreme|Performance|Basic|Max [-DryRun] [-Force] [-NoRestorePoint]
+.\LexOS.ps1 -Action Check          # game / Store / Xbox compatibility
+.\LexOS.ps1 -Action FixAntiCheat   # Memory Integrity + VBS + hypervisor back on
+.\LexOS.ps1 -Action FixStore       # repair Microsoft Store / Xbox / party chat
 .\LexOS.ps1 -Action Apply -Ids hags-on, power-plan
 .\LexOS.ps1 -Action Revert                 # undo everything
 .\LexOS.ps1 -Action Revert -Ids debloat    # undo one tweak

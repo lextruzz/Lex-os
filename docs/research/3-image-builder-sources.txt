@@ -1,0 +1,71 @@
+# Sources actually opened and read (2026-11-29). Repo files were read from git clones of the public repos (winui-preview/master HEAD as of Oct-Nov 2026).
+https://github.com/ntdevlabs/tiny11builder  (README landing page)
+https://github.com/ntdevlabs/tiny11builder/blob/winui-preview/tiny11maker.ps1
+https://github.com/ntdevlabs/tiny11builder/blob/winui-preview/tiny11Coremaker.ps1
+https://github.com/ntdevlabs/tiny11builder/blob/winui-preview/autounattend.xml
+https://github.com/ntdevlabs/tiny11builder/blob/winui-preview/docs/usage.md
+https://github.com/ntdevlabs/tiny11builder/blob/winui-preview/src/Tiny11Builder.Core/CleanupCatalog.cs
+https://github.com/ntdevlabs/tiny11builder/blob/winui-preview/src/Tiny11Builder.Core/PolicyCatalog.cs
+https://github.com/ntdevlabs/tiny11builder/blob/winui-preview/src/Tiny11Builder.Core/UnattendBuilder.cs
+https://github.com/ntdevlabs/tiny11builder/blob/winui-preview/src/Tiny11Builder.Core/OscdimgAcquirer.cs
+https://github.com/ntdevlabs/tiny11builder/blob/winui-preview/src/Tiny11Builder.Core/SetupInstaller.cs
+https://github.com/ntdevlabs/tiny11builder/blob/winui-preview/src/Tiny11Builder.Core/BuildEngine.Tail.cs  (+ BuildEngine.cs, BuildEngine.Capabilities.cs, ImageDefaults.cs)
+https://schneegans.de/windows/unattend-generator/
+https://github.com/cschneegans/unattend-generator/blob/main/resource/Bloatware.json
+https://github.com/cschneegans/unattend-generator/blob/main/modifier/Bypass.cs
+https://github.com/cschneegans/unattend-generator/blob/main/modifier/Users.cs
+https://github.com/cschneegans/unattend-generator/blob/main/modifier/Bloatware.cs
+https://github.com/cschneegans/unattend-generator/blob/main/modifier/Optimizations.cs
+https://github.com/cschneegans/unattend-generator/blob/main/modifier/FirstLogon.cs
+https://github.com/cschneegans/unattend-generator/blob/main/resource/autounattend.xml
+https://github.com/cschneegans/unattend-generator/blob/main/resource/WindowsEdition.json  (+ modifier/ProductKey.cs)
+https://github.com/Raphire/Win11Debloat/blob/master/Config/Apps.json  (+ Config/Languages/en-US/Apps.json)
+https://github.com/Raphire/Win11Debloat/tree/master/Regfiles  (Disable_AI_Recall.reg, Disable_Copilot.reg)
+https://raw.githubusercontent.com/pbatard/rufus/master/src/wue.c
+https://blogs.windows.com/windows-insider/?p=178291  (Build 26220.6772 announcement)
+https://techcommunity.microsoft.com/discussions/windowsinsiderprogram/bypassnro-removal/4398756
+https://techcommunity.microsoft.com/discussions/windows11/why-oobebypassnro-not-working-for-windows-11-25h2/4465864
+https://borncity.com/win/?p=39558
+https://github.com/THectic-NL/BypassNRO
+https://resovent.com/windows-11-bypassnro/  (low quality, used only as weak corroboration)
+https://woshub.com/install-windows-local-user-account/
+https://www.starwindsoftware.com/blog/install-windows-11-25h2-with-local-account/
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oobe-hideonlineaccountscreens
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-firstlogoncommands
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-useraccounts-localaccounts
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oobe-protectyourpc
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-securestartup-filterdriver-preventdeviceencryption
+https://learn.microsoft.com/en-us/powershell/module/dism/remove-appxprovisionedpackage
+https://learn.microsoft.com/en-us/powershell/module/dism/remove-windowscapability
+https://learn.microsoft.com/en-us/powershell/module/dism/export-windowsimage
+https://learn.microsoft.com/en-us/powershell/module/dism/disable-windowsoptionalfeature
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/dism-operating-system-package-servicing-command-line-options
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/oscdimg-command-line-options
+https://learn.microsoft.com/en-us/troubleshoot/windows-server/deployment/create-iso-image-for-uefi-platforms
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/features-on-demand-non-language-fod
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/dism-supported-platforms
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/windows-setup-automation-overview
+https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install
+https://learn.microsoft.com/en-us/windows/client-management/manage-recall
+https://learn.microsoft.com/en-us/windows/application-management/overview-windows-apps  (provisioned/system app pages redirect here)
+https://learn.microsoft.com/en-us/windows/whats-new/removed-features
+https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/
+https://support.microsoft.com/en-us/servicing/os/windows/docs/2025/08/policy-based-removal-of-pre-installed-microsoft-store-apps
+https://support.microsoft.com/en-us/topic/d4064779-0e4e-43ac-b2ce-24f434fcfa0f  (KB5053484 Make2023BootableMedia)
+https://support.microsoft.com/help/5132953  (PCA 2011 expiration and bootloader updates)
+https://support.microsoft.com/topic/fe6d1edc-2ed2-4c33-b297-afe82a64200a  (PowerShell 2.0 removal)
+https://techcommunity.microsoft.com/blog/windows-itpro-blog/get-ready-for-windows-11-version-25h2/4426437
+https://patchmypc.com/blog/remove-default-microsoft-store-packages/
+https://petervanderwoude.nl/post/dynamically-removing-preinstalled-microsoft-store-apps-using-native-functionality/
+https://www.deskmodder.de/blog/2026/05/01/windows-11-25h2-standard-app-pakete-ueber-die-gruppenrichtlinien-oder-mit-nappclean-entfernen/
+https://gist.github.com/Chirishman/2f6c287408062640bdea0edfdc8ab807
+https://ntlite.com/community/threads/games-don%E2%80%99t-launch-with-latest-ntlite-w11-24h2-iso.5643/
+https://ntlite.com/community/threads/gaming-template-causes-windows-11-death-after-updates-are-applied.5426/
+https://ntlite.com/community/threads/seeking-debloating-advice-for-windows-11-24h2.4984/
+https://ntlite.com/community/threads/windows-11-24h2-bypasses-the-unattend-settings-for-windows-pe.5166/latest
+https://www.ea.com/games/battlefield/battlefield-6/news/secure-boot-information
+https://support.riotgames.com/en-us/riot/support-tools/enabling-memory-integrity
+https://support.riotgames.com/valorant/support-tools/troubleshooting-the-van-9001-van-9003-or-van-9090-error-on-windows-11-valorant  (index page only)
+https://digital-razor.ru/media/articles/game/faceit-anticheat-iommu-vbs-errors-fix/
+# Attempted but blocked/truncated (NOT counted): tomshardware, pcgamer, redmondmag (403), betanews (403), ghacks (403), elevenforum (403), support.faceit.com (403), pureinfotech (403), neowin (403), learn ms policy-remove-default-apps (404), raw tiny11 main branch (404)

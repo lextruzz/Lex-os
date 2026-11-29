@@ -6,8 +6,9 @@
 #   Id, Name, Category
 #   Level    : Basic | Performance | Extreme | Max
 #              Presets: Basic = Basic; Performance = Basic + Performance; Extreme = Basic + Performance + Extreme
-#              (keeps every anti-cheat working); Max = everything, including the tweaks that block FACEIT and
-#              can block Valorant (Memory Integrity off, hypervisor off). Max is only for PCs without those games.
+#              (keeps every anti-cheat working); Max = everything, including tweaks that block FACEIT and can
+#              block Valorant (Memory Integrity off, hypervisor off) and experimental tweaks with no proven gain
+#              (GPU locked at full clocks, GPU interrupt pinning). Max is for benchmarking and PCs without those games.
 #   Summary  : one line shown in the menu
 #   Notes    : honest note on what it does and how much it actually helps
 #   Reboot   : $true if it takes effect after a restart
@@ -66,32 +67,19 @@ function Get-LexTweaks {
             )
         }
         @{
-            Id = 'mmcss-games'; Name = 'Multimedia scheduler tuned for games'; Category = 'Gaming'; Level = 'Performance'; Reboot = $true
-            Summary = 'Reserves less CPU for background multimedia and gives the "Games" task class high priority.'
-            Notes = 'Widely used in gaming tweak packs. Measured effect is small and varies by game; benchmark it.'
+            Id = 'mmcss-games'; Name = 'Less CPU reserved for background media'; Category = 'Gaming'; Level = 'Performance'; Reboot = $true
+            Summary = 'Lowers the share of CPU time Windows reserves for background multimedia tasks from 20% to 10%.'
+            Notes = 'Small effect. The popular NetworkThrottlingIndex=FFFFFFFF and "Games" task values are left out on purpose: measured to raise network DPC latency / not used by Windows.'
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'; Name = 'SystemResponsiveness'; Type = 'DWord'; Value = 10 }
-                @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'; Name = 'NetworkThrottlingIndex'; Type = 'DWord'; Value = 4294967295 }
-                @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'; Name = 'GPU Priority'; Type = 'DWord'; Value = 8 }
-                @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'; Name = 'Priority'; Type = 'DWord'; Value = 6 }
-                @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'; Name = 'Scheduling Category'; Type = 'String'; Value = 'High' }
-                @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'; Name = 'SFIO Priority'; Type = 'String'; Value = 'High' }
-            )
-        }
-        @{
-            Id = 'foreground-boost'; Name = 'Foreground app priority boost'; Category = 'Gaming'; Level = 'Performance'; Reboot = $false
-            Summary = 'Gives the window you are using (the game) shorter, higher-priority CPU time slices.'
-            Notes = 'Win32PrioritySeparation = 0x26. Common in tweak packs; effect is small, mostly on 1% lows.'
-            Registry = @(
-                @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl'; Name = 'Win32PrioritySeparation'; Type = 'DWord'; Value = 38 }
             )
         }
 
         # ------------------------------------------------------------ POWER
         @{
             Id = 'power-plan'; Name = 'Lex OS power plan'; Category = 'Power'; Level = 'Basic'; Reboot = $false
-            Summary = 'Max-performance power plan with USB and PCIe power saving turned off.'
-            Notes = 'Keeps CPU cores awake and avoids USB/PCIe wake-up delays. Uses more power at idle.'
+            Summary = 'Gaming power plan: CPU prefers performance, no throttling, and USB, PCIe and NVMe power saving off.'
+            Notes = 'Built on Balanced so the CPU vendor''s boost tuning keeps working, with the wake-up delays (USB, PCIe, NVMe, throttle states) removed. Uses a bit more power at idle.'
             Condition = {
                 $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
                 if ($cpu -match '(7900X3D|7950X3D|9900X3D|9950X3D)') {
@@ -103,8 +91,9 @@ function Get-LexTweaks {
                 $guidRx = '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'
                 $previous = [regex]::Match((powercfg /getactivescheme | Out-String), $guidRx).Value
                 $created = $null
-                # Ultimate Performance template first, then High Performance as a fallback.
-                foreach ($template in @('e9a42b02-d5df-448d-aa00-03f14749eb61', '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c')) {
+                # Start from Balanced so AMD/Intel processor tuning stays active (no evidence Ultimate helps X3D chips),
+                # then apply the changes that measurably matter. High Performance is the fallback.
+                foreach ($template in @('381b4222-f694-41f0-9685-ff5bb260df2e', '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c')) {
                     $out = powercfg /duplicatescheme $template 2>$null | Out-String
                     $created = [regex]::Match($out, $guidRx).Value
                     if ($created) { break }
@@ -118,6 +107,15 @@ function Get-LexTweaks {
                     @('/setacvalueindex', $created, '501a4d13-42af-4429-9fd1-a8218c268e20', 'ee12f906-d277-404b-b6da-e5fa1a576df5', '0'),
                     @('/setactive', $created)
                 )
+                # Optional extras (some don't exist on every CPU/build; failures are ignored):
+                $extras = @(
+                    @('54533251-82be-4824-96c1-47b60b740d00', '36687f9e-e3a5-4dbf-b1dc-15eb381c6863', '0'),   # energy perf preference: max performance
+                    @('54533251-82be-4824-96c1-47b60b740d00', '36687f9e-e3a5-4dbf-b1dc-15eb381c6864', '0'),   # same, E-cores (hybrid CPUs)
+                    @('54533251-82be-4824-96c1-47b60b740d00', '3b04d4fd-1cc7-4f23-ab1c-d1337819c4bb', '0'),   # allow throttle states: off
+                    @('2a737441-1930-4402-8d77-b2bebba308a3', 'd4e98f31-5ffe-4ce1-be31-1b38b384c009', '0'),   # USB 3 link power management: off
+                    @('0012ee47-9041-4b5d-9b77-535fba8b1442', 'fc7372b6-ab2d-43ee-8797-15e9841f2cca', '0')    # NVMe NOPPME: off
+                )
+                foreach ($e in $extras) { powercfg /setacvalueindex $created $e[0] $e[1] $e[2] 2>$null | Out-Null }
                 foreach ($s in $steps) {
                     & powercfg @s 2>$null | Out-Null
                     if ($LASTEXITCODE -ne 0) {
@@ -171,10 +169,13 @@ function Get-LexTweaks {
         @{
             Id = 'telemetry-min'; Name = 'Telemetry minimised'; Category = 'Background'; Level = 'Basic'; Reboot = $true
             Summary = 'Sets diagnostic data to the minimum and stops the telemetry service.'
-            Notes = 'Fewer background uploads and disk writes. Windows Update and the Store keep working.'
+            Notes = 'Fewer background uploads and disk writes. On Home/Pro Windows keeps the "Required" level as its minimum. Windows Update and the Store keep working.'
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection'; Name = 'AllowTelemetry'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection'; Name = 'DoNotShowFeedbackNotifications'; Type = 'DWord'; Value = 1 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection'; Name = 'LimitDiagnosticLogCollection'; Type = 'DWord'; Value = 1 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection'; Name = 'LimitDumpCollection'; Type = 'DWord'; Value = 1 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting'; Name = 'Disabled'; Type = 'DWord'; Value = 1 }
             )
             Services = @(
                 @{ Name = 'DiagTrack'; StartupType = 'Disabled' }
@@ -194,6 +195,10 @@ function Get-LexTweaks {
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'SubscribedContent-338389Enabled'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'SubscribedContent-353694Enabled'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'SubscribedContent-353696Enabled'; Type = 'DWord'; Value = 0 }
+                @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'ContentDeliveryAllowed'; Type = 'DWord'; Value = 0 }
+                @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'OemPreInstalledAppsEnabled'; Type = 'DWord'; Value = 0 }
+                @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'PreInstalledAppsEnabled'; Type = 'DWord'; Value = 0 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent'; Name = 'DisableWindowsConsumerFeatures'; Type = 'DWord'; Value = 1 }
             )
         }
         @{
@@ -218,9 +223,11 @@ function Get-LexTweaks {
         @{
             Id = 'wu-no-drivers'; Name = 'Windows Update doesn''t install drivers'; Category = 'Background'; Level = 'Performance'; Reboot = $false
             Summary = 'Stops Windows Update from installing ANY driver, so it can''t replace the GPU driver you chose.'
-            Notes = 'Applies to all drivers (GPU, Wi-Fi, Bluetooth, chipset, new devices). Security updates still install. You update drivers yourself.'
+            Notes = 'Applies to all drivers (GPU, Wi-Fi, Bluetooth, chipset, new devices) and stops OEM companion apps (mouse/keyboard software) installing themselves when you plug a device in. Security updates still install.'
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'; Name = 'ExcludeWUDriversInQualityUpdate'; Type = 'DWord'; Value = 1 }
+                @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching'; Name = 'SearchOrderConfig'; Type = 'DWord'; Value = 0 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata'; Name = 'PreventDeviceMetadataFromNetwork'; Type = 'DWord'; Value = 1 }
             )
         }
         @{
@@ -312,9 +319,9 @@ function Get-LexTweaks {
             )
         }
         @{
-            Id = 'cpu-idle-off'; Name = 'CPU never sleeps (C-states off, cores unparked)'; Category = 'Power'; Level = 'Extreme'; Reboot = $false
-            Summary = 'Keeps every CPU core fully awake so it never has to wake up when a frame needs it.'
-            Notes = 'Lowest wake-up latency, but the CPU runs hotter and uses much more power at idle. On X3D chips the extra heat can lower boost clocks; benchmark it with LexBench and drop it if FPS goes down.'
+            Id = 'cpu-idle-off'; Name = 'CPU cores unparked (C-states off when SMT is off)'; Category = 'Power'; Level = 'Extreme'; Reboot = $false
+            Summary = 'Keeps every CPU core available (no core parking). If SMT/Hyper-Threading is off in BIOS, also stops cores from entering idle states.'
+            Notes = 'Lower wake-up latency. Idle states are only disabled with SMT off: with SMT on it lowers single-thread boost (PC-Tuning, AtlasOS). The CPU runs hotter; benchmark it.'
             Condition = {
                 $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
                 if ($cpu -match '(7900X3D|7950X3D|9900X3D|9950X3D)') {
@@ -328,9 +335,14 @@ function Get-LexTweaks {
                 if (-not $scheme) { throw 'could not read the active power plan' }
                 $sub = '54533251-82be-4824-96c1-47b60b740d00'   # processor power management
                 $settings = @(
-                    @{ Id = '5d76a2ca-e8c0-402f-a133-2158492d58ad'; Value = 1; Default = 0 },     # processor idle disable
                     @{ Id = '0cc5b647-c1df-4637-891a-dec35c318583'; Value = 100; Default = $null } # core parking: min cores 100%
                 )
+                $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+                if ([int]$cpu.NumberOfLogicalProcessors -le [int]$cpu.NumberOfCores) {
+                    $settings += @{ Id = '5d76a2ca-e8c0-402f-a133-2158492d58ad'; Value = 1; Default = 0 }   # processor idle disable
+                } else {
+                    Write-LexLog '    SMT/Hyper-Threading is on: keeping idle states (disabling them would lower boost clocks)'
+                }
                 $old = @()
                 foreach ($s in $settings) {
                     # The last two hex numbers in the output are the current AC and DC values (works in any language).
@@ -356,9 +368,9 @@ function Get-LexTweaks {
 
         # ------------------------------------------------------------ CPU & GPU (extreme latency)
         @{
-            Id = 'gpu-max-clocks'; Name = 'NVIDIA GPU locked at full clocks'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
+            Id = 'gpu-max-clocks'; Name = 'NVIDIA GPU locked at full clocks'; Category = 'CPU & GPU'; Level = 'Max'; Reboot = $true
             Summary = 'Stops the NVIDIA GPU from dropping to power-saving clock states between frames.'
-            Notes = 'Removes clock ramp-up delay, helps frame-time consistency in esports titles. GPU idles hotter and louder and uses more power.'
+            Notes = 'Experimental: no measured gain over the NVIDIA profile''s "Prefer maximum performance" (in Extreme) or in-game Reflex Boost. GPU idles hotter and louder.'
             Condition = {
                 if (@(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -like '*NVIDIA*' }).Count -eq 0) { return 'no NVIDIA GPU found' }
             }
@@ -376,39 +388,38 @@ function Get-LexTweaks {
         }
         @{
             Id = 'msi-mode'; Name = 'MSI mode for GPU, network and NVMe'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Switches the GPU, network card and NVMe drive to message-signaled interrupts.'
-            Notes = 'Message-signaled interrupts avoid shared interrupt lines and cut DPC latency. Modern NVIDIA drivers often already use MSI; this makes sure.'
+            Summary = 'Switches the GPU and network card to message-signaled interrupts if they are not using them already.'
+            Notes = 'Avoids shared interrupt lines (lower DPC latency) on devices still using line-based interrupts. Devices already in MSI mode and NVMe drives (already MSI-X) are left alone.'
             Registry = {
                 $out = @()
                 $devs = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object {
                     $_.InstanceId -like 'PCI\*' -and (
-                        $_.Class -eq 'Display' -or $_.Class -eq 'Net' -or
-                        ($_.Class -eq 'SCSIAdapter' -and "$($_.FriendlyName)" -match 'NVM'))
+                        $_.Class -eq 'Display' -or $_.Class -eq 'Net')
                 })
                 foreach ($d in $devs) {
                     $params = "HKLM:\SYSTEM\CurrentControlSet\Enum\$($d.InstanceId)\Device Parameters"
                     if (Test-Path -LiteralPath $params) {
-                        $out += @{ Path = "$params\Interrupt Management\MessageSignaledInterruptProperties"; Name = 'MSISupported'; Type = 'DWord'; Value = 1 }
+                        $msiKey = "$params\Interrupt Management\MessageSignaledInterruptProperties"
+                        $cur = Get-ItemProperty -LiteralPath $msiKey -ErrorAction SilentlyContinue
+                        if ($cur -and ($cur.PSObject.Properties.Name -contains 'MSISupported') -and $cur.MSISupported -eq 1) { continue }
+                        $out += @{ Path = $msiKey; Name = 'MSISupported'; Type = 'DWord'; Value = 1 }
                     }
                 }
                 return $out
             }
         }
         @{
-            Id = 'irq-affinity'; Name = 'GPU and network interrupts pinned to their own cores'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Moves GPU interrupts to CPU 4 and network interrupts to CPU 6, away from core 0 where Windows does most housekeeping.'
-            Notes = 'Popular "IRQ mapping" tweak for 1% lows and input consistency. Results depend on the PC; benchmark it.'
+            Id = 'irq-affinity'; Name = 'GPU interrupts pinned to their own core'; Category = 'CPU & GPU'; Level = 'Max'; Reboot = $true
+            Summary = 'Moves GPU interrupts to CPU 4, away from core 0 where Windows does most housekeeping.'
+            Notes = 'Experimental "IRQ mapping": results depend on the PC, so benchmark it. The network card is left alone on purpose: pinning it breaks multi-core packet handling (RSS).'
             Condition = {
                 $logical = (Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors
                 if ($logical -lt 8) { return "only $logical logical CPUs; needs at least 8" }
             }
             Registry = {
                 $out = @()
-                # AssignmentSetOverride is a 64-bit CPU mask (little-endian). CPU 4 = 0x10, CPU 6 = 0x40.
-                $targets = @(
-                    @{ Class = 'Display'; Mask = 'EAAAAAAAAAA=' },
-                    @{ Class = 'Net';     Mask = 'QAAAAAAAAAA=' }
-                )
+                # AssignmentSetOverride is a 64-bit CPU mask (little-endian). CPU 4 = 0x10.
+                $targets = @( @{ Class = 'Display'; Mask = 'EAAAAAAAAAA=' } )
                 foreach ($t in $targets) {
                     foreach ($d in @(Get-PnpDevice -PresentOnly -Class $t.Class -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'PCI\*' })) {
                         $params = "HKLM:\SYSTEM\CurrentControlSet\Enum\$($d.InstanceId)\Device Parameters"
@@ -426,48 +437,22 @@ function Get-LexTweaks {
             Id = 'timer-global'; Name = 'Global timer resolution requests'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
             Summary = 'Restores the old behaviour where one app asking for a fast system timer speeds it up for everything.'
             Notes = 'Windows 11 made timer requests per-app. This brings back system-wide 0.5-1 ms timing, which some players feel as smoother input. Slightly higher power use.'
+            Condition = { if ([Environment]::OSVersion.Version.Build -lt 22000) { return 'only exists on Windows 11' } }
             Registry = @(
                 @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\kernel'; Name = 'GlobalTimerResolutionRequests'; Type = 'DWord'; Value = 1 }
             )
-        }
-        @{
-            Id = 'dynamic-tick-off'; Name = 'Dynamic timer tick off'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Keeps the system timer ticking at a fixed rate instead of sleeping between ticks.'
-            Notes = 'Popular in latency guides; measured benefit is disputed. Benchmark before and after.'
-            Condition = {
-                if (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue) {
-                    $vol = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction SilentlyContinue
-                    if ($vol -and "$($vol.ProtectionStatus)" -eq 'On') { return 'BitLocker is on; changing boot settings would ask for your recovery key' }
-                }
-                $ErrorActionPreference = 'Continue'
-                # The setting name isn't translated, so this works on any Windows language.
-                if ((bcdedit /enum '{current}' 2>$null | Out-String) -match 'disabledynamictick') {
-                    return 'dynamic tick is already configured on this PC; leaving it as it is'
-                }
-            }
-            Apply = {
-                $ErrorActionPreference = 'Continue'
-                bcdedit /set disabledynamictick yes 2>$null | Out-Null
-                if ($LASTEXITCODE -ne 0) { throw 'bcdedit /set disabledynamictick failed' }
-                return @{}
-            }
-            Revert = {
-                param($data)
-                $ErrorActionPreference = 'Continue'
-                bcdedit /deletevalue disabledynamictick 2>$null | Out-Null
-                if ($LASTEXITCODE -ne 0) { throw 'bcdedit /deletevalue disabledynamictick failed' }
-            }
         }
 
         # ------------------------------------------------------------ NETWORK
         @{
             Id = 'nic-latency'; Name = 'Network card tuned for latency'; Category = 'Network'; Level = 'Performance'; Reboot = $false
-            Summary = 'Turns off interrupt moderation, Energy Efficient Ethernet, Green Ethernet and flow control on your network card.'
-            Notes = 'Packets reach the game as soon as they arrive instead of being batched. Uses a little more CPU. Your connection drops for a few seconds while the adapter restarts.'
+            Summary = 'Turns off Energy Efficient Ethernet, Green Ethernet, flow control, DMA coalescing and link power-down on your network card.'
+            Notes = 'No power-saving wake-up delays on packets. Interrupt moderation is left ON on purpose: measured off it floods the CPU with interrupts, Medium/adaptive gives the best gaming latency. Connection drops for a few seconds while the adapter restarts.'
             Apply = {
                 $wanted = [ordered]@{
-                    '*InterruptModeration' = '0'; '*EEE' = '0'; '*FlowControl' = '0'
-                    'EnableGreenEthernet' = '0'; 'GigaLite' = '0'; 'PowerSavingMode' = '0'; 'EEELinkAdvertisement' = '0'
+                    '*EEE' = '0'; '*FlowControl' = '0'; 'EnableGreenEthernet' = '0'; 'GigaLite' = '0'; 'PowerSavingMode' = '0'
+                    'EEELinkAdvertisement' = '0'; 'DMACoalescing' = '0'; 'SipsEnabled' = '0'; 'ReduceSpeedOnPowerDown' = '0'
+                    'AutoDisableGigabit' = '0'; 'AdvancedEEE' = '0'
                 }
                 $changed = @()
                 $touched = @()
@@ -506,15 +491,6 @@ function Get-LexTweaks {
 
         # ------------------------------------------------------------ INPUT
         @{
-            Id = 'input-queue'; Name = 'Smaller mouse and keyboard buffers'; Category = 'Input'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Shrinks the mouse and keyboard input queues so inputs are handed over sooner.'
-            Notes = 'Common "KBM tweak". Too small can drop inputs on very high polling-rate mice (4000-8000 Hz); if inputs feel skipped, undo this one.'
-            Registry = @(
-                @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\mouclass\Parameters'; Name = 'MouseDataQueueSize'; Type = 'DWord'; Value = 20 }
-                @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters'; Name = 'KeyboardDataQueueSize'; Type = 'DWord'; Value = 20 }
-            )
-        }
-        @{
             Id = 'fso-off'; Name = 'Fullscreen optimizations off'; Category = 'Gaming'; Level = 'Extreme'; Reboot = $false
             Summary = 'Makes exclusive-fullscreen games run in true exclusive fullscreen instead of Windows'' hybrid mode.'
             Notes = 'Some players get lower input lag in older DX9/DX11 games. Modern games using borderless/flip model are unaffected. Breaks Game Bar overlays in exclusive fullscreen.'
@@ -538,7 +514,7 @@ function Get-LexTweaks {
         }
         @{
             Id = 'defender-game-exclusions'; Name = 'Defender skips your game folders'; Category = 'Storage'; Level = 'Performance'; Reboot = $false
-            Summary = 'Adds Steam, Epic, Riot, Battle.net and EA game folders to Microsoft Defender exclusions.'
+            Summary = 'Adds Steam, Epic, Riot, Battle.net and EA game folders and the GPU shader caches to Microsoft Defender exclusions.'
             Notes = 'Defender stops scanning game files as they load, which helps load times and stutter during shader compilation. Defender keeps protecting everything else.'
             Condition = {
                 if (-not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) { return 'Microsoft Defender is not available' }
@@ -566,7 +542,10 @@ function Get-LexTweaks {
                     }
                 }
                 foreach ($d in @("$env:SystemDrive\Riot Games", "$env:ProgramFiles\Epic Games", "${env:ProgramFiles(x86)}\Battle.net",
-                                 "$env:ProgramFiles\EA Games", "${env:ProgramFiles(x86)}\Steam\steamapps\common")) { $paths.Add($d) }
+                                 "$env:ProgramFiles\EA Games", "${env:ProgramFiles(x86)}\Steam\steamapps\common",
+                                 # GPU shader caches: scanning these causes hitches while shaders compile
+                                 "$env:LOCALAPPDATA\NVIDIA\DXCache", "$env:LOCALAPPDATA\NVIDIA\GLCache", "$env:LOCALAPPDATA\AMD\DxCache",
+                                 "$env:LOCALAPPDATA\AMD\DxcCache", "$env:LOCALAPPDATA\D3DSCache", "$env:ProgramData\NVIDIA Corporation\NV_Cache")) { $paths.Add($d) }
                 $existing = @((Get-MpPreference).ExclusionPath | Where-Object { $_ })
                 $added = @()
                 foreach ($p in @($paths | Select-Object -Unique)) {
@@ -663,7 +642,12 @@ function Get-LexTweaks {
         @{
             Id = 'spectre-off'; Name = 'Spectre / Meltdown mitigations off'; Category = 'Security trade-offs'; Level = 'Extreme'; Reboot = $true; Security = $true
             Summary = 'Turns off the CPU-bug protections Windows adds to every context switch.'
-            Notes = 'Small gain on modern Ryzen (often 0-3%), more on older Intel. Leaves the PC open to a class of attacks that steal data from other programs.'
+            Notes = 'Measurable only on older Intel CPUs; skipped on AMD (no measured gain on Zen 4/5, and Microsoft documents this setting as doing almost nothing on AMD). Leaves the PC open to attacks that steal data from other programs.'
+            Condition = {
+                $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+                if ("$($cpu.Manufacturer)" -match 'AMD') { return 'AMD CPU: no measured gain, so the protection stays on' }
+                if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT') { return 'FACEIT is installed and needs the Meltdown fix on Intel' }
+            }
             Registry = @(
                 @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'; Name = 'FeatureSettingsOverride'; Type = 'DWord'; Value = 3 }
                 @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'; Name = 'FeatureSettingsOverrideMask'; Type = 'DWord'; Value = 3 }
@@ -710,11 +694,18 @@ function Get-LexTweaks {
         }
         @{
             Id = 'svchost-grouping'; Name = 'Fewer service host processes'; Category = 'Background'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Groups Windows services into shared svchost processes instead of one process each. Roughly halves the idle process count.'
-            Notes = 'Less memory and fewer processes for the scheduler to juggle. Downside: if one grouped service crashes, its neighbours restart with it.'
+            Summary = 'Groups Windows services into shared svchost processes instead of one process each. Roughly halves the idle process count. Xbox and Gaming Services stay separate.'
+            Notes = 'Less memory and fewer processes. Uses the per-service method (like AtlasOS) so Xbox, Game Bar and Gaming Services keep their own processes; grouping them can break Game Bar.'
             Registry = {
-                $kb = [int64]((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1KB)
-                return @(@{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control'; Name = 'SvcHostSplitThresholdInKB'; Type = 'DWord'; Value = ($kb + 1024) })
+                $out = @()
+                foreach ($k in @(Get-ChildItem -Path 'HKLM:\SYSTEM\CurrentControlSet\Services' -ErrorAction SilentlyContinue)) {
+                    if ($k.PSChildName -match '^(Xbl|Xbox|GamingServices|BcastDVR|GameInput)') { continue }
+                    $ip = $k.GetValue('ImagePath', $null, 'DoNotExpandEnvironmentNames')
+                    if ("$ip" -match 'svchost\.exe') {
+                        $out += @{ Path = "HKLM:\SYSTEM\CurrentControlSet\Services\$($k.PSChildName)"; Name = 'SvcHostSplitDisable'; Type = 'DWord'; Value = 1; Optional = $true }
+                    }
+                }
+                return $out
             }
         }
         @{
@@ -742,8 +733,8 @@ function Get-LexTweaks {
             }
         }
         @{
-            Id = 'timer-service'; Name = 'Timer resolution service (0.5 ms)'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $false
-            Summary = 'A tiny background program that holds the Windows timer at 0.5 ms from boot, for tighter frame pacing and input timing.'
+            Id = 'timer-service'; Name = 'Timer resolution service (0.507 ms)'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $false
+            Summary = 'A tiny background program that holds the Windows timer at 0.507 ms from boot, for tighter frame pacing and input timing.'
             Notes = 'Works together with "Global timer resolution requests" (both are in Extreme). Costs a little idle power. Compiled on your PC from source in Tweaks.ps1; about 1 MB of RAM.'
             Condition = {
                 # Smart App Control blocks unsigned programs, which would stop LexTimer.exe from running.
@@ -766,7 +757,7 @@ public static class LexTimer {
     [DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr process, int infoClass, ref PowerThrottlingState info, uint size);
     [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
     public static void Main(string[] args) {
-        uint want = 5000;   // 100-ns units: 5000 = 0.5 ms
+        uint want = 5070;   // 100-ns units: 5070 = 0.507 ms (more precise Sleep(1) than 0.500 on most PCs)
         if (args.Length > 0) { uint.TryParse(args[0], out want); }
         try {
             // Ask Windows 11 to honour this process's timer request even though it has no window.
@@ -792,7 +783,7 @@ public static class LexTimer {
                 $ErrorActionPreference = 'Stop'
                 Remove-Item $cs -Force -ErrorAction SilentlyContinue
                 if (-not $ok) { throw 'could not compile LexTimer.exe' }
-                $action = New-ScheduledTaskAction -Execute $exe -Argument '5000'
+                $action = New-ScheduledTaskAction -Execute $exe -Argument '5070'
                 $trigger = New-ScheduledTaskTrigger -AtStartup
                 $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
                 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable
@@ -828,8 +819,16 @@ public static class LexTimer {
                     '\Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload',
                     '\Microsoft\Windows\Windows Error Reporting\QueueReporting',
                     '\Microsoft\Windows\Maps\MapsUpdateTask',
-                    '\Microsoft\Windows\Maps\MapsToastTask'
+                    '\Microsoft\Windows\Maps\MapsToastTask',
+                    '\Microsoft\Windows\Application Experience\StartupAppTask',
+                    '\Microsoft\Windows\Application Experience\SdbinstMergeDbTask',
+                    '\Microsoft\Windows\Flighting\FeatureConfig\UsageDataReporting',
+                    '\Microsoft\Windows\Power Efficiency Diagnostics\AnalyzeSystem'
                 )
+                # NVIDIA telemetry tasks (names vary by driver version)
+                foreach ($t in @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'NvTm*' })) {
+                    $tasks += ($t.TaskPath + $t.TaskName)
+                }
                 $disabled = @()
                 foreach ($full in $tasks) {
                     $i = $full.LastIndexOf('\')
@@ -853,6 +852,180 @@ public static class LexTimer {
                         Enable-ScheduledTask -TaskPath $path -TaskName $name -ErrorAction Stop | Out-Null
                     }
                 }
+            }
+        }
+
+        # ------------------------------------------------------------ RESEARCH ROUND 1 ADDITIONS
+        @{
+            Id = 'fth-off'; Name = 'Fault Tolerant Heap off'; Category = 'Gaming'; Level = 'Performance'; Reboot = $true
+            Summary = 'Stops Windows permanently slowing down a game because it crashed a few times.'
+            Notes = 'After a few crashes (often from a driver update) Windows silently adds heap mitigations to a program and keeps them. This turns that off and clears the list (Microsoft documents both steps).'
+            Registry = @( @{ Path = 'HKLM:\SOFTWARE\Microsoft\FTH'; Name = 'Enabled'; Type = 'DWord'; Value = 0 } )
+            Apply = {
+                $ErrorActionPreference = 'Continue'
+                rundll32.exe fthsvc.dll,FthSysprepSpecialize 2>$null | Out-Null
+                return @{}
+            }
+        }
+        @{
+            Id = 'flip-model'; Name = 'Optimizations for windowed games'; Category = 'Gaming'; Level = 'Performance'; Reboot = $false
+            Summary = 'Turns on Windows'' flip-model upgrade for DirectX 10/11 games in borderless or windowed mode: lower latency, same as fullscreen.'
+            Notes = 'Microsoft feature (Settings > Display > Graphics). Merged into your existing graphics settings without changing Auto HDR or VRR choices.'
+            Apply = {
+                $key = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+                $old = $null
+                $p = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
+                if ($p -and ($p.PSObject.Properties.Name -contains 'DirectXUserGlobalSettings')) { $old = [string]$p.DirectXUserGlobalSettings }
+                $parts = @()
+                if ($old) { $parts = @($old.Split(';') | Where-Object { $_ -and $_ -notmatch '^SwapEffectUpgradeEnable=' }) }
+                $parts += 'SwapEffectUpgradeEnable=1'
+                if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
+                New-ItemProperty -Path $key -Name 'DirectXUserGlobalSettings' -PropertyType String -Value (($parts -join ';') + ';') -Force | Out-Null
+                return @{ Old = $old }
+            }
+            Revert = {
+                param($data)
+                $key = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+                if ($data.Old) { New-ItemProperty -Path $key -Name 'DirectXUserGlobalSettings' -PropertyType String -Value $data.Old -Force | Out-Null }
+                else { Remove-ItemProperty -Path $key -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue }
+            }
+        }
+        @{
+            Id = 'sticky-keys-off'; Name = 'Sticky Keys popup off'; Category = 'Input'; Level = 'Basic'; Reboot = $false
+            Summary = 'Pressing Shift five times no longer throws you out of a fullscreen game with the Sticky Keys prompt.'
+            Notes = 'Accessibility features still work if turned on in Settings; only the keyboard shortcut popup is disabled.'
+            Registry = @(
+                @{ Path = 'HKCU:\Control Panel\Accessibility\StickyKeys'; Name = 'Flags'; Type = 'String'; Value = '506' }
+                @{ Path = 'HKCU:\Control Panel\Accessibility\Keyboard Response'; Name = 'Flags'; Type = 'String'; Value = '122' }
+                @{ Path = 'HKCU:\Control Panel\Accessibility\ToggleKeys'; Name = 'Flags'; Type = 'String'; Value = '58' }
+            )
+        }
+        @{
+            Id = 'edge-background-off'; Name = 'Edge doesn''t run in the background'; Category = 'Background'; Level = 'Basic'; Reboot = $false
+            Summary = 'Stops Edge pre-loading at sign-in and staying open after you close it.'
+            Notes = 'Edge and WebView2 stay installed (the Xbox app and Store need WebView2); this only removes idle Edge processes.'
+            Registry = @(
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'StartupBoostEnabled'; Type = 'DWord'; Value = 0 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'BackgroundModeEnabled'; Type = 'DWord'; Value = 0 }
+            )
+        }
+        @{
+            Id = 'no-p2p-updates'; Name = 'No peer-to-peer update uploads'; Category = 'Background'; Level = 'Basic'; Reboot = $false
+            Summary = 'Stops your PC uploading Windows and Store updates to other PCs on the internet in the background.'
+            Notes = 'Downloads still work normally from Microsoft (mode 0, HTTP only). Mode 100 is avoided on purpose: it breaks Store downloads.'
+            Registry = @( @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'; Name = 'DODownloadMode'; Type = 'DWord'; Value = 0 } )
+        }
+        @{
+            Id = 'maintenance-no-wake'; Name = 'Maintenance can''t wake the PC'; Category = 'Background'; Level = 'Basic'; Reboot = $false
+            Summary = 'Windows maintenance no longer wakes the PC or kicks in at random; it still runs (SSD TRIM included).'
+            Notes = 'Automatic maintenance itself is kept on purpose: disabling it stops SSD optimization.'
+            Registry = @( @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Task Scheduler\Maintenance'; Name = 'WakeUp'; Type = 'DWord'; Value = 0 } )
+        }
+        @{
+            Id = 'device-power-saving-off'; Name = 'Devices never power down'; Category = 'Power'; Level = 'Performance'; Reboot = $false
+            Summary = 'Unticks "Allow the computer to turn off this device to save power" on every device (USB hubs, mouse, keyboard, network card).'
+            Notes = 'Stops USB and network dropouts and wake-up delays. Desktop PCs only lose a tiny bit of idle power.'
+            Apply = {
+                $changed = @()
+                foreach ($d in @(Get-CimInstance -Namespace 'root\wmi' -ClassName MSPower_DeviceEnable -ErrorAction SilentlyContinue)) {
+                    if ($d.Enable) {
+                        try { $d.Enable = $false; Set-CimInstance -InputObject $d -ErrorAction Stop; $changed += [string]$d.InstanceName }
+                        catch { }
+                    }
+                }
+                Write-LexLog "    $($changed.Count) device(s) set to stay powered"
+                return @{ Changed = $changed }
+            }
+            Revert = {
+                param($data)
+                $set = @{}
+                foreach ($n in @($data.Changed)) { if ($n) { $set[$n] = $true } }
+                foreach ($d in @(Get-CimInstance -Namespace 'root\wmi' -ClassName MSPower_DeviceEnable -ErrorAction SilentlyContinue)) {
+                    if ($set.ContainsKey([string]$d.InstanceName) -and -not $d.Enable) {
+                        $d.Enable = $true; Set-CimInstance -InputObject $d -ErrorAction SilentlyContinue
+                    }
+                }
+            }
+        }
+
+        @{
+            Id = 'nvidia-profile'; Name = 'NVIDIA driver tuned for low latency'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $false
+            Summary = 'Low Latency Mode On, power "Prefer maximum performance", texture filtering High performance, unlimited shader cache, V-Sync forced off, highest refresh rate.'
+            Notes = 'Applied to the NVIDIA global profile with NVIDIA Profile Inspector in merge mode (your other driver settings are kept); the old profile is backed up for undo. Put nvidiaProfileInspector.exe (3.0.2.1 or newer) in tools\. G-SYNC users who prefer V-Sync on + FPS cap can turn V-Sync back on in the NVIDIA Control Panel.'
+            Condition = {
+                if (@(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -like '*NVIDIA*' }).Count -eq 0) { return 'no NVIDIA GPU found' }
+                $npi = Join-Path $env:LEXOS_ROOT 'tools\nvidiaProfileInspector.exe'
+                if (-not (Test-Path -LiteralPath $npi)) { return "nvidiaProfileInspector.exe not found in $env:LEXOS_ROOT\tools (download it from github.com/Orbmu2k/nvidiaProfileInspector/releases)" }
+                $ver = [version]((Get-Item -LiteralPath $npi).VersionInfo.FileVersion -replace '[^\d\.].*$', '')
+                if ($ver -lt [version]'3.0.2.1') { return "NVIDIA Profile Inspector $ver is too old; 3.0.2.1+ is needed for safe merge import" }
+            }
+            Apply = {
+                $npi = Join-Path $env:LEXOS_ROOT 'tools\nvidiaProfileInspector.exe'
+                $npiDir = Split-Path -Parent $npi
+                $work = Join-Path $env:ProgramData 'LexOS\nvidia'
+                if (-not (Test-Path $work)) { New-Item -ItemType Directory -Path $work -Force | Out-Null }
+
+                # 1. Back up every customised profile (NPI writes CustomProfiles_<time>.nip next to itself).
+                $before = @(Get-ChildItem -LiteralPath $npiDir -Filter 'CustomProfiles_*.nip' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+                Start-Process -FilePath $npi -ArgumentList '-exportCustomized' -WorkingDirectory $npiDir -Wait -WindowStyle Hidden
+                $new = @(Get-ChildItem -LiteralPath $npiDir -Filter 'CustomProfiles_*.nip' -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.FullName } | Sort-Object LastWriteTime -Descending)
+                $backup = Join-Path $work 'backup.nip'
+                $baseWasCustom = $false
+                if ($new.Count -gt 0) {
+                    Move-Item -LiteralPath $new[0].FullName -Destination $backup -Force
+                    $baseWasCustom = ((Get-Content -LiteralPath $backup -Raw -Encoding Unicode) -match '<ProfileName>Base Profile</ProfileName>')
+                }
+
+                # 2. Lex OS global settings (decimal IDs and values from NPI's CustomSettingNames.xml).
+                $settings = @(
+                    @('Power Management - Mode', 274197361, 1),                  # Prefer maximum performance
+                    @('Maximum Pre-Rendered Frames', 8102046, 1),                # Low Latency Mode = On (Reflex overrides it in-game)
+                    @('Texture Filtering - Quality', 13510289, 20),              # High performance
+                    @('Shader Cache - Cache Size', 11306135, 4294967295),        # Unlimited
+                    @('Vertical Sync', 11041231, 138504007),                     # Force off
+                    @('Prefered Refreshrate', 6600001, 1),                       # Highest available
+                    @('CUDA - Force P2 State', 1343646814, 0)                    # No memory downclock under CUDA
+                )
+                $xml = New-Object System.Text.StringBuilder
+                [void]$xml.AppendLine('<?xml version="1.0" encoding="utf-16"?>')
+                [void]$xml.AppendLine('<ArrayOfProfile>')
+                [void]$xml.AppendLine('  <Profile>')
+                [void]$xml.AppendLine('    <ProfileName>Base Profile</ProfileName>')
+                [void]$xml.AppendLine('    <Executeables />')
+                [void]$xml.AppendLine('    <Settings>')
+                foreach ($st in $settings) {
+                    [void]$xml.AppendLine('      <ProfileSetting>')
+                    [void]$xml.AppendLine("        <SettingNameInfo>$($st[0])</SettingNameInfo>")
+                    [void]$xml.AppendLine("        <SettingID>$($st[1])</SettingID>")
+                    [void]$xml.AppendLine("        <SettingValue>$($st[2])</SettingValue>")
+                    [void]$xml.AppendLine('        <ValueType>Dword</ValueType>')
+                    [void]$xml.AppendLine('      </ProfileSetting>')
+                }
+                [void]$xml.AppendLine('    </Settings>')
+                [void]$xml.AppendLine('  </Profile>')
+                [void]$xml.AppendLine('</ArrayOfProfile>')
+                $nip = Join-Path $work 'LexOS.nip'
+                [IO.File]::WriteAllText($nip, $xml.ToString(), [Text.Encoding]::Unicode)
+
+                # 3. Merge import: only the settings above change.
+                $p = Start-Process -FilePath $npi -ArgumentList @('-silentImport', '-mergeImport', "`"$nip`"") -WorkingDirectory $npiDir -Wait -PassThru -WindowStyle Hidden
+                if ($p.ExitCode -ne 0) { throw "NVIDIA Profile Inspector import failed (exit $($p.ExitCode))" }
+                return @{ Backup = $backup; BaseWasCustom = $baseWasCustom }
+            }
+            Revert = {
+                param($data)
+                $npi = Join-Path $env:LEXOS_ROOT 'tools\nvidiaProfileInspector.exe'
+                if (-not (Test-Path -LiteralPath $npi)) { throw "nvidiaProfileInspector.exe is needed to undo this ($npi)" }
+                $npiDir = Split-Path -Parent $npi
+                $restore = $data.Backup
+                if (-not $data.BaseWasCustom -or -not (Test-Path -LiteralPath $restore)) {
+                    # The global profile had no custom settings before: replace it with an empty one (driver defaults).
+                    $restore = Join-Path $env:ProgramData 'LexOS\nvidia\reset-base.nip'
+                    $empty = "<?xml version=`"1.0`" encoding=`"utf-16`"?>`r`n<ArrayOfProfile>`r`n  <Profile>`r`n    <ProfileName>Base Profile</ProfileName>`r`n    <Executeables />`r`n    <Settings />`r`n  </Profile>`r`n</ArrayOfProfile>`r`n"
+                    [IO.File]::WriteAllText($restore, $empty, [Text.Encoding]::Unicode)
+                }
+                $p = Start-Process -FilePath $npi -ArgumentList @('-silentImport', '-replaceImport', "`"$restore`"") -WorkingDirectory $npiDir -Wait -PassThru -WindowStyle Hidden
+                if ($p.ExitCode -ne 0) { throw "NVIDIA Profile Inspector restore failed (exit $($p.ExitCode))" }
             }
         }
     )

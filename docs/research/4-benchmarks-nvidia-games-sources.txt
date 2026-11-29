@@ -1,0 +1,79 @@
+https://raw.githubusercontent.com/GameTechDev/PresentMon/main/README-ConsoleApplication.md | PresentMon console CLI flags + CSV columns (current main)
+https://raw.githubusercontent.com/GameTechDev/PresentMon/v2.3.0/README-ConsoleApplication.md | 2.3.0 CSV columns (FrameTime era, no MsBetweenPresents)
+https://raw.githubusercontent.com/GameTechDev/PresentMon/main/README.md | admin / Performance Log Users requirement, HAGS caveat
+https://raw.githubusercontent.com/GameTechDev/PresentMon/main/README-CaptureApplication.md | metric table (FrameType, DisplayLatency, Displayed FPS)
+https://raw.githubusercontent.com/GameTechDev/PresentMon/main/PresentMon/CsvOutput.cpp | exact CSV header logic (default vs --v2_metrics vs --v1_metrics), FrameTypeToString
+https://raw.githubusercontent.com/GameTechDev/PresentMon/main/PresentMon/CommandLine.cpp | flag parsing (case-insensitive, -, --, / prefixes), v1/v2 conflicts
+https://raw.githubusercontent.com/GameTechDev/PresentMon/main/PresentMon/PresentMon.hpp | args struct
+https://raw.githubusercontent.com/GameTechDev/PresentMon/v2.3.1/PresentMon/CsvOutput.cpp | 2.3.1 header (MsBetweenPresents reintroduced)
+https://raw.githubusercontent.com/GameTechDev/PresentMon/v2.3.0/PresentMon/CsvOutput.cpp | 2.3.0 header
+https://raw.githubusercontent.com/GameTechDev/PresentMon/main/PresentData/PresentMonTraceConsumer.hpp | FrameType enum location check
+https://github.com/GameTechDev/PresentMon/releases | release list v2.1.0..v2.6.0 + notes
+https://github.com/GameTechDev/PresentMon/releases/tag/v2.6.0 | 2.6.0 notes
+https://github.com/GameTechDev/PresentMon/releases/tag/v2.3.1 | 2.3.1 notes (CSV metrics reintroduced, FPS-App)
+https://github.com/GameTechDev/PresentMon/releases/expanded_assets/v2.6.0 | asset names (PresentMon-2.6.0-x64.exe, PresentMon-2.6.0.msi)
+https://github.com/GameTechDev/PresentMon/releases/expanded_assets/v2.3.1 | asset names (PresentMon-2.3.1-x64.exe, PresentMon-v2.3.1.msi)
+https://www.igorslab.de/blick-ins-lab-renderzeit-zeit-zwischen-tatsaechlichen-bildaenderung-und-varianzen-bei-benchmarks-richtig-erfassen/ | MsBetweenPresents vs MsBetweenDisplayChange for lows
+https://images.nvidia.com/content/geforce/technologies/frameview/frameview-1-8-user-guide-web-version.pdf | FrameView 1.7 guide: 1% low definition, MsPCLatency, displayed vs rendered FPS
+https://raw.githubusercontent.com/CXWorld/CapFrameX/master/source/CapFrameX.Statistics.NetStandard/FrametimeStatisticProvider.cs | exact CapFrameX P1 / 1% low / integral formulas
+https://raw.githubusercontent.com/CXWorld/CapFrameX/master/README.md | CapFrameX README (anti-cheat injection blocks, metrics naming)
+https://www.capframex.com/blog/post/Explanation%20of%20different%20performance%20metrics | P1 vs 1% low avg vs 1% low integral definitions
+https://www.capframex.com/blog/post/The challenge of displaying performance metrics as FPS | metrics computed from raw frametimes
+https://numerics.mathdotnet.com/DescriptiveStatistics | Math.NET default quantile = R8
+https://raw.githubusercontent.com/mathnet/mathnet-numerics/master/src/Numerics/Statistics/SortedArrayStatistics.cs | R8 formula
+https://raw.githubusercontent.com/mathnet/mathnet-numerics/master/src/Numerics/Statistics/Statistics.cs | IEnumerable.Quantile -> ArrayStatistics.QuantileInplace
+https://raw.githubusercontent.com/mathnet/mathnet-numerics/master/src/Numerics/Statistics/ArrayStatistics.cs | QuantileInplace R8 implementation
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/master/README.md | NPI CLI (-silentImport, -silent, -exportCustomized, -createCSN)
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/master/nvidiaProfileInspector/CustomSettingNames.xml | setting IDs + values
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/master/nvidiaProfileInspector/Reference.xml | reference metadata
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/master/nvidiaProfileInspector/App.xaml.cs | startup arg parsing, -mergeImport/-replaceImport, silent => Replace
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/master/nvidiaProfileInspector/Common/DrsImportService.cs | import/export, Unicode XML, Replace/Merge semantics
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/master/nvidiaProfileInspector/Common/ProfileImportMode.cs | Replace vs Merge definitions
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/master/nvidiaProfileInspector/Common/Import/Profile.cs | .nip schema (ProfileName, Executeables, Settings, ExecutableFindFiles)
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/master/nvidiaProfileInspector/Common/Import/ProfileSetting.cs | .nip ProfileSetting (SettingNameInfo, SettingID, SettingValue, ValueType)
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/master/nvidiaProfileInspector/Common/Import/Profiles.cs | root type List<Profile> => ArrayOfProfile
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/master/nvidiaProfileInspector/Common/Import/SettingValueType.cs | ValueType enum
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/master/nvidiaProfileInspector/Common/Helper/XMLHelper.cs | XmlSerializer, namespaces removed
+https://github.com/Orbmu2k/nvidiaProfileInspector/tree/master/nvidiaProfileInspector/Common | source layout
+https://github.com/Orbmu2k/nvidiaProfileInspector/releases | 3.0.x releases, Merge/Replace import in 3.0.2.1
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/2.4.0.4/nspector/Program.cs | legacy -silentImport behaviour
+https://raw.githubusercontent.com/Orbmu2k/nvidiaProfileInspector/2.4.0.4/nspector/Common/DrsImportService.cs | legacy import resets profile (ResetProfile)
+https://github.com/xHybred/NvidiaProfileInspectorRevamped | NVPI-R fork CLI (-mergeImport/-replaceImport)
+https://www.nvidia.com/en-us/geforce/news/gamescom-2019-game-ready-driver/ | Low Latency Mode Off/On(=MPRF 1)/Ultra; DX9/DX11 only
+https://www.nvidia.com/en-gb/geforce/news/reflex-low-latency-platform | Reflex vs ULLM
+https://hardforum.com/threads/psa-use-nvcleanstall-to-debloat-geforce-drivers-and-remove-telemetry.2023879/ | NVCleanstall recommended components, telemetry tweak anti-cheat warning
+https://ntlite.com/community/goto/post?id=34163 | NVIDIA setup.exe -s -noreboot -clean
+https://sourceforge.net/projects/nvcleanstall/ | NVCleanstall removable component list
+https://pcper.com/2016/11/nvidia-telemetry-monitor-found-in-task-scheduler/ | NvTmMon/NvTmRep/NvSHIM telemetry tasks
+https://raw.githubusercontent.com/NateShoffner/Disable-Nvidia-Telemetry/master/README.md | Disable Nvidia Telemetry tool
+https://github.com/NateShoffner/Disable-Nvidia-Telemetry/search?q=NvTmRep | (no code hits)
+https://raw.githubusercontent.com/valleyofdoom/PC-Tuning/main/docs/configure-nvidia.md | driver strip (Display.Driver, NVI2, setup.cfg edits), NVCP + NPI recommendations
+https://raw.githubusercontent.com/valleyofdoom/PC-Tuning/main/README.md | timer resolution section, Reflex notes, rBAR caveats
+https://raw.githubusercontent.com/valleyofdoom/PC-Tuning/main/docs/research.md | GlobalTimerResolutionRequests kernel analysis, 0.5 vs 0.507 ms
+https://raw.githubusercontent.com/valleyofdoom/TimerResolution/main/README.md | MeasureSleep / SetTimerResolution usage
+https://raw.githubusercontent.com/valleyofdoom/TimerResolution/main/micro-adjust-benchmark.ps1 | sweep 0.500-0.800 ms script
+https://raw.githubusercontent.com/valleyofdoom/TimerResolution/main/SetTimerResolution/SetTimerResolution.cpp | reference implementation (power throttling + NtSetTimerResolution)
+https://raw.githubusercontent.com/djdallmann/GamingPCSetup/master/CONTENT/RESEARCH/WINDRIVERS/README.md | DisableDynamicPstate research
+https://raw.githubusercontent.com/djdallmann/GamingPCSetup/master/README.md | index
+https://learn.microsoft.com/en-us/windows/win32/api/timeapi/nf-timeapi-timebeginperiod | per-process timer (2004+), Win11 occlusion rule
+https://randomascii.wordpress.com/2020/10/04/windows-timer-resolution-the-great-rule-change | Great Rule Change + GlobalTimerResolutionRequests comments
+https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setprocessinformation | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION semantics
+https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/ns-processthreadsapi-process_power_throttling_state | struct
+https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/ne-processthreadsapi-process_information_class | ProcessPowerThrottling = 4
+https://raw.githubusercontent.com/wispurn/Fortnite-Optimized-Settings/main/GameUserSettings.ini | real Fortnite GameUserSettings.ini (sections/keys)
+https://github.com/N0madical/FortniteSettingsManager | Fortnite synced key list
+https://www.esportstales.com/fortnite/how-to-increase-fps-video-options-gameusersettings | Fortnite ini path, Epic (Noland) statement only GameUserSettings.ini meant to be edited
+https://www.itechguides.com/?p=328641 | Fortnite read-only ini / Performance mode now DX12
+https://dev.to/user12213245657/best-fortnite-settings-for-your-gpu-and-monitor-in-2026-3l8i | (low-quality) Fortnite settings
+https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=730&count=400&maxlength=0&feeds=steam_community_announcements | official CS2 patch notes (fps_max lock, -joy, dev options removed, Anti-Lag 2, G-Sync)
+https://www.hotspawn.com/counter-strike/guide/best-cs2-launch-options | CS2 launch options (2026)
+https://refrag.gg/blog/best-launch-options-for-cs2 | CS2 launch options, -novid useless
+https://refrag.gg/blog/cs2-autoexec-guide | CS2 autoexec path + +exec
+https://totalcsgo.com/launch-options | CS2 launch option status
+https://totalcsgo.com/commands/enginelowlatencysleepafterclienttick | engine_low_latency_sleep_after_client_tick
+https://habr.com/en/posts/900522 | CS2 cvar claims (no data)
+https://github.com/SteffenCarlsen/ValorantForceLowSettings | Valorant per-account GameUserSettings.ini path + sg keys
+https://support.riotgames.com/en-us/riot/performance/reset-configuration-files | Valorant config folder (official)
+https://support.riotgames.com/en-us/valorant/support-tools/how-to-fix-error-retrieving-settings-from-server | Valorant settings saved on server (official)
+https://valooptimise.pages.dev/posts/2026-04-18-valorant-config-ini-tweaks-the-real-fps-boosters-that-matter/ | Valorant ini keys (unofficial)
+https://www.esportstales.com/valorant/how-to-increase-fps-video-settings | Valorant in-game settings
