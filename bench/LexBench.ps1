@@ -55,13 +55,10 @@ function Get-FrameTimes {
     }
     $latLabel = @{ 'MsPCLatency' = 'PC latency (Reflex)'; 'DisplayLatency' = 'Render-to-display latency'; 'MsUntilDisplayed' = 'Present-to-display latency' }
 
-    # Frame generation (AMD/Intel FG are tagged; NVIDIA DLSS FG is NOT): keep real frames only.
+    # Frame generation (AMD/Intel FG are tagged; NVIDIA DLSS FG is NOT): measure real frames only.
+    # A generated frame's interval is added to the next real frame, so real-frame spacing stays correct.
+    $hasType = ($cols -contains 'FrameType')
     $generated = 0
-    if ($cols -contains 'FrameType') {
-        $app = @($rows | Where-Object { "$($_.FrameType)" -eq 'Application' -or "$($_.FrameType)" -eq '' -or "$($_.FrameType)" -eq 'NotSet' })
-        $generated = $rows.Count - $app.Count
-        if ($generated -gt 0) { $rows = $app }
-    }
 
     # A process can present on several swap chains (game + overlay/launcher). Keep the busiest one: the game.
     if ($cols -contains 'SwapChainAddress') {
@@ -73,9 +70,19 @@ function Get-FrameTimes {
     $style = [Globalization.NumberStyles]::Float
     $frames = New-Object System.Collections.Generic.List[double]
     $lat = New-Object System.Collections.Generic.List[double]
+    $carry = 0.0
     foreach ($r in $rows) {
         $v = 0.0
-        if ([double]::TryParse([string]$r.$ftCol, $style, $culture, [ref]$v) -and $v -gt 0) { $frames.Add($v) }
+        $ok = [double]::TryParse([string]$r.$ftCol, $style, $culture, [ref]$v) -and $v -gt 0
+        if ($hasType) {
+            $ft = "$($r.FrameType)"
+            if ($ft -and $ft -ne 'Application' -and $ft -ne 'NotSet') {
+                $generated++
+                if ($ok) { $carry += $v }
+                continue
+            }
+        }
+        if ($ok) { $frames.Add($v + $carry); $carry = 0.0 }
         if ($latCol) {
             $l = 0.0
             if ([double]::TryParse([string]$r.$latCol, $style, $culture, [ref]$l) -and $l -gt 0) { $lat.Add($l) }

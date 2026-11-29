@@ -244,13 +244,16 @@ try {
         'Microsoft.WebMediaExtensions', 'Microsoft.WebpImageExtension', 'Microsoft.RawImageExtension',
         'Microsoft.AV1VideoExtension', 'Microsoft.AVCEncoderVideoExtension', 'Microsoft.MPEG2VideoExtension'
     )
-    # Frameworks the Store, Xbox app and games depend on. (Widgets = MicrosoftWindows.Client.WebExperience is removed.)
+    # Frameworks the Store, Xbox app and games depend on, and Windows shell packages (MicrosoftWindows.Client.*).
     $keepPrefixes = @('Microsoft.VCLibs', 'Microsoft.UI.Xaml', 'Microsoft.NET.Native', 'Microsoft.WindowsAppRuntime',
-                      'Microsoft.Services.Store', 'Microsoft.Winget')
+                      'Microsoft.Services.Store', 'Microsoft.Winget', 'MicrosoftWindows.Client.')
+    # Removed even though they match a keep prefix: Widgets.
+    $forceRemove = @('MicrosoftWindows.Client.WebExperience')
     foreach ($p in @(Get-AppxProvisionedPackage -Path $MountDir)) {
         $name = $p.DisplayName
         $isKept = ($keep -contains $name)
         foreach ($k in $keepPrefixes) { if ($name -like "$k*") { $isKept = $true } }
+        if ($forceRemove -contains $name) { $isKept = $false }
         if ($isKept) { Info "keep    $name"; continue }
         try { Remove-AppxProvisionedPackage -Path $MountDir -PackageName $p.PackageName -ErrorAction Stop | Out-Null; Info "removed $name" }
         catch { Warn "could not remove $name ($($_.Exception.Message))" }
@@ -309,8 +312,6 @@ try {
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\Windows Mail' 'PreventRun' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableConsumerAccountStateContent' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableCloudOptimizedContent' 'REG_DWORD' '1'
-    # Start menu: no pins for apps that were removed
-    Set-OfflineRegSafe 'HKLM\LEX_SOFTWARE\Microsoft\PolicyManager\current\device\Start' 'ConfigureStartPins' 'REG_SZ' '{"pinnedList": [{}]}'
     # Search stays local; no privacy-settings page after setup; Edge first-run off (Edge + WebView2 stay installed)
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'AllowCloudSearch' 'REG_DWORD' '0'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'EnableDynamicContentInWSB' 'REG_DWORD' '0'

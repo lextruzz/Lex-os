@@ -388,8 +388,8 @@ function Get-LexTweaks {
         }
         @{
             Id = 'msi-mode'; Name = 'MSI mode for GPU, network and NVMe'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Switches the GPU and network card to message-signaled interrupts if they are not using them already.'
-            Notes = 'Avoids shared interrupt lines (lower DPC latency) on devices still using line-based interrupts. Devices already in MSI mode and NVMe drives (already MSI-X) are left alone.'
+            Summary = 'Makes sure the GPU and network card use message-signaled interrupts.'
+            Notes = 'Avoids shared interrupt lines (lower DPC latency) on devices still using line-based interrupts; devices already on MSI are unchanged. NVMe drives (already MSI-X) are left alone.'
             Registry = {
                 $out = @()
                 $devs = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object {
@@ -399,10 +399,8 @@ function Get-LexTweaks {
                 foreach ($d in $devs) {
                     $params = "HKLM:\SYSTEM\CurrentControlSet\Enum\$($d.InstanceId)\Device Parameters"
                     if (Test-Path -LiteralPath $params) {
-                        $msiKey = "$params\Interrupt Management\MessageSignaledInterruptProperties"
-                        $cur = Get-ItemProperty -LiteralPath $msiKey -ErrorAction SilentlyContinue
-                        if ($cur -and ($cur.PSObject.Properties.Name -contains 'MSISupported') -and $cur.MSISupported -eq 1) { continue }
-                        $out += @{ Path = $msiKey; Name = 'MSISupported'; Type = 'DWord'; Value = 1 }
+                        # Always listed (devices already on MSI just keep 1), so undo sees the same plan as apply.
+                        $out += @{ Path = "$params\Interrupt Management\MessageSignaledInterruptProperties"; Name = 'MSISupported'; Type = 'DWord'; Value = 1 }
                     }
                 }
                 return $out
@@ -967,14 +965,14 @@ public static class LexTimer {
 
                 # 1. Back up every customised profile (NPI writes CustomProfiles_<time>.nip next to itself).
                 $before = @(Get-ChildItem -LiteralPath $npiDir -Filter 'CustomProfiles_*.nip' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
-                Start-Process -FilePath $npi -ArgumentList '-exportCustomized' -WorkingDirectory $npiDir -Wait -WindowStyle Hidden
+                $p = Start-Process -FilePath $npi -ArgumentList '-exportCustomized' -WorkingDirectory $npiDir -PassThru -WindowStyle Hidden
+                if (-not $p.WaitForExit(60000)) { try { $p.Kill() } catch { }; throw 'NVIDIA Profile Inspector did not finish the backup within 60 s' }
                 $new = @(Get-ChildItem -LiteralPath $npiDir -Filter 'CustomProfiles_*.nip' -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.FullName } | Sort-Object LastWriteTime -Descending)
                 $backup = Join-Path $work 'backup.nip'
-                $baseWasCustom = $false
-                if ($new.Count -gt 0) {
-                    Move-Item -LiteralPath $new[0].FullName -Destination $backup -Force
-                    $baseWasCustom = ((Get-Content -LiteralPath $backup -Raw -Encoding Unicode) -match '<ProfileName>Base Profile</ProfileName>')
-                }
+                # No backup = no safe undo, so stop before changing anything.
+                if ($new.Count -eq 0) { throw 'NVIDIA Profile Inspector did not write a backup (CustomProfiles_*.nip); nothing was changed' }
+                Move-Item -LiteralPath $new[0].FullName -Destination $backup -Force
+                $baseWasCustom = ((Get-Content -LiteralPath $backup -Raw -Encoding Unicode) -match '<ProfileName>Base Profile</ProfileName>')
 
                 # 2. Lex OS global settings (decimal IDs and values from NPI's CustomSettingNames.xml).
                 $settings = @(
@@ -1008,7 +1006,8 @@ public static class LexTimer {
                 [IO.File]::WriteAllText($nip, $xml.ToString(), [Text.Encoding]::Unicode)
 
                 # 3. Merge import: only the settings above change.
-                $p = Start-Process -FilePath $npi -ArgumentList @('-silentImport', '-mergeImport', "`"$nip`"") -WorkingDirectory $npiDir -Wait -PassThru -WindowStyle Hidden
+                $p = Start-Process -FilePath $npi -ArgumentList @('-silentImport', '-mergeImport', "`"$nip`"") -WorkingDirectory $npiDir -PassThru -WindowStyle Hidden
+                if (-not $p.WaitForExit(60000)) { try { $p.Kill() } catch { }; throw 'NVIDIA Profile Inspector import did not finish within 60 s' }
                 if ($p.ExitCode -ne 0) { throw "NVIDIA Profile Inspector import failed (exit $($p.ExitCode))" }
                 return @{ Backup = $backup; BaseWasCustom = $baseWasCustom }
             }
@@ -1024,7 +1023,8 @@ public static class LexTimer {
                     $empty = "<?xml version=`"1.0`" encoding=`"utf-16`"?>`r`n<ArrayOfProfile>`r`n  <Profile>`r`n    <ProfileName>Base Profile</ProfileName>`r`n    <Executeables />`r`n    <Settings />`r`n  </Profile>`r`n</ArrayOfProfile>`r`n"
                     [IO.File]::WriteAllText($restore, $empty, [Text.Encoding]::Unicode)
                 }
-                $p = Start-Process -FilePath $npi -ArgumentList @('-silentImport', '-replaceImport', "`"$restore`"") -WorkingDirectory $npiDir -Wait -PassThru -WindowStyle Hidden
+                $p = Start-Process -FilePath $npi -ArgumentList @('-silentImport', '-replaceImport', "`"$restore`"") -WorkingDirectory $npiDir -PassThru -WindowStyle Hidden
+                if (-not $p.WaitForExit(60000)) { try { $p.Kill() } catch { }; throw 'NVIDIA Profile Inspector restore did not finish within 60 s' }
                 if ($p.ExitCode -ne 0) { throw "NVIDIA Profile Inspector restore failed (exit $($p.ExitCode))" }
             }
         }
