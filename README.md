@@ -5,6 +5,17 @@ games, and measures the result, all on top of a normal Windows install.
 
 > Status: **v0.1, untested on real hardware.** Test on your own PC before selling it.
 
+## Build Lex OS (one double-click)
+
+1. Download the official Windows 11 ISO from Microsoft (free): https://www.microsoft.com/software-download/windows11
+2. Double-click **`Build-LexOS.cmd`**, pick the ISO, choose **Lex OS**, **Experimental** or **Lite**, type an account name.
+3. 20-40 minutes later `LexOS-<date>.iso` is on your desktop, already checked by `builder\Test-LexISO.ps1`.
+4. Write it to a USB stick with Rufus and install. On first sign-in a Lex OS setup screen applies the
+   branding and the preset, puts **Lex OS Toolkit** on the desktop and restarts.
+
+Branding (wallpaper, lock screen, About-page logo, accent colour) lives in `assets\branding`; replace the
+placeholder files with your own and rebuild.
+
 ## Two ways to install
 
 1. **Lex OS Image Builder (full custom OS).** The customer downloads the official Windows 11 ISO from

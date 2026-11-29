@@ -17,7 +17,10 @@
       4. Removes OneDrive setup, blocks Outlook/Dev Home/Teams auto-installs, turns off reserved storage.
       5. Local account: -LocalUser creates it in the answer file (works even online on 24H2/25H2);
          without it, setup offers an interactive local account where Windows still allows it.
-      6. Copies Lex OS into the image; on first sign-in it applies the chosen preset and restarts.
+      6. Lex OS branding: "Lex OS" in Settings > About (logo, support link), wallpaper, lock screen,
+         dark mode, accent colour, clean taskbar (art in assets\branding, replace with your own).
+      7. Copies Lex OS into the image; on first sign-in a branded setup screen applies the chosen
+         preset, adds the Lex OS Toolkit to the desktop and restarts.
       7. Cleans the component store (/ResetBase) and recompresses the image.
       8. Builds LexOS.iso (needs oscdimg.exe from the free Windows ADK "Deployment Tools").
 
@@ -46,6 +49,7 @@ param(
     [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Max')][string]$FirstBootPreset = 'Extreme',
     [switch]$Experimental,
     [string]$LocalUser,
+    [string]$SupportUrl,      # shown in Settings > System > About (e.g. your store or Discord link)
     [Security.SecureString]$LocalPassword,
     [switch]$AllowDeviceEncryption,
     [switch]$DisableDefender,
@@ -360,6 +364,17 @@ try {
     & reg.exe delete 'HKLM\LEX_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Run' /v OneDriveSetup /f 2>$null | Out-Null
     $ErrorActionPreference = 'Stop'
 
+    # Lex OS branding: Settings > System > About, plus dark mode and wallpaper for every new profile
+    $oem = 'HKLM\LEX_SOFTWARE\Microsoft\Windows\CurrentVersion\OEMInformation'
+    Set-OfflineReg $oem 'Manufacturer' 'REG_SZ' 'Lex OS'
+    Set-OfflineReg $oem 'Model' 'REG_SZ' 'Lex OS Gaming Edition'
+    Set-OfflineReg $oem 'Logo' 'REG_SZ' 'C:\Windows\Web\Wallpaper\LexOS\oemlogo.bmp'
+    if ($SupportUrl) { Set-OfflineReg $oem 'SupportURL' 'REG_SZ' $SupportUrl }
+    Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme' 'REG_DWORD' '0'
+    Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'SystemUsesLightTheme' 'REG_DWORD' '0'
+    Set-OfflineReg 'HKLM\LEX_DEFAULT\Control Panel\Desktop' 'Wallpaper' 'REG_SZ' 'C:\Windows\Web\Wallpaper\LexOS\wallpaper.jpg'
+    Set-OfflineReg 'HKLM\LEX_DEFAULT\Control Panel\Desktop' 'WallpaperStyle' 'REG_SZ' '10'
+
     if ($DisableDefender) {
         # Experimental: offline edits happen before Tamper Protection is active, so they usually stick.
         # Check Windows Security after installing.
@@ -382,29 +397,28 @@ try {
     $scripts = Join-Path $MountDir 'Windows\Setup\Scripts'
     $lexDest = Join-Path $scripts 'LexOS'
     New-Item -ItemType Directory -Path $lexDest -Force | Out-Null
-    foreach ($item in @('LexOS.ps1', 'Start-LexOS.cmd', 'README.md', 'src', 'bench', 'docs', 'tools')) {
+    foreach ($item in @('LexOS.ps1', 'Start-LexOS.cmd', 'README.md', 'src', 'bench', 'docs', 'tools', 'assets')) {
         $from = Join-Path $RepoRoot $item
         if (Test-Path -LiteralPath $from) { Copy-Item -LiteralPath $from -Destination $lexDest -Recurse -Force }
     }
     $resultsCopy = Join-Path $lexDest 'bench\results'
     if (Test-Path -LiteralPath $resultsCopy) { Remove-Item -LiteralPath $resultsCopy -Recurse -Force }
 
+    Step 'Adding Lex OS branding'
+    $brandSrc = Join-Path $RepoRoot 'assets\branding'
+    $brandDst = Join-Path $MountDir 'Windows\Web\Wallpaper\LexOS'
+    New-Item -ItemType Directory -Path $brandDst -Force | Out-Null
+    foreach ($f in @('wallpaper.jpg', 'lockscreen.jpg', 'oemlogo.bmp', 'logo.ico', 'logo.png')) {
+        $from = Join-Path $brandSrc $f
+        if (Test-Path -LiteralPath $from) { Copy-Item -LiteralPath $from -Destination $brandDst -Force; Info "added $f" }
+        else { Warn "missing assets\branding\$f (skipped)" }
+    }
+
     $firstLogon = @"
 @echo off
-:: Lex OS first sign-in: install the toolkit to C:\LexOS, apply the $FirstBootPreset preset, restart.
-set "LEXSRC=%WINDIR%\Setup\Scripts\LexOS"
-:: One-time autologon is used up; make sure it's off, and remove the cached answer file.
-reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v AutoLogonCount /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v AutoAdminLogon /t REG_SZ /d 0 /f >nul 2>&1
-reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v DefaultPassword /f >nul 2>&1
-del /f /q "%WINDIR%\Panther\unattend.xml" "%WINDIR%\Panther\unattend-original.xml" >nul 2>&1
-net accounts /maxpwage:unlimited >nul 2>&1
-powershell -NoProfile -Command "Get-AppxPackage -Name 'Microsoft.Windows.Ai.Copilot.Provider' | Remove-AppxPackage -ErrorAction SilentlyContinue"
-xcopy "%LEXSRC%" "%SystemDrive%\LexOS\" /E /I /Y /Q >nul
-echo Applying Lex OS $FirstBootPreset. This takes a few minutes; the PC restarts when it's done.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%SystemDrive%\LexOS\LexOS.ps1" -Action Apply -Preset $FirstBootPreset -Force -NoRestorePoint
-powershell -NoProfile -Command "`$s = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop') + '\Lex OS Toolkit.lnk'); `$s.TargetPath = `$env:SystemDrive + '\LexOS\Start-LexOS.cmd'; `$s.Save()"
-shutdown /r /t 20 /c "Lex OS is set up. Restarting in 20 seconds."
+:: Lex OS first sign-in: install the toolkit to C:\LexOS, then run the branded setup screen.
+xcopy "%WINDIR%\Setup\Scripts\LexOS" "%SystemDrive%\LexOS\" /E /I /Y /Q >nul
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SystemDrive%\LexOS\src\FirstBoot.ps1" -Preset $FirstBootPreset
 "@
     Set-Content -Path (Join-Path $scripts 'LexOS-FirstLogon.cmd') -Value $firstLogon -Encoding ASCII
 
