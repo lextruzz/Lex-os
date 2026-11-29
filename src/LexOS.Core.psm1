@@ -171,7 +171,8 @@ function Get-LexTweakRegistryPlan {
         foreach ($svc in @($Tweak.Services)) {
             $svcPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$($svc.Name)"
             if (-not (Test-Path $svcPath)) { continue }   # service not present on this Windows edition
-            $plan += @{ Path = $svcPath; Name = 'Start'; Type = 'DWord'; Value = $startValues[$svc.StartupType] }
+            # Optional: some services are protected by Windows; skip those instead of failing the whole tweak.
+            $plan += @{ Path = $svcPath; Name = 'Start'; Type = 'DWord'; Value = $startValues[$svc.StartupType]; Optional = $true }
         }
     }
     return ,$plan
@@ -201,8 +202,15 @@ function Invoke-LexTweak {
     $record = @{ AppliedAt = (Get-Date).ToString('o'); Registry = @(); Data = $null }
     try {
         foreach ($r in $registry) {
-            $record.Registry += ,(Get-LexRegistryValue -Path $r.Path -Name $r.Name)
-            Set-LexRegistryValue -Path $r.Path -Name $r.Name -Type $r.Type -Value $r.Value
+            $before = Get-LexRegistryValue -Path $r.Path -Name $r.Name
+            if ($r.ContainsKey('Optional') -and $r.Optional) {
+                try { Set-LexRegistryValue -Path $r.Path -Name $r.Name -Type $r.Type -Value $r.Value }
+                catch { Write-LexLog "    skipped $($r.Path)\$($r.Name) (protected by Windows)" 'Warn'; continue }
+                $record.Registry += ,$before
+            } else {
+                $record.Registry += ,$before
+                Set-LexRegistryValue -Path $r.Path -Name $r.Name -Type $r.Type -Value $r.Value
+            }
         }
         if ($Tweak.ContainsKey('Apply') -and $Tweak.Apply) {
             $record.Data = & $Tweak.Apply

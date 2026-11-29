@@ -5,11 +5,30 @@ games, and measures the result, all on top of a normal Windows install.
 
 > Status: **v0.1, untested on real hardware.** Test on your own PC before selling it.
 
-## Why "on top of Windows" and not a custom ISO
+## Two ways to install
 
-Microsoft's license doesn't allow selling or redistributing a modified Windows installer.
-Lex OS runs on a Windows install the customer already owns, like AtlasOS and ReviOS do.
-That's what makes it legal to sell.
+1. **Lex OS Image Builder (full custom OS).** The customer downloads the official Windows 11 ISO from
+   Microsoft and runs `builder\Build-LexISO.ps1` on it. The builder strips the image on their PC and
+   makes `LexOS.iso`, which installs a stripped Windows and applies Lex OS on first sign-in.
+   Lex OS never redistributes Windows itself (Microsoft's license doesn't allow that), the same way
+   tiny11builder works.
+2. **On top of an existing install.** Run `Start-LexOS.cmd` on any Windows 11 PC.
+
+## Image Builder
+
+```powershell
+# admin PowerShell, needs the free Windows ADK "Deployment Tools" for oscdimg.exe
+.\builder\Build-LexISO.ps1 -IsoPath D:\Win11_24H2_English_x64.iso
+.\builder\Build-LexISO.ps1 -IsoPath D:\Win11.iso -Edition 'Windows 11 Home' -FirstBootPreset Performance
+.\builder\Build-LexISO.ps1 -IsoPath D:\Win11.iso -DisableDefender     # experimental
+```
+
+Removes every preinstalled app except Store, Xbox, Windows Security, Photos, Calculator, Notepad,
+Terminal, Paint, Snipping Tool, Media Player and codecs; removes IE mode, WordPad, Steps Recorder,
+Quick Assist, Fax/Scan, handwriting/OCR/math, legacy Media Player, PowerShell ISE, Windows Hello face,
+Recall, PowerShell 2.0, Work Folders and OneDrive setup; blocks Outlook/Dev Home/Teams auto-installs;
+turns off reserved storage; allows a local account; cleans and recompresses the image.
+Disk selection in setup stays manual, so it never wipes a drive by itself.
 
 ## What's in it
 
@@ -19,7 +38,10 @@ That's what makes it legal to sell.
 | `LexOS.ps1` | The menu: apply a preset, pick tweaks one by one, undo everything. |
 | `src/Tweaks.ps1` | The tweak catalog (gaming, power, background, visual, advanced). |
 | `src/LexOS.Core.psm1` | The engine. Saves every original value before changing it, so everything can be undone. |
+| `src/Compat.ps1` | Game / Store / Xbox compatibility check and the one-click anti-cheat fix. |
 | `bench/LexBench.ps1` | Before/after benchmarks with PresentMon: avg FPS, 1% and 0.1% lows, latency. |
+| `builder/Build-LexISO.ps1` | **Lex OS Image Builder**: turns the customer's own Windows 11 ISO into a stripped Lex OS installer. |
+| `docs/COMPATIBILITY.md` | Which games work and what anti-cheats need. |
 | `docs/BENCHMARKING.md` | How to get numbers that hold up when people re-test them. |
 
 ## Presets
@@ -75,7 +97,7 @@ Run `.\LexOS.ps1 -Action List` to see every tweak with a one-line explanation.
 ## Roadmap
 
 - [ ] First real test run on a 9850X3D + RTX 5080
-- [ ] Per-game configs
+- [ ] Per-game config files (Fortnite, CS2, Valorant)
 - [ ] NVIDIA driver clean install + profile settings
 - [ ] Windows app (GUI) instead of the console menu
 - [ ] Licensing / activation for paid copies

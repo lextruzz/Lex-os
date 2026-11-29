@@ -16,10 +16,12 @@
     .\LexOS.ps1 -Action Apply -Preset Performance
     .\LexOS.ps1 -Action Apply -Ids cpu-idle-off, irq-affinity
     .\LexOS.ps1 -Action Revert                               # undo everything Lex OS changed
+    .\LexOS.ps1 -Action Check                                # game / Store / Xbox compatibility check
+    .\LexOS.ps1 -Action FixAntiCheat                         # turn Memory Integrity + hypervisor back on (VAN:Restriction)
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Menu', 'List', 'Apply', 'Revert')][string]$Action = 'Menu',
+    [ValidateSet('Menu', 'List', 'Apply', 'Revert', 'Check', 'FixAntiCheat')][string]$Action = 'Menu',
     [ValidateSet('Basic', 'Performance', 'Extreme')][string]$Preset = 'Extreme',
     [string[]]$Ids,
     [switch]$DryRun,
@@ -28,7 +30,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$LexVersion = '0.2.0'
+$LexVersion = '0.3.0'
 
 # Files downloaded in a zip are marked as "from the internet"; unblock our own files so they load.
 Get-ChildItem -Path $PSScriptRoot -Recurse -File -Include *.ps1, *.psm1 -ErrorAction SilentlyContinue |
@@ -36,6 +38,7 @@ Get-ChildItem -Path $PSScriptRoot -Recurse -File -Include *.ps1, *.psm1 -ErrorAc
 
 Import-Module (Join-Path $PSScriptRoot 'src\LexOS.Core.psm1') -Force
 . (Join-Path $PSScriptRoot 'src\Tweaks.ps1')
+. (Join-Path $PSScriptRoot 'src\Compat.ps1')
 
 # Group the catalog by category for display. Order inside a category is kept (undo relies on it).
 $CategoryOrder = @('Gaming', 'Power', 'CPU & GPU', 'Network', 'Input', 'Background', 'Storage', 'Visual', 'Security trade-offs')
@@ -147,6 +150,17 @@ function Undo-All {
     }
 }
 
+function Repair-AntiCheat {
+    # Valorant (VAN:Restriction) and FACEIT can require Memory Integrity / virtualization security for some accounts.
+    $ids = @('memory-integrity-off', 'hypervisor-off')
+    $undone = 0
+    foreach ($id in $ids) {
+        if (Test-LexTweakApplied $id) { if (Undo-LexTweak -Id $id -Tweak (Get-TweakById $id)) { $undone++ } }
+    }
+    if ($undone -gt 0) { Write-LexLog 'Memory Integrity and the hypervisor are back on. Restart, then launch the game.' 'Ok' }
+    else { Write-LexLog 'Lex OS had not turned those off. If the game still asks, turn on Memory Integrity in Windows Security > Device security > Core isolation.' 'Warn' }
+}
+
 function Read-Choice([string]$Prompt) { Write-Host $Prompt -NoNewline -ForegroundColor White; return "$(Read-Host)".Trim() }
 
 function Wait-Enter { Write-Host ''; Read-Host '  Press Enter to go back' | Out-Null }
@@ -184,6 +198,7 @@ function Show-Menu {
         Write-Host '  4  Pick tweaks one by one'
         Write-Host '  5  Benchmark a game (LexBench)'
         Write-Host '  6  Undo everything'
+        Write-Host '  7  Game compatibility check (Valorant, FACEIT, Store, Xbox)'
         Write-Host '  Q  Quit'
         Write-Host ''
         switch ((Read-Choice '  Choose: ').ToUpper()) {
@@ -201,6 +216,13 @@ function Show-Menu {
                 if ((Read-Choice '  Undo every Lex OS change? (y/n): ') -eq 'y') { Undo-All }
                 Wait-Enter
             }
+            '7' {
+                Show-Header
+                $fails = Show-LexCompatibility
+                Write-Host '  Valorant VAN:Restriction or FACEIT asking for Memory Integrity? Type F to fix it.' -ForegroundColor White
+                if ((Read-Choice '  F = fix anti-cheat, Enter = back: ').ToUpper() -eq 'F') { Repair-AntiCheat }
+                Wait-Enter
+            }
             'Q' { return }
         }
     }
@@ -212,6 +234,10 @@ if ($Action -eq 'List') {
     Initialize-LexOS
     Show-TweakList
     exit 0
+}
+if ($Action -eq 'Check') {
+    $fails = Show-LexCompatibility
+    exit ([int]($fails -gt 0))
 }
 
 Assert-Admin
@@ -232,6 +258,7 @@ switch ($Action) {
             Invoke-TweakSet (Get-PresetTweaks $Preset)
         }
     }
+    'FixAntiCheat' { Repair-AntiCheat }
     'Revert' {
         if ($Ids) { foreach ($id in $Ids) { Undo-LexTweak -Id $id -Tweak (Get-TweakById $id) | Out-Null } }
         else { Undo-All }

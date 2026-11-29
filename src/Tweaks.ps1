@@ -225,9 +225,12 @@ function Get-LexTweaks {
         @{
             Id = 'background-apps-off'; Name = 'Store apps can''t run in the background'; Category = 'Background'; Level = 'Performance'; Reboot = $false
             Summary = 'Stops Microsoft Store apps from running when they are closed.'
-            Notes = 'Store apps that rely on background notifications (Phone Link, some chat apps, the Xbox app) will only update when open. Gaming Services (a service) is not affected.'
+            Notes = 'Xbox app, Game Bar, Xbox sign-in and the Microsoft Store are exempt and keep working. Other Store apps (Phone Link, chat apps) only update when open.'
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsRunInBackground'; Type = 'DWord'; Value = 2 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsRunInBackground_ForceAllowTheseApps'; Type = 'MultiString'; Value = @(
+                    'Microsoft.GamingApp_8wekyb3d8bbwe', 'Microsoft.XboxGamingOverlay_8wekyb3d8bbwe', 'Microsoft.XboxIdentityProvider_8wekyb3d8bbwe',
+                    'Microsoft.Xbox.TCUI_8wekyb3d8bbwe', 'Microsoft.WindowsStore_8wekyb3d8bbwe', 'Microsoft.StorePurchaseApp_8wekyb3d8bbwe') }
             )
         }
         @{
@@ -573,16 +576,36 @@ function Get-LexTweaks {
         }
         @{
             Id = 'services-extreme'; Name = 'Background services cut hard'; Category = 'Background'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Disables SysMain (Superfetch) and Windows Search indexing; sets geolocation, link tracking, payments, diagnostics and Insider services to manual.'
-            Notes = 'Lowest background CPU and disk activity. File search in Start/Explorer gets slow, and apps launch slightly slower the first time.'
+            Summary = 'Disables Superfetch, search indexing, printing, error reporting, compatibility assistant, location and more. Store, Xbox, Windows Update and anti-cheat services are never touched.'
+            Notes = 'Lowest background CPU, disk and process count. File search in Start/Explorer gets slow, printing and scanning stop until undone, apps launch slightly slower the first time.'
             Services = @(
                 @{ Name = 'SysMain'; StartupType = 'Disabled' }
                 @{ Name = 'WSearch'; StartupType = 'Disabled' }
-                @{ Name = 'lfsvc'; StartupType = 'Manual' }
-                @{ Name = 'TrkWks'; StartupType = 'Manual' }
+                @{ Name = 'Spooler'; StartupType = 'Disabled' }
+                @{ Name = 'PrintNotify'; StartupType = 'Disabled' }
+                @{ Name = 'StiSvc'; StartupType = 'Disabled' }
+                @{ Name = 'WerSvc'; StartupType = 'Disabled' }
+                @{ Name = 'PcaSvc'; StartupType = 'Disabled' }
+                @{ Name = 'TrkWks'; StartupType = 'Disabled' }
+                @{ Name = 'lfsvc'; StartupType = 'Disabled' }
+                @{ Name = 'wisvc'; StartupType = 'Disabled' }
+                @{ Name = 'MapsBroker'; StartupType = 'Disabled' }
+                @{ Name = 'RetailDemo'; StartupType = 'Disabled' }
+                @{ Name = 'Fax'; StartupType = 'Disabled' }
                 @{ Name = 'SEMgrSvc'; StartupType = 'Manual' }
-                @{ Name = 'wisvc'; StartupType = 'Manual' }
+                @{ Name = 'WalletService'; StartupType = 'Manual' }
+                @{ Name = 'PhoneSvc'; StartupType = 'Manual' }
+                @{ Name = 'MessagingService'; StartupType = 'Manual' }
+                @{ Name = 'CDPSvc'; StartupType = 'Manual' }
                 @{ Name = 'DPS'; StartupType = 'Manual' }
+                @{ Name = 'WdiServiceHost'; StartupType = 'Manual' }
+                @{ Name = 'WdiSystemHost'; StartupType = 'Manual' }
+                @{ Name = 'diagsvc'; StartupType = 'Manual' }
+                @{ Name = 'TroubleshootingSvc'; StartupType = 'Manual' }
+                @{ Name = 'InventorySvc'; StartupType = 'Manual' }
+                @{ Name = 'edgeupdate'; StartupType = 'Manual' }
+                @{ Name = 'edgeupdatem'; StartupType = 'Manual' }
+                @{ Name = 'MicrosoftEdgeElevationService'; StartupType = 'Manual' }
             )
         }
 
@@ -654,6 +677,150 @@ function Get-LexTweaks {
             )
             Apply = { Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue; return @{} }
             Revert = { param($data) Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue }
+        }
+
+        # ------------------------------------------------------------ DEEP RUNTIME (v0.3)
+        @{
+            Id = 'game-priority'; Name = 'Games always launch at High CPU priority'; Category = 'Gaming'; Level = 'Performance'; Reboot = $false
+            Summary = 'Fortnite, Valorant, CS2, Apex, CoD, R6, PUBG, Overwatch, Marvel Rivals, Deadlock, Rocket League, LoL and more start at High priority.'
+            Notes = 'Uses Windows'' built-in per-program performance options (no injection, nothing anti-cheat sees as tampering). High, not Realtime, so the system stays responsive.'
+            Registry = {
+                $games = @('FortniteClient-Win64-Shipping.exe', 'VALORANT-Win64-Shipping.exe', 'cs2.exe', 'r5apex.exe', 'r5apex_dx12.exe',
+                           'cod.exe', 'RainbowSix.exe', 'TslGame.exe', 'Overwatch.exe', 'Marvel-Win64-Shipping.exe', 'project8.exe',
+                           'RocketLeague.exe', 'League of Legends.exe', 'destiny2.exe', 'EscapeFromTarkov.exe', 'FragPunk.exe',
+                           'Discovery.exe', 'bf6.exe', 'GTA5.exe', 'GTA5_Enhanced.exe', 'Minecraft.Windows.exe')
+                $ifeo = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options'
+                $out = @()
+                foreach ($g in $games) { $out += @{ Path = "$ifeo\$g\PerfOptions"; Name = 'CpuPriorityClass'; Type = 'DWord'; Value = 3 } }
+                return $out
+            }
+        }
+        @{
+            Id = 'svchost-grouping'; Name = 'Fewer service host processes'; Category = 'Background'; Level = 'Extreme'; Reboot = $true
+            Summary = 'Groups Windows services into shared svchost processes instead of one process each. Roughly halves the idle process count.'
+            Notes = 'Less memory and fewer processes for the scheduler to juggle. Downside: if one grouped service crashes, its neighbours restart with it.'
+            Registry = {
+                $kb = [int64]((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1KB)
+                return @(@{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control'; Name = 'SvcHostSplitThresholdInKB'; Type = 'DWord'; Value = ($kb + 1024) })
+            }
+        }
+        @{
+            Id = 'devices-off'; Name = 'Unused system devices disabled'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
+            Summary = 'Disables the kernel debug network adapter, Remote Desktop device redirector, NDIS virtual network enumerator and the PC speaker.'
+            Notes = 'Fewer drivers loaded and fewer interrupts. Remote Desktop device redirection and some VPNs that use virtual adapters stop working until undone.'
+            Apply = {
+                $targets = @('ROOT\KDNIC', 'ROOT\RDPBUS', 'ROOT\NDISVIRTUALBUS', 'ACPI\PNP0800')
+                $disabled = @()
+                foreach ($d in @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue)) {
+                    $ids = @($d.HardwareID | ForEach-Object { "$_".ToUpperInvariant() })
+                    $hit = $false
+                    foreach ($t in $targets) { if ($ids -contains $t) { $hit = $true } }
+                    if ($hit -and "$($d.Status)" -eq 'OK') {
+                        try { Disable-PnpDevice -InstanceId $d.InstanceId -Confirm:$false -ErrorAction Stop; $disabled += $d.InstanceId }
+                        catch { Write-LexLog "    could not disable $($d.FriendlyName) ($($_.Exception.Message))" 'Warn' }
+                    }
+                }
+                Write-LexLog "    disabled $($disabled.Count) device(s)"
+                return @{ Disabled = $disabled }
+            }
+            Revert = {
+                param($data)
+                foreach ($id in @($data.Disabled)) { if ($id) { Enable-PnpDevice -InstanceId $id -Confirm:$false -ErrorAction Stop } }
+            }
+        }
+        @{
+            Id = 'timer-service'; Name = 'Timer resolution service (0.5 ms)'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $false
+            Summary = 'A tiny background program that holds the Windows timer at 0.5 ms from boot, for tighter frame pacing and input timing.'
+            Notes = 'Works together with "Global timer resolution requests" (both are in Extreme). Costs a little idle power. Compiled on your PC from source in Tweaks.ps1; about 1 MB of RAM.'
+            Apply = {
+                $bin = Join-Path $env:ProgramData 'LexOS\bin'
+                if (-not (Test-Path $bin)) { New-Item -ItemType Directory -Path $bin -Force | Out-Null }
+                $exe = Join-Path $bin 'LexTimer.exe'
+                $src = @'
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+public static class LexTimer {
+    [DllImport("ntdll.dll")] static extern int NtSetTimerResolution(uint desired, bool set, out uint current);
+    [StructLayout(LayoutKind.Sequential)] struct PowerThrottlingState { public uint Version; public uint ControlMask; public uint StateMask; }
+    [DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr process, int infoClass, ref PowerThrottlingState info, uint size);
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    public static void Main(string[] args) {
+        uint want = 5000;   // 100-ns units: 5000 = 0.5 ms
+        if (args.Length > 0) { uint.TryParse(args[0], out want); }
+        try {
+            // Ask Windows 11 to honour this process's timer request even though it has no window.
+            PowerThrottlingState s = new PowerThrottlingState();
+            s.Version = 1; s.ControlMask = 4; s.StateMask = 0;   // PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION off
+            SetProcessInformation(GetCurrentProcess(), 4, ref s, (uint)Marshal.SizeOf(typeof(PowerThrottlingState)));
+        } catch { }
+        uint current;
+        NtSetTimerResolution(want, true, out current);
+        Thread.Sleep(Timeout.Infinite);
+    }
+}
+'@
+                if (Test-Path $exe) { Remove-Item $exe -Force }
+                Add-Type -TypeDefinition $src -Language CSharp -OutputAssembly $exe -OutputType WindowsApplication
+                $action = New-ScheduledTaskAction -Execute $exe -Argument '5000'
+                $trigger = New-ScheduledTaskTrigger -AtStartup
+                $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+                $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable
+                Register-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+                Start-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\'
+                return @{ Exe = $exe }
+            }
+            Revert = {
+                param($data)
+                Stop-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\' -ErrorAction SilentlyContinue
+                Unregister-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\' -Confirm:$false -ErrorAction SilentlyContinue
+                Get-Process -Name 'LexTimer' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                Start-Sleep -Milliseconds 500
+                if ($data.Exe -and (Test-Path $data.Exe)) { Remove-Item $data.Exe -Force }
+            }
+        }
+        @{
+            Id = 'tasks-trim'; Name = 'Telemetry and diagnostic scheduled tasks off'; Category = 'Background'; Level = 'Performance'; Reboot = $false
+            Summary = 'Disables the compatibility appraiser, CEIP, feedback, error-report upload and maps tasks that wake the PC up in the background.'
+            Notes = 'These tasks cause the random CPU and disk spikes people notice mid-game. Disk optimization (TRIM) and Windows Update tasks are kept.'
+            Apply = {
+                $tasks = @(
+                    '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser',
+                    '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser Exp',
+                    '\Microsoft\Windows\Application Experience\ProgramDataUpdater',
+                    '\Microsoft\Windows\Application Experience\MareBackup',
+                    '\Microsoft\Windows\Application Experience\PcaPatchDbTask',
+                    '\Microsoft\Windows\Customer Experience Improvement Program\Consolidator',
+                    '\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip',
+                    '\Microsoft\Windows\Autochk\Proxy',
+                    '\Microsoft\Windows\DiskDiagnostic\Microsoft-Windows-DiskDiagnosticDataCollector',
+                    '\Microsoft\Windows\Feedback\Siuf\DmClient',
+                    '\Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload',
+                    '\Microsoft\Windows\Windows Error Reporting\QueueReporting',
+                    '\Microsoft\Windows\Maps\MapsUpdateTask',
+                    '\Microsoft\Windows\Maps\MapsToastTask'
+                )
+                $disabled = @()
+                foreach ($full in $tasks) {
+                    $i = $full.LastIndexOf('\')
+                    $path = $full.Substring(0, $i + 1); $name = $full.Substring($i + 1)
+                    $t = Get-ScheduledTask -TaskPath $path -TaskName $name -ErrorAction SilentlyContinue
+                    if ($t -and "$($t.State)" -ne 'Disabled') {
+                        try { Disable-ScheduledTask -TaskPath $path -TaskName $name -ErrorAction Stop | Out-Null; $disabled += $full }
+                        catch { Write-LexLog "    could not disable task $name ($($_.Exception.Message))" 'Warn' }
+                    }
+                }
+                Write-LexLog "    disabled $($disabled.Count) scheduled task(s)"
+                return @{ Disabled = $disabled }
+            }
+            Revert = {
+                param($data)
+                foreach ($full in @($data.Disabled)) {
+                    if (-not $full) { continue }
+                    $i = $full.LastIndexOf('\')
+                    Enable-ScheduledTask -TaskPath $full.Substring(0, $i + 1) -TaskName $full.Substring($i + 1) -ErrorAction Stop | Out-Null
+                }
+            }
         }
     )
 }
