@@ -91,12 +91,18 @@ function Get-FrameTimes {
         }
     }
     if ($frames.Count -lt 100) { throw "$Path only has $($frames.Count) frames; capture longer." }
+    # Present mode: "Composed" means the desktop compositor sits in the path (higher latency than independent flip).
+    $composed = 0
+    if ($cols -contains 'PresentMode') {
+        $modes = @($rows | ForEach-Object { "$($_.PresentMode)" })
+        if ($modes.Count -gt 0) { $composed = [Math]::Round(@($modes | Where-Object { $_ -match '^Composed' }).Count / $modes.Count * 100) }
+    }
     $label = $null
     if ($latCol -and $lat.Count -gt 0) {
         # MsPCLatency is all NA without Reflex; fall back to the next column that has data.
         $label = $latLabel[$latCol]
     }
-    return @{ Frames = $frames.ToArray(); Latency = $lat.ToArray(); Column = $ftCol; LatencyColumn = $label; GeneratedFrames = $generated }
+    return @{ Frames = $frames.ToArray(); Latency = $lat.ToArray(); Column = $ftCol; LatencyColumn = $label; GeneratedFrames = $generated; ComposedPct = $composed }
 }
 
 function Get-QuantileR8 {
@@ -239,6 +245,9 @@ function Show-Stats {
     if ($Result.GeneratedFrames -gt 0) {
         Write-Host "  Frame generation detected: $($Result.GeneratedFrames) generated frames were left out (numbers are real frames only)." -ForegroundColor Yellow
     }
+    if ($Result.ComposedPct -ge 20) {
+        Write-Host "  $($Result.ComposedPct)% of frames went through the desktop compositor (Composed), not independent flip: use fullscreen or close overlays for lower latency." -ForegroundColor Yellow
+    }
     Write-Host '  Tip: turn NVIDIA DLSS Frame Generation OFF for before/after tests; PresentMon cannot separate its frames.' -ForegroundColor DarkGray
     if (@($Result.Runs).Count -gt 1) {
         $avgs = @($Result.Runs | ForEach-Object { [double]$_.AvgFps })
@@ -310,6 +319,7 @@ function New-Result {
         FrameTimeColumn = @($Captures | ForEach-Object { $_.Column } | Select-Object -Unique) -join ','
         LatencyMetric   = @($Captures | ForEach-Object { $_.LatencyColumn } | Where-Object { $_ } | Select-Object -First 1) -join ''
         GeneratedFrames = [int](@($Captures | ForEach-Object { $_.GeneratedFrames } | Measure-Object -Sum).Sum)
+        ComposedPct     = [int](@($Captures | ForEach-Object { $_.ComposedPct } | Measure-Object -Maximum).Maximum)
         PresentMon      = $script:PresentMonName
         Game   = $GameName
         Date   = (Get-Date).ToUniversalTime().ToString('o')

@@ -88,3 +88,24 @@ If a game stutters **only while you move the mouse**, lower the polling rate to 
 software. Some engines process every mouse event on the game thread; one engine test measured 2583 fps
 at 1000 Hz versus under 1 fps at 8000 Hz. Most competitive titles handle 4000-8000 Hz fine, so only lower
 it if you see that symptom. (Research round 2, forums.)
+
+## Latency settings that matter in every game (research round 2)
+
+**NVIDIA Reflex**
+- **On** in every game that has it. Use **On + Boost** only when you're GPU-bound (GPU near 99%); Reflex
+  does nothing when you're CPU-bound.
+- With G-SYNC: V-Sync **On** in the NVIDIA Control Panel + Reflex On gives the lowest latency without
+  tearing (NVIDIA's guidance). Lex OS leaves V-Sync to you for this reason.
+
+**Frame generation (DLSS FG / Multi Frame Generation)**
+- **Off in competitive games.** On an RTX 5080, Cyberpunk at 4X MFG added just under 16 ms of latency.
+- For single-player: 2X with a base frame rate of at least 50-60 FPS before frame generation.
+
+**Frame limiters** (measured PC latency, 120 Hz, CapFrameX): Reflex + V-Sync/G-SYNC 17.6 ms; NVIDIA
+driver cap 19 ms; in-game cap 20 ms; RTSS 20.1 ms; plain V-Sync without G-SYNC 52.1 ms.
+Use Reflex first, otherwise the in-game or NVIDIA cap. Avoid plain V-Sync without G-SYNC/FreeSync.
+Don't use injection tools (Special K) in anti-cheat games.
+
+**Mouse polling and debounce** (Igor's Lab, NVIDIA LDAT): 1000 Hz minimum (125 Hz adds up to 3 ms);
+2000-4000 Hz only if the CPU has headroom; lowest stable debounce (going from 0 to 1 ms debounce cost
+0.9 ms at 1 kHz and 2.0 ms at 8 kHz). Plug the mouse straight into a motherboard USB port, not a hub.

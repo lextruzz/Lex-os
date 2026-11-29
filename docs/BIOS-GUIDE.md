@@ -2,6 +2,23 @@
 
 From the Lex OS research round (71 sources). Citation tags like [S71] point to the source list in [research/5-latency-evidence-bios.md](research/5-latency-evidence-bios.md). Lex OS can't change BIOS settings from Windows; this is the hardware half of the tuning, and what a premium tier would do for customers.
 
+> **Round 2 updates (research round 2, 60 more sources) - these override anything below:**
+> - **BIOS version:** update to the BIOS with **AGESA 1.2.7.1** (AMD's recommendation for the 9850X3D) before
+>   tuning; ASRock boards especially, given the voltage/PBO failures. Re-check Secure Boot and fTPM after flashing.
+> - **PBO limits:** keep PPT/TDC/EDC at **stock** (162 W) and use only **Boost Override +200 MHz + Curve Optimizer**.
+>   Games draw 108-117 W, so higher limits only add heat (and X3D boost drops as temperature rises).
+> - **CoreCycler is required** after Curve Optimizer: test one core at a time (Prime95 SSE, then AVX2). Negative CO
+>   often passes all-core tests but crashes in games; one chip stable at -30 all-core needed -9 on one core.
+> - **Judge every change by benchmark score or FPS, not the clock reading** (clock stretching: a 9800X3D lost up to
+>   35% in one y-cruncher test at the same reported clock).
+> - **FCH Spread Spectrum and CPPC Preferred Cores: leave on Auto.**
+> - **EXPO "Ultra Low Latency" kits** measured only 1-3% over plain EXPO on X3D: not worth paying extra for.
+> - **Curve Shaper** (optional, after CO is stable): undervolt only the high band at the 50 and 90 C points.
+> - **RTX 5080 undervolt (optional):** one card held 3068 MHz at 965 mV (317 W, 74 C) vs 985 mV (337 W, 79 C).
+>   Keep it only if real-game FPS holds. MSI Afterburner is fine with anti-cheat.
+> - **Resizable BAR:** leave to the driver's per-game profiles; forcing it globally hurt some games' 1% lows.
+> - Sources: [research/round2/E-platform.md](research/round2/E-platform.md).
+
 
 Baseline facts:
 - The 9850X3D is a 9800X3D binned 400 MHz higher: 5.6 GHz, same 120 W TDP, single CCD, fully multiplier-unlocked [S15].

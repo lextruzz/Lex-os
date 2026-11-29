@@ -1,0 +1,61 @@
+https://forums.anandtech.com/threads/zen-5-builders-thread.2619706/ | AnandTech forums, Zen 5 builders thread p1 (no Windows tweak data on p1)
+https://forums.developer.nvidia.com/t/driver-version-516-94-introduces-high-dpc-latency-and-serious-audio-problems/238290?page=3 | NVIDIA dev forum, DPC latency per driver 2023-2025
+https://ntlite.com/community/threads/discussion-nvidia-display-driver-nvlddmkm-sys-dpc-latency.2924/page-8 | NTLite forum, nvlddmkm DPC latency per driver (441.41 vs 526, spikes 1100 vs 280 us)
+https://hardforum.com/threads/9950x-core-parking.2037923/ | HardForum, 9950X/X3D core parking: chipset driver + Balanced + Game Bar, no registry
+https://www.kvraudio.com/forum/viewtopic.php?p=8780669 | KVR audio forum, DPC latency AMD vs NVIDIA cards, tweak list (no numbers)
+https://forums.flightsimulator.com/t/windows-11-25h2-24h2-and-msfs-observations-insights-issues-and-tips/657704?page=7 | MSFS forum, 24H2 stutter: HAGS off, SVM/VBS off, rollback, 528.49/560+ drivers (anecdotal)
+https://forums.flightsimulator.com/t/windows-11-25h2-24h2-and-msfs-observations-insights-issues-and-tips/657704?page=8 | MSFS forum, 24H2: HAGS off reduces stutter but kills frame gen; BIOS updates; 9800X3D crackle
+https://forum.level1techs.com/t/am4-vs-am5-stability-and-performance-with-win11-24h2/229964 | Level1Techs, AM5 X3D stutter on 24H2 in UE5; PresentMon overlay causes microstutter
+https://forum.level1techs.com/t/do-you-need-to-have-kernel-mode-hardware-enforced-stack-protection-enabled-to-get-24h2/218565 | Level1Techs, kernel stack protection vs EAC conflict report
+https://forum.level1techs.com/t/psa-zen-branch-prediction-patch-on-win-11-vm/215845 | Level1Techs, Zen branch prediction KB5041587 +3% CB23/Civ6; VBS halving VM perf
+https://forums.overclockers.co.uk/threads/7950x3d-best-setup.18977318/ | OcUK, 7950X3D setup: Game Bar+Game Mode+Balanced+AMD chipset; Lasso worse than Game Bar; CPU sets over affinity for anti-cheat
+https://forums.overclockers.co.uk/threads/amd-ryzen-7-9800x3d.18994330/page-195 | OcUK 9800X3D owners p195: BIOS CO/EXPO, X3D Turbo Mode off on single CCD
+https://forums.overclockers.co.uk/threads/amd-ryzen-7-9800x3d.18994330/page-103 | OcUK 9800X3D owners p103: FCLK 2200 +24 avg/+10 1% low BO6
+https://hardforum.com/threads/does-hdr-impact-fps.2018942/ | HardForum, HDR on/off ~2-3% frames SotTR
+https://hardforum.com/threads/microsoft-confirms-auto-hdr-feature-in-windows-11-24h2-update-can-crash-games.2038657/ | HardForum, Auto HDR 24H2 safeguard hold; RTX HDR costs more GPU than Auto HDR
+https://www.windowslatest.com/2026/10/26/everyone-says-disabling-sysmain-speeds-up-windows-11-so-i-benchmarked-it-on-two-pcs-k4l9/ | Windows Latest, SysMain on/off measured: no change on 16GB, app launch 3.14->8.48 s on 4GB VM
+https://www.windowslatest.com/2026/10/23/should-you-turn-off-the-page-file-on-a-32gb-pc-heres-what-microsoft-actually-recommends-k4l9/ | Windows Latest, pagefile on 32GB: commit 39.2GB > RAM; keep system-managed
+https://forums.flightsimulator.com/t/memory-compression/362259 | MSFS forum, memory compression off: subjective only, no measurable change
+https://forums.flightsimulator.com/t/crash-to-desktop-cause-by-no-virtual-memory/401663 | MSFS forum, pagefile off on 32GB -> CTD every time in VR; re-enable fixed
+https://techcommunity.microsoft.com/discussions/windowsinsiderprogram/fix-for-random-system-stutters-on-windows-11-24h2/4389916 | MS Tech Community, 24H2 stutter "fixed" by windowed-games optimization off; refuted by reply
+https://us.forums.blizzard.com/en/overwatch/t/stuttering-issues-after-the-24h2-windows-11-update/931259 | Blizzard forum, 24H2 stutter after Fast Startup boots; powercfg /hibernate off
+https://learn.microsoft.com/en-us/answers/questions/5763296/stutter-exactly-every-second-when-cursor-is-used-b | MS Q&A, 25H2 1 Hz camera stutter, 71 fps vs 71.91 Hz VRR, unresolved
+https://sageinfinity.github.io/docs/FAQ/mpo | Community FAQ, MPO: OverlayMinFPS=0 flicker fix, OverlayTestMode=5 may fail on 24H2+
+https://github.com/memstechtips/Winhance/issues/494 | Winhance issue, MPO: OverlayTestMode<=24H2, DisableOverlays 25H2+, OverlayMinFPS=0 lighter; RE Requiem crash with MPO off
+https://learn.microsoft.com/en-us/windows/win32/dwm/registry-values | Microsoft Learn, DWM registry values index (OverlayMinFPS listed, OverlayTestMode undocumented)
+https://mr-kayz.github.io/RTS-Extra-Docs/docs/issues/DWM-lag-on-Chromium-bug.html | Community doc, 24H2 DWM overlay oscillation bug for Chromium apps; OverlayMinFPS=0 fix
+https://techcommunity.microsoft.com/discussions/windows11/dwm-exclusivemodeframeratethresholdpercent/4395738 | MS Tech Community, ExclusiveModeFramerateThresholdPercent unanswered
+https://winutil.christitus.com/code-reference/tweaks/customize-preferences/multiplaneoverlay/ | winutil reference, MPO: OverlayTestMode=5 + GraphicsDrivers\DisableOverlays=1
+https://learn.microsoft.com/en-us/answers/questions/3881462/how-can-i-disable-windows-mpo-in-2025-(24h2-window | MS Q&A, MPO on 24H2: registry key still works for one user; RX 6800 XT freezes
+https://steamcommunity.com/app/3017860/discussions/0/560246171171300732 | Steam DOOM TDA forum, overlay stutter; OverlayMinFPS=0 suggested in place of MPO off
+https://github.com/SimonvBez/CPUSetSetter | CPUSetSetter README, CPU sets vs affinity, fewer privileges -> works with anti-cheat (claim)
+https://bitsum.com/apps/process-lasso/docs/help/anti-cheat/ | Bitsum docs, anti-cheat blocks affinity/priority changes; launcher inheritance; priority by registry at process creation
+https://forums.flightsimulator.com/t/nvidia-geforce-game-ready-driver-576-02-discussion/717031?page=5 | MSFS forum, 576.02/576.15 stutter; rollback to 572.83 (RTX 30/40/50)
+https://forums.overclockers.co.uk/threads/the-nvidia-drivers-thread.18512812/page-661 | OcUK NVIDIA drivers thread, 576.28 mixed; 572.60 black screen; 566.36 fallback
+https://hardforum.com/threads/nvidia-driver-issues.2040770/ | HardForum, 2025 NVIDIA driver issues; 566.36 stable for 40-series and older
+https://forums.flightsimulator.com/t/what-is-the-current-consensus-on-hags/645546 | MSFS forum, HAGS +3-5 fps low-end; required for frame gen
+https://forums.flightsimulator.com/t/latest-on-hags/601325 | MSFS forum, HAGS off +40-100% fps in VR on 5800X3D+4090 (single anecdote)
+https://www.notebookcheck.net/Benchmark-shows-Windows-11-update-dropped-frame-rates-by-50-before-Nvidia-hotfix-driver.1170810.0.html | Notebookcheck/DF, KB5066835 (Oct 2025) halved fps (ACS 34->72 fps after fix); NVIDIA hotfix 581.94
+https://forums.anandtech.com/threads/zen-5-speculation-epyc-turin-and-strix-point-granite-ridge-ryzen-9000.2607350/page-778 | AnandTech forums, Zen 5 admin-account uplift (HUB), priority no difference; security objections
+https://learn.microsoft.com/en-us/answers/questions/5792117/the-update-25h2-windows-11-is-causing-huge-fps-dro | MS Q&A, 25H2 fps drops linked to KB5074109/KB5077181 (anecdotal)
+https://techcommunity.microsoft.com/blog/windowsservernewsandbestpractices/announcing-native-nvme-in-windows-server-2025-ushering-in-a-new-era-of-storage-p/4477353 | Microsoft blog + comments, native NVMe (FeatureManagement override 1176759950) Server 2025 only; Acronis/Veeam/Samsung Magician break
+https://godotengine.org/article/fixing-high-polling-rate-mice-on-windows/ | Godot, measured: 8 kHz mouse <1 fps vs 1703 fps after fix (9950X3D/5090/24H2); WM_INPUT+WM_MOUSEMOVE flood
+https://community.frame.work/t/1000-hz-wireless-mouse-movement-causes-screen-stuttering-windows-11/49595 | Framework forum, 1000 Hz dongle mouse 60->55 fps, 125 Hz fixes
+https://techcommunity.microsoft.com/discussions/windowsinsiderprogram/w11-24h2-task-scheduler-and-underutilization-of-p-cores-over-e-cores-in-critical/4261070 | MS Tech Community, 14900K 24H2 E-core misscheduling after KB5043080/KB5044030; Time Spy CPU 24k -> <20k
+https://us.forums.blizzard.com/en/wow/t/intel-12th-13th-and-14th-gen-issuesolution/2082892 | Blizzard WoW forum, hybrid Intel E-core placement, Lasso P-core affinity (claimed +30%)
+https://www.github.com/cocafe/vcache-tray | vcache-tray README, AMD amd3dvcache\Preferences registry interface; CPPC Dynamic Preferred Cores must be Auto/Driver
+https://forums.anandtech.com/threads/solved-w-instructions-i-need-to-nuke-this-fing-gamebarpresencewriter-exe-file.2589932/post-40418204 | AnandTech forums, GameBarPresenceWriter ActivationType=0 via TrustedInstaller ownership (anecdotal)
+https://forums.pcgamer.com/threads/does-gamebarpresencewriter-exe-have-any-performance-impact-in-gaming-under-windows-10.3129 | PC Gamer forums, GameBarPresenceWriter 300-900 KB RAM, no CPU; no measured impact
+https://forums.overclockers.co.uk/threads/ryzen-7000-and-9000-see-massive-gains-from-windows-11-24h2-mostly.18991676/page-7 | OcUK, 24H2/KB5041587 Ryzen gains; VBS on "very little difference" in games (no numbers)
+https://forums.anandtech.com/threads/has-anyone-else-seen-win11s-memory-integrity-feature-hit-performance-noticeably.2632224/ | AnandTech forums, Memory Integrity slows VirtualBox VMs (anecdotal)
+https://forum.level1techs.com/t/ltsc-version-of-windows-11-ive-been-trying-it-not-bad/250626 | Level1Techs, Win11 LTSC: no Store; small perf difference
+https://hardforum.com/threads/options-to-optimize-gaming-performance-in-windows-11.2039349/ | HardForum, MS gaming guide discussion: HVCI off "a little faster" Time Spy; services cuts subjective
+https://forums.flightsimulator.com/t/the-fix-that-saved-my-vr-experience/706322 | MSFS forum, Memory Integrity off -> smoother VR (7700X/3090); Balanced plan over High Performance on Ryzen
+https://forums.overclockers.co.uk/threads/rtx-hdr-for-games.18984090/page-4 | OcUK, RTX HDR cost ~15% Darktide, ~10 fps HD2; Auto HDR near free
+https://ntlite.com/community/threads/gameros-windows-10-11-diy-preset.2350/page-28 | NTLite GamerOS preset: WU and event-log/autologger disable, no benchmarks; Feature Experience Pack removal breaks desktop
+https://www.intel.com/content/www/us/en/support/articles/000101746/graphics.html | Intel KB, Arc B570/B580 high ISR Wdf01000.sys / DPC dxgkrnl.sys in LatencyMon, under investigation
+https://www.windowslatest.com/2023/07/16/windows-11-july-2023-update-delivers-big-gaming-boost-with-reduced-stutter/ | Windows Latest, KB5028185 throttles background raw-mouse listeners for high report-rate mice
+https://ntlite.com/community/threads/casual-gamer-and-windows-11.4245/ | NTLite forum, keep Xbox Appx; removing deprecated components gives no in-game benefit
+https://hardforum.com/threads/amd-ryzen-9-9950x3d-performance-overclocking-and-cooling-thread.2040343/page-3 | HardForum 9950X3D thread, Lasso slightly worse than Game Bar (BO6/CP2077/SotTR); wrong-CCD ~10% loss
+https://forum.level1techs.com/t/rtx-5090-1-2-game-performance-on-vfio-compared-to-native-low-gpu-utilization-other-titles-seem-to-run-fine/240150 | Level1Techs, VBS fully off (bcdedit DISABLE-LSA-ISO) 40-50% -> 93% of native in VM; HVCI-only off not enough
+https://hardforum.com/threads/is-it-true-that-7950x3d-suffers-from-stutter-on-games.2030731/page-4 | HardForum 7950X3D stutter thread, Game Bar may miss CS2; no measured Lasso vs Game Bar

@@ -1,0 +1,60 @@
+https://chipsandcheese.com/p/amds-9800x3d-2nd-generation-v-cache | Chips and Cheese: 9800X3D 2nd-gen V-Cache (L3 +4 cycles, boost delta ~10 MHz, 95 C y-cruncher)
+https://chipsandcheese.com/p/amds-ryzen-9950x-zen-5-on-desktop | Chips and Cheese: Zen 5 desktop (clock ramp <1 ms, DDR5-6000 ~70 ns, SMT transitions)
+https://chipsandcheese.com/p/running-gaming-workloads-through | Chips and Cheese: top-down analysis of games on Zen 5 (frontend/memory latency bound)
+https://old.chipsandcheese.com/?p=35152 | Chips and Cheese: Zen 5 AVX-512 frequency behaviour
+https://learn.microsoft.com/en-us/windows/win32/procthread/cpu-sets | Microsoft Learn: CPU Sets
+https://learn.microsoft.com/en-us/windows/win32/procthread/quality-of-service | Microsoft Learn: QoS levels / EcoQoS / DisableUserPresenceQos
+https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/configuration-for-hetero-power-scheduling-schedulingpolicy | Microsoft Learn: SCHEDPOLICY (heterogeneous)
+https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/static-configuration-options-for-heterogeneous-power-scheduling | Microsoft Learn: hetero static options (class 1+ cores only)
+https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/configuration-for-hetero-power-scheduling-heteroclass1initialperf | Microsoft Learn: HeteroClass1InitialPerf
+https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/options-for-perf-state-engine-perfautonomousmode | Microsoft Learn: PerfAutonomousMode (CPPC v2)
+https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/options-for-perf-state-engine-perfenergypreference | Microsoft Learn: PerfEnergyPreference (EPP)
+https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/options-for-perf-state-engine-perfboostmode | Microsoft Learn: PERFBOOSTMODE
+https://learn.microsoft.com/en-us/windows/win32/api/expandedresources/ | Microsoft Learn: Game Mode API header
+https://learn.microsoft.com/en-us/windows/win32/api/expandedresources/nf-expandedresources-getexpandedresourceexclusivecpucount | Microsoft Learn: Game Mode exclusive CPU sets
+https://learn.microsoft.com/en-us/windows-hardware/drivers/display/multiplane-overlay-support | Microsoft Learn: MPO support
+https://devblogs.microsoft.com/directx/dxgi-flip-model/ | DirectX blog: flip model, DirectFlip, Independent Flip, ALLOW_TEARING
+https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/ | DirectX blog: HAGS
+https://devblogs.microsoft.com/directx/advanced-shader-delivery-is-available-now-across-hardware | DirectX blog: Advanced Shader Delivery GA (Oct 2026, NVIDIA 621.01+)
+https://support.microsoft.com/en-us/windows/optimizations-for-windowed-games-in-windows-11-3f006843-2c7e-4ed0-9a5e-f9389e535952 | Microsoft Support: optimizations for windowed games
+https://developer.nvidia.com/blog/understanding-and-measuring-pc-latency | NVIDIA dev blog: PC latency definitions (I2FS/FS2P/P2D)
+https://developer.nvidia.com/reflex | NVIDIA Reflex developer page
+https://developer.nvidia.com/blog/optimizing-system-latency-with-nvidia-reflex-sdk-available-now | NVIDIA dev blog: Reflex SDK low latency mode
+https://raw.githubusercontent.com/NVIDIA-RTX/Streamline/main/docs/ProgrammingGuideReflex.md | NVIDIA Streamline Reflex guide (supported configs, Boost, PCL)
+https://raw.githubusercontent.com/NVIDIA-RTX/Streamline/main/docs/ProgrammingGuideDLSS_G.md | NVIDIA Streamline DLSS-G guide (HAGS required, NVCPL VSync precedence, IFLIP, dynamic MFG)
+https://www.nvidia.com/en-us/geforce/news/dlss4-multi-frame-generation-ai-innovations/ | NVIDIA: DLSS 4 MFG / flip metering
+https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf | NVIDIA Blackwell whitepaper (accelerated frequency switching, RTX 5080 specs)
+https://us.download.nvidia.com/Windows/621.01/621.01-win11-win10-release-notes.pdf | NVIDIA 621.01 release notes (Oct 21 2026)
+https://us.download.nvidia.com/Windows/576.02/576.02-win11-win10-release-notes.pdf | NVIDIA 576.02 release notes (RTX 50 VSync stutter, DPC latency, FCH spread spectrum)
+https://www.nvidia.com/en-au/geforce/news/pragmata-geforce-game-ready-driver/ | NVIDIA 596.21 driver news
+https://www.thefpsreview.com/2025/01/23/nvidia-geforce-rtx-5090-founders-edition-video-card-review/5 | FPS Review: DLSS 4 FG latency (FrameView)
+https://gamersnexus.net/gpus/fake-frames-tested-dlss-40-mfg-4x-nvidias-misleading-review-guide | Gamers Nexus: DLSS 4 MFG testing
+https://www.kitguru.net/components/graphic-cards/dominic-moass/nvidia-rtx-5080-review-efficiency-gains-but-a-performance-letdown/27 | KitGuru RTX 5080: MFG latency
+https://www.hwcooling.net/en/nvidia-geforce-rtx-5080-fe-review-more-performance-same-price/9/ | HWCooling RTX 5080 conclusion (MFG base fps 40-50)
+https://www.tomshardware.com/pc-components/gpus/nvidia-geforce-rtx-5080-review/6 | Tom's RTX 5080 p6 (opened, body not delivered)
+https://en.gamegpu.com/news/zhelezo/rezultaty-andervoltinga-videokarty-geforce-rtx-5080-pri-napryazhenii-965-mv | GameGPU: RTX 5080 undervolt 950-985 mV
+https://extreme.pcgameshardware.de/threads/uv-showcase-show-your-results.673197/post-12065001 | PCGH forum UV showcase (template only, no data)
+https://redgamingtech.com/free-performance-nvidia-drivers-resizable-bar-how-to-correctly-use-rebar-with-rtx-gpus | RedGamingTech: forced ReBAR RTX 5090 results
+https://www.thefpsreview.com/?p=142324 | FPS Review: ReBAR left off by driver profile
+https://www.kitguru.net/components/cpu/amd-ryzen-7-9850x3d-review/ | KitGuru 9850X3D review
+https://www.storagereview.com/review/amd-ryzen-7-9850x3d-review-a-polished-evolution-of-x3d-cpus | StorageReview 9850X3D review
+https://www.computerbase.de/artikel/prozessoren/amd-ryzen-7-9850x3d-vs-9800x3d-vs-285k-test.95759/seite-4 | ComputerBase 9850X3D: power, clocks, temps
+https://www.pcgameshardware.de/Ryzen-7-9850X3D-CPU-281833/Tests/Benchmark-Review-1490440/ | PCGH 9850X3D review p1 (AGESA 1.2.7.1 recommended)
+https://www.pcgameshardware.de/Ryzen-7-9850X3D-CPU-281833/Tests/Benchmark-Review-1490440/3/ | PCGH 9850X3D efficiency (+46% gaming power, 1.25-1.34 V)
+https://gamersnexus.net/cpus/rip-intel-amd-ryzen-7-9800x3d-cpu-review-benchmarks-vs-7800x3d-285k-14900k-more | Gamers Nexus 9800X3D: clocks, temps, gaming power
+https://www.hwcooling.net/en/amd-ryzen-7-9800x3d-top-gaming-cpu-with-mt-perf-boost-review/4/ | HWCooling 9800X3D methodology (boost depends on temperature)
+https://www.igorslab.de/en/avx512-throttling-clock-stretching-or-something-else-entirely-9800x3d-with-up-to-35-less-performance-at-the-same-clock-investigative/ | igorslab: 9800X3D up to 35% less perf at same clock (p1)
+https://www.pcgameshardware.de/Ryzen-7-9800X3D-CPU-280948/News/Absturz-Ursachen-Prozessor-1556767/ | PCGH: Curve Optimizer passes stress tests but crashes games
+https://heise.de/-10617368 | heise: AMD on Ryzen 9000 defects (voltages, BIOS updates)
+https://www.tomshardware.com/pc-components/cpus/amd-comments-on-burning-am5-socket-chipmaker-blames-motherboard-vendors-for-not-following-official-bios-guidelines | Tom's AM5 socket (opened, body not delivered)
+https://www.pcgameshardware.de/Ryzen-9-9950X3D-CPU-281025/News/Chipsatztreiber-mit-neuen-Features-1467607/ | PCGH: chipset driver 7.02.13.148 components (PPM 8.0.0.48, V-Cache optimizer, App Compat DB)
+https://www.pcgameshardware.de/RAM-Hardware-154108/Specials/AMD-EXPO-Ultra-Low-Latency-Tested-Up-to-14-Percent-More-Fps-at-the-Push-of-a-Button-1547954/2/ | PCGH: EXPO ULL tested (9600X)
+https://noobfeed.com/hardware/amd-expo-ul-ryzen-9700x-9800-x3d | Noobfeed: EXPO ULL 9700X vs 9800X3D
+https://skatterbencher.com/amd-curve-shaper/ | SkatterBencher: Curve Shaper explained
+https://github.com/sp00n/corecycler | CoreCycler README (per-core CO testing)
+http://www.numberworld.org/y-cruncher/ | y-cruncher home (v0.8.7, stress-test notes)
+https://www.tomshardware.com/reviews/stress-test-cpu-pc-guide,5461-3.html | Tom's stress test guide p3 (opened, body not delivered)
+https://github.com/integralfx/MemTestHelper/blob/oc-guide/DDR4%20OC%20Guide.md | MemTestHelper guide (opened; DDR4 only, not used)
+https://ichip.ru/novosti/kakaya-windows-luchshe-dlya-igr-windows-11-25h2-sravnili-s-windows-11-24h2-926082 | ichip: Windows 11 24H2 vs 25H2 on 9800X3D + RTX 5090
+https://www.notebookcheck.net/Benchmark-shows-Windows-11-update-dropped-frame-rates-by-50-before-Nvidia-hotfix-driver.1170810.0.html | Notebookcheck: KB5066835 fps drop fixed by NVIDIA 581.94
+https://www.computerbase.de/artikel/prozessoren/amd-ryzen-7-9850x3d-vs-9800x3d-vs-285k-test.95759/seite-2 | ComputerBase 9850X3D: gaming results (avg +5%, 1% +7%), Win11 25H2

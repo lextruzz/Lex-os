@@ -78,7 +78,7 @@ function Get-LexTweaks {
         # ------------------------------------------------------------ POWER
         @{
             Id = 'power-plan'; Name = 'Lex OS power plan'; Category = 'Power'; Level = 'Basic'; Reboot = $false
-            Summary = 'Gaming power plan: CPU prefers performance, no throttling, and USB, PCIe and NVMe power saving off.'
+            Summary = 'Gaming power plan: CPU prefers performance, no throttling, and USB, PCIe, NVMe and Wi-Fi power saving off.'
             Notes = 'Built on Balanced so the CPU vendor''s boost tuning keeps working, with the wake-up delays (USB, PCIe, NVMe, throttle states) removed. Uses a bit more power at idle.'
             Condition = {
                 $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
@@ -113,7 +113,8 @@ function Get-LexTweaks {
                     @('54533251-82be-4824-96c1-47b60b740d00', '36687f9e-e3a5-4dbf-b1dc-15eb381c6864', '0'),   # same, E-cores (hybrid CPUs)
                     @('54533251-82be-4824-96c1-47b60b740d00', '3b04d4fd-1cc7-4f23-ab1c-d1337819c4bb', '0'),   # allow throttle states: off
                     @('2a737441-1930-4402-8d77-b2bebba308a3', 'd4e98f31-5ffe-4ce1-be31-1b38b384c009', '0'),   # USB 3 link power management: off
-                    @('0012ee47-9041-4b5d-9b77-535fba8b1442', 'fc7372b6-ab2d-43ee-8797-15e9841f2cca', '0')    # NVMe NOPPME: off
+                    @('0012ee47-9041-4b5d-9b77-535fba8b1442', 'fc7372b6-ab2d-43ee-8797-15e9841f2cca', '0'),   # NVMe NOPPME: off
+                    @('19cbb8fa-5279-450e-9fac-8a3d5fedd0c1', '12bbebe6-58d6-4636-95bb-3217ef867c1a', '0')    # Wi-Fi adapter: Maximum Performance
                 )
                 foreach ($e in $extras) { powercfg /setacvalueindex $created $e[0] $e[1] $e[2] 2>$null | Out-Null }
                 foreach ($s in $steps) {
@@ -313,7 +314,7 @@ function Get-LexTweaks {
         @{
             Id = 'power-throttling-off'; Name = 'Power throttling off'; Category = 'Power'; Level = 'Performance'; Reboot = $true
             Summary = 'Stops Windows from slowing down apps it thinks are in the background.'
-            Notes = 'Prevents the game (or Discord/OBS running beside it) from being moved to low-power scheduling.'
+            Notes = 'Mostly matters for apps running beside the game (OBS, Discord) and on laptops; on a desktop on mains power Windows rarely throttles the focused game anyway. Harmless.'
             Registry = @(
                 @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling'; Name = 'PowerThrottlingOff'; Type = 'DWord'; Value = 1 }
             )
@@ -338,7 +339,9 @@ function Get-LexTweaks {
                     @{ Id = '0cc5b647-c1df-4637-891a-dec35c318583'; Value = 100; Default = $null } # core parking: min cores 100%
                 )
                 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-                if ([int]$cpu.NumberOfLogicalProcessors -le [int]$cpu.NumberOfCores) {
+                if ("$($cpu.Name)" -match 'X3D') {
+                    Write-LexLog '    X3D CPU: keeping idle states (these chips boost lower when they run hotter)'
+                } elseif ([int]$cpu.NumberOfLogicalProcessors -le [int]$cpu.NumberOfCores) {
                     $settings += @{ Id = '5d76a2ca-e8c0-402f-a133-2158492d58ad'; Value = 1; Default = 0 }   # processor idle disable
                 } else {
                     Write-LexLog '    SMT/Hyper-Threading is on: keeping idle states (disabling them would lower boost clocks)'
@@ -367,25 +370,6 @@ function Get-LexTweaks {
         }
 
         # ------------------------------------------------------------ CPU & GPU (extreme latency)
-        @{
-            Id = 'gpu-max-clocks'; Name = 'NVIDIA GPU locked at full clocks'; Category = 'CPU & GPU'; Level = 'Experimental'; Reboot = $true
-            Summary = 'Stops the NVIDIA GPU from dropping to power-saving clock states between frames.'
-            Notes = 'Experimental: no measured gain over the NVIDIA profile''s "Prefer maximum performance" (in Extreme) or in-game Reflex Boost. GPU idles hotter and louder.'
-            Condition = {
-                if (@(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -like '*NVIDIA*' }).Count -eq 0) { return 'no NVIDIA GPU found' }
-            }
-            Registry = {
-                $class = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
-                $out = @()
-                foreach ($k in @(Get-ChildItem -Path $class -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' })) {
-                    $p = Get-ItemProperty -Path $k.PSPath -ErrorAction SilentlyContinue
-                    if ($p -and ($p.PSObject.Properties.Name -contains 'ProviderName') -and "$($p.ProviderName)" -like '*NVIDIA*') {
-                        $out += @{ Path = "$class\$($k.PSChildName)"; Name = 'DisableDynamicPstate'; Type = 'DWord'; Value = 1 }
-                    }
-                }
-                return $out
-            }
-        }
         @{
             Id = 'msi-mode'; Name = 'MSI mode for GPU, network and NVMe'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
             Summary = 'Makes sure the GPU and network card use message-signaled interrupts.'
@@ -444,13 +428,13 @@ function Get-LexTweaks {
         # ------------------------------------------------------------ NETWORK
         @{
             Id = 'nic-latency'; Name = 'Network card tuned for latency'; Category = 'Network'; Level = 'Performance'; Reboot = $false
-            Summary = 'Turns off Energy Efficient Ethernet, Green Ethernet, flow control, DMA coalescing and link power-down on your network card.'
+            Summary = 'Turns off Energy Efficient Ethernet, Green Ethernet, flow control, DMA coalescing, selective suspend and link power-down; raises receive buffers; repairs RSS if another tool disabled it.'
             Notes = 'No power-saving wake-up delays on packets. Interrupt moderation is left ON on purpose: measured off it floods the CPU with interrupts, Medium/adaptive gives the best gaming latency. Connection drops for a few seconds while the adapter restarts.'
             Apply = {
                 $wanted = [ordered]@{
                     '*EEE' = '0'; '*FlowControl' = '0'; 'EnableGreenEthernet' = '0'; 'GigaLite' = '0'; 'PowerSavingMode' = '0'
                     'EEELinkAdvertisement' = '0'; 'DMACoalescing' = '0'; 'SipsEnabled' = '0'; 'ReduceSpeedOnPowerDown' = '0'
-                    'AutoDisableGigabit' = '0'; 'AdvancedEEE' = '0'
+                    'AutoDisableGigabit' = '0'; 'AdvancedEEE' = '0'; '*SelectiveSuspend' = '0'; '*RSS' = '1'
                 }
                 $changed = @()
                 $touched = @()
@@ -462,11 +446,27 @@ function Get-LexTweaks {
                         if (-not $prop) { continue }
                         $current = (@($prop.RegistryValue) -join ',')
                         if ($current -eq $wanted[$kw]) { continue }
+                        if ($kw -eq '*RSS' -and $current -ne '0') { continue }   # only repair RSS if something turned it off
                         try {
                             $prop | Set-NetAdapterAdvancedProperty -RegistryValue $wanted[$kw] -NoRestart -ErrorAction Stop
                             $changed += @{ Adapter = $nic.Name; Keyword = $kw; Old = $current }
                             if ($touched -notcontains $nic.Name) { $touched += $nic.Name }
                         } catch { Write-LexLog "    $($nic.Name): could not set $kw ($($_.Exception.Message))" 'Warn' }
+                    }
+                }
+                # Receive buffers: raise to 1024 (or the driver's maximum), never lower. Transmit buffers are left alone.
+                foreach ($nic in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })) {
+                    $rb = @(Get-NetAdapterAdvancedProperty -Name $nic.Name -AllProperties -ErrorAction SilentlyContinue | Where-Object { $_.RegistryKeyword -eq '*ReceiveBuffers' }) | Select-Object -First 1
+                    if (-not $rb) { continue }
+                    $cur = 0; [void][int]::TryParse((@($rb.RegistryValue) -join ''), [ref]$cur)
+                    $target = 1024
+                    if ($rb.NumericParameterMaxValue -and [int]$rb.NumericParameterMaxValue -lt $target) { $target = [int]$rb.NumericParameterMaxValue }
+                    if ($cur -gt 0 -and $cur -lt $target) {
+                        try {
+                            $rb | Set-NetAdapterAdvancedProperty -RegistryValue "$target" -NoRestart -ErrorAction Stop
+                            $changed += @{ Adapter = $nic.Name; Keyword = '*ReceiveBuffers'; Old = "$cur" }
+                            if ($touched -notcontains $nic.Name) { $touched += $nic.Name }
+                        } catch { }
                     }
                 }
                 foreach ($n in $touched) { Restart-NetAdapter -Name $n -ErrorAction SilentlyContinue }
@@ -489,9 +489,9 @@ function Get-LexTweaks {
 
         # ------------------------------------------------------------ INPUT
         @{
-            Id = 'fso-off'; Name = 'Fullscreen optimizations off'; Category = 'Gaming'; Level = 'Extreme'; Reboot = $false
+            Id = 'fso-off'; Name = 'Fullscreen optimizations off'; Category = 'Gaming'; Level = 'Experimental'; Reboot = $false
             Summary = 'Makes exclusive-fullscreen games run in true exclusive fullscreen instead of Windows'' hybrid mode.'
-            Notes = 'Some players get lower input lag in older DX9/DX11 games. Modern games using borderless/flip model are unaffected. Breaks Game Bar overlays in exclusive fullscreen.'
+            Notes = 'Experimental: can lower input lag in older DX9/DX11 exclusive-fullscreen games; no gain in flip-model/DX12 games. Breaks Game Bar overlays in exclusive fullscreen (dual-CCD X3D chips rely on Game Bar to detect games).'
             Registry = @(
                 @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_FSEBehaviorMode'; Type = 'DWord'; Value = 2 }
                 @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_HonorUserFSEBehaviorMode'; Type = 'DWord'; Value = 1 }
@@ -947,8 +947,8 @@ public static class LexTimer {
 
         @{
             Id = 'nvidia-profile'; Name = 'NVIDIA driver tuned for low latency'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $false
-            Summary = 'Low Latency Mode On, power "Prefer maximum performance", texture filtering High performance, unlimited shader cache, V-Sync forced off, highest refresh rate.'
-            Notes = 'Applied to the NVIDIA global profile with NVIDIA Profile Inspector in merge mode (your other driver settings are kept); the old profile is backed up for undo. Put nvidiaProfileInspector.exe (3.0.2.1 or newer) in tools\. G-SYNC users who prefer V-Sync on + FPS cap can turn V-Sync back on in the NVIDIA Control Panel.'
+            Summary = 'Low Latency Mode On, power "Prefer maximum performance", texture filtering High performance, unlimited shader cache, highest refresh rate.'
+            Notes = 'Applied to the NVIDIA global profile with NVIDIA Profile Inspector in merge mode (your other driver settings are kept); the old profile is backed up for undo. Put nvidiaProfileInspector.exe (3.0.2.1 or newer) in tools\. V-Sync is left to the game on purpose: with G-SYNC, NVIDIA recommends V-Sync on + Reflex for the lowest latency.'
             Condition = {
                 if (@(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -like '*NVIDIA*' }).Count -eq 0) { return 'no NVIDIA GPU found' }
                 $npi = Join-Path $env:LEXOS_ROOT 'tools\nvidiaProfileInspector.exe'
@@ -979,7 +979,6 @@ public static class LexTimer {
                     @('Maximum Pre-Rendered Frames', 8102046, 1),                # Low Latency Mode = On (Reflex overrides it in-game)
                     @('Texture Filtering - Quality', 13510289, 20),              # High performance
                     @('Shader Cache - Cache Size', 11306135, 4294967295),        # Unlimited
-                    @('Vertical Sync', 11041231, 138504007),                     # Force off
                     @('Prefered Refreshrate', 6600001, 1),                       # Highest available
                     @('CUDA - Force P2 State', 1343646814, 0)                    # No memory downclock under CUDA
                 )
@@ -1042,8 +1041,62 @@ public static class LexTimer {
         @{
             Id = 'dwm-overlay-fix'; Name = 'Fix overlay stutter from Discord and browsers'; Category = 'Gaming'; Level = 'Performance'; Reboot = $true
             Summary = 'Stops a Windows 11 24H2+ bug where Discord, Edge and other Chromium apps keep switching display modes, causing short freezes and overlay stutter.'
-            Notes = 'Keeps multi-plane overlay (MPO) on; only removes the minimum-FPS rule that triggers the mode switching. No effect on anti-cheat, Store or Xbox.'
+            Notes = 'A stutter fix, not an FPS boost: keeps multi-plane overlay (MPO) on and only removes the minimum-FPS rule that triggers the mode switching. No effect on anti-cheat, Store or Xbox.'
             Registry = @( @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm'; Name = 'OverlayMinFPS'; Type = 'DWord'; Value = 0 } )
+        }
+
+        # ------------------------------------------------------------ RESEARCH ROUND 2 (network)
+        @{
+            Id = 'net-defaults-repair'; Name = 'Network settings repaired'; Category = 'Network'; Level = 'Basic'; Reboot = $false
+            Summary = 'Puts TCP auto-tuning and RSS back to Windows defaults if another "optimizer" changed them.'
+            Notes = 'Auto-tuning off caps downloads (Microsoft''s example: a 1 Gbps line limited to 51 Mbps), which slows Steam and Store downloads. Nothing changes if they are already at defaults.'
+            Apply = {
+                $ErrorActionPreference = 'Continue'
+                $old = @{ AutoTuning = $null; Rss = $null }
+                $t = Get-NetTCPSetting -SettingName Internet -ErrorAction SilentlyContinue
+                if ($t -and "$($t.AutoTuningLevelLocal)" -ne 'Normal') {
+                    $old.AutoTuning = "$($t.AutoTuningLevelLocal)".ToLowerInvariant()
+                    netsh int tcp set global autotuninglevel=normal 2>$null | Out-Null
+                }
+                $o = Get-NetOffloadGlobalSetting -ErrorAction SilentlyContinue
+                if ($o -and "$($o.ReceiveSideScaling)" -eq 'Disabled') {
+                    $old.Rss = 'disabled'
+                    netsh int tcp set global rss=enabled 2>$null | Out-Null
+                }
+                return $old
+            }
+            Revert = {
+                param($data)
+                $ErrorActionPreference = 'Continue'
+                if ($data.AutoTuning) { netsh int tcp set global "autotuninglevel=$($data.AutoTuning)" 2>$null | Out-Null }
+                if ($data.Rss) { netsh int tcp set global rss=disabled 2>$null | Out-Null }
+            }
+        }
+        @{
+            Id = 'game-qos'; Name = 'Game traffic marked high priority (DSCP 46)'; Category = 'Network'; Level = 'Performance'; Reboot = $false
+            Summary = 'Tags game network packets as real-time so a router or Wi-Fi access point that supports QoS sends them first.'
+            Notes = 'Only helps if your router honours DSCP (e.g. SQM/cake diffserv4, Wi-Fi WMM); harmless otherwise. Windows QoS policy only, no effect on anti-cheat. See docs\NETWORK-GUIDE.md for router setup.'
+            Registry = @( @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\QoS'; Name = 'Do not use NLA'; Type = 'String'; Value = '1' } )
+            Apply = {
+                $games = @('FortniteClient-Win64-Shipping.exe', 'VALORANT-Win64-Shipping.exe', 'cs2.exe', 'r5apex.exe', 'r5apex_dx12.exe',
+                           'cod.exe', 'RainbowSix.exe', 'TslGame.exe', 'Overwatch.exe', 'Marvel-Win64-Shipping.exe', 'project8.exe',
+                           'RocketLeague.exe', 'League of Legends.exe', 'bf6.exe', 'Discovery.exe')
+                $added = @()
+                foreach ($g in $games) {
+                    $name = "LexOS $g"
+                    if (Get-NetQosPolicy -Name $name -ErrorAction SilentlyContinue) { continue }
+                    try {
+                        New-NetQosPolicy -Name $name -AppPathNameMatchCondition $g -IPProtocolMatchCondition UDP -DSCPAction 46 -NetworkProfile All -ErrorAction Stop | Out-Null
+                        $added += $name
+                    } catch { Write-LexLog "    could not add QoS policy for $g ($($_.Exception.Message))" 'Warn' }
+                }
+                Write-LexLog "    $($added.Count) game QoS policies added"
+                return @{ Added = $added }
+            }
+            Revert = {
+                param($data)
+                foreach ($n in @($data.Added)) { if ($n) { Remove-NetQosPolicy -Name $n -Confirm:$false -ErrorAction SilentlyContinue } }
+            }
         }
     )
 }

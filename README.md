@@ -58,6 +58,7 @@ Disk selection in setup stays manual, so it never wipes a drive by itself.
 | `docs/COMPATIBILITY.md` | Which games work and what anti-cheats need. |
 | `docs/BIOS-GUIDE.md` | BIOS/RAM tuning for 9850X3D/9800X3D + RTX 5080 (EXPO, PBO + Curve Optimizer, FCLK, subtimings, stability tests). |
 | `docs/GAME-SETTINGS.md` | Fortnite / CS2 / Valorant settings checklist. |
+| `docs/NETWORK-GUIDE.md` | Router/bufferbloat fixes, in-game network buffering, how to measure ping and jitter properly. |
 | `docs/TESTING-FORTNITE.md` | Step-by-step Fortnite test plan: replay scene, stock vs each preset, LexTune. |
 | `docs/research/` | The research behind every tweak: 5 reports and the list of every source opened. |
 | `tools/` | Optional: NVIDIA Profile Inspector for the NVIDIA tweak. |

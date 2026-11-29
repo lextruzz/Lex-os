@@ -43,6 +43,14 @@ function Get-LexCompatibility {
     if ($bcd -match 'nx\s+AlwaysOff') { Add-Row 'Anti-cheat' 'DEP' 'FAIL' 'Disabled. Games and anti-cheats need it: bcdedit /set nx OptIn' }
     else { Add-Row 'Anti-cheat' 'DEP' 'OK' 'On' }
     if ($bcd -match 'nointegritychecks\s+Yes') { Add-Row 'Anti-cheat' 'Driver signature checks' 'FAIL' 'Disabled. Anti-cheats refuse to run: bcdedit /deletevalue nointegritychecks' }
+    # Timer overrides left by other tweak tools (forcing HPET measured ~5x worse 99th-percentile frame times)
+    foreach ($el in @('useplatformclock', 'useplatformtick', 'disabledynamictick', 'tscsyncpolicy')) {
+        if ($bcd -match "(?m)^$el\s") { Add-Row 'Performance' "Boot timer: $el" 'WARN' "Set by a tweak tool. Remove it: bcdedit /deletevalue $el (then restart)." }
+    }
+    # RWEverything driver (used by USB/IMOD tweak scripts): blocked by HVCI and FACEIT/Vanguard driver blocklists
+    if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\RwDrv') {
+        Add-Row 'Anti-cheat' 'RWEverything driver' 'WARN' 'Installed (RwDrv). FACEIT and Vanguard block vulnerable drivers like this; uninstall it and remove any startup script that loads it.'
+    }
 
     # UEFI boot + GPT disk (Call of Duty BO7/Warzone, Battlefield 6, Valorant need UEFI with Secure Boot)
     if ($bcd -match 'winload\.efi') { Add-Row 'Anti-cheat' 'UEFI boot' 'OK' 'Windows boots in UEFI mode' }
@@ -95,9 +103,30 @@ function Get-LexCompatibility {
             $newWin = ([Environment]::OSVersion.Version.Build -ge 26100 -and $ubr -ge 6899)
             if ($newWin -and $nvVer -lt 581.94) { Add-Row 'Performance' 'NVIDIA driver' 'FAIL' "$nvVer is too old for this Windows update (big FPS loss measured). Install 581.94 or newer." }
             elseif ($nvVer -eq 576.02 -or $nvVer -eq 576.15) { Add-Row 'Performance' 'NVIDIA driver' 'WARN' "$nvVer has widespread stutter reports; update to a newer driver." }
+            elseif ($nvVer -lt 595.41) { Add-Row 'Performance' 'NVIDIA driver' 'INFO' "$nvVer works; 595.41+ adds dynamic multi frame generation, 621.01+ adds Advanced Shader Delivery (faster first launches)." }
+            elseif ($nvVer -lt 621.01) { Add-Row 'Performance' 'NVIDIA driver' 'INFO' "$nvVer works; 621.01+ adds Advanced Shader Delivery (pre-compiled shaders through the Xbox app)." }
             else { Add-Row 'Performance' 'NVIDIA driver' 'OK' "$nvVer" }
         }
     }
+    # HAGS must be on for DLSS Frame Generation
+    $gd = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -ErrorAction SilentlyContinue
+    if ($gd -and ($gd.PSObject.Properties.Name -contains 'HwSchMode') -and $gd.HwSchMode -eq 1) {
+        Add-Row 'Performance' 'GPU scheduling (HAGS)' 'WARN' 'Off: DLSS Frame Generation is unavailable. Turn on Hardware-accelerated GPU scheduling (Lex OS Basic does this).'
+    }
+    # Leftover multi-plane overlay kill switch (MPO keeps borderless games on the low-latency independent-flip path)
+    $dwm = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -ErrorAction SilentlyContinue
+    if ($dwm -and ($dwm.PSObject.Properties.Name -contains 'OverlayTestMode') -and $dwm.OverlayTestMode -eq 5) {
+        Add-Row 'Performance' 'Multi-plane overlay' 'WARN' 'Disabled by another tweak tool (OverlayTestMode=5). Borderless games lose independent flip: delete that value and restart.'
+    }
+    # Mouse stutter bug in 24H2/25H2/26H2 fixed by the October 2026 update (UBR 9711)
+    $cv2 = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+    if ($cv2 -and ($cv2.PSObject.Properties.Name -contains 'UBR')) {
+        $b = [Environment]::OSVersion.Version.Build
+        if (@(26100, 26200, 26300) -contains $b -and [int]$cv2.UBR -lt 9711) {
+            Add-Row 'Performance' 'Windows update' 'WARN' "Build $b.$($cv2.UBR) has Microsoft's known in-game mouse stutter bug; install the latest Windows update (October 2026 or newer)."
+        }
+    }
+
     # Page file must stay on (off = crashes when committed memory exceeds RAM)
     try {
         $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop

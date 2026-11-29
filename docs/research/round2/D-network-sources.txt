@@ -1,0 +1,90 @@
+https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=730&count=200&maxlength=0&feeds=steam_community_announcements&format=json | CS2 Steam news feed (network changelog entries)
+https://beebom.com/what-network-buffering-valorant | Network Buffering in Valorant: How Does It Affect Gameplay? | Beebom
+https://blog.cloudflare.com/aim-database-for-internet-quality/ | Measuring network quality to better understand the end-user experience | Cloudflare Blog
+https://cdrdv2-public.intel.com/851969/Intel%20Killer%20Intelligence%20Center%203.6%20-%20User%20Guide%20v1.5.pdf | Intel Killer Intelligence Center 3.6 User Guide (PDF)
+https://curiosalon.github.io/blog/wireless-ping-spikes | Wireless Ping Spikes on Windows 10 | Curio Museum
+https://datatracker.ietf.org/doc/html/draft-ietf-ippm-responsiveness | draft-ietf-ippm-responsiveness-09
+https://devblogs.microsoft.com/oldnewthing/20061123-14/?p=28923 | Placebo setting: QoS bandwidth reservation - The Old New Thing
+https://dignitas.gg/articles/how-cs2-processes-your-shots-a-guide-to-sub-tick-and-server-refresh-rates | How CS2 Processes Your Shots: A Guide to Sub-Tick and Server Refresh Rates | Dignitas
+https://docs.gl-inet.com/router/en/4/interface_guide/sqm/ | SQM - GL.iNet Router Docs 4
+https://docs.kernel.org/networking/device_drivers/ethernet/intel/e1000e.html | Linux Driver for Intel(R) Ethernet Network Connection — The Linux Kernel documentation
+https://docs.netgate.com/pfsense/en/latest/trafficshaper/limiters.html | Limiters | pfSense Documentation
+https://docs.opnsense.org/manual/how-tos/shaper_bufferbloat.html | Fighting Bufferbloat with FQ_CoDel — OPNsense documentation
+https://edc.intel.com/content/www/us/en/design/products/ethernet/adapters-and-devices-user-guide/flow-control | Flow Control - 31.3 - ID:705831 | Intel® Ethernet Adapters and Devices User Guide
+https://edc.intel.com/content/www/us/en/design/products/ethernet/adapters-and-devices-user-guide/large-send-offload-ipv4-and-ipv6 | Large Send Offload (IPv4 and IPv6) - 31.3 - ID:705831 | Intel® Ethernet Adapters and Dev
+https://edc.intel.com/content/www/us/en/design/products/ethernet/adapters-and-devices-user-guide/low-latency-interrupts | Low Latency Interrupts - 31.3 - ID:705831 | Intel® Ethernet Adapters and Devices User Gu
+https://edc.intel.com/content/www/us/en/design/products/ethernet/adapters-and-devices-user-guide/optimizing-performance | Optimizing Performance - 31.3 - ID:705831 | Intel® Ethernet Adapters and Devices User Gu
+https://edc.intel.com/content/www/us/en/design/products/ethernet/adapters-and-devices-user-guide/receive-buffers | Receive Buffers - 31.3 - ID:705831 | Intel® Ethernet Adapters and Devices User Guide
+https://edc.intel.com/content/www/us/en/design/products/ethernet/adapters-and-devices-user-guide/receive-side-scaling | Receive Side Scaling - 31.3 - ID:705831 | Intel® Ethernet Adapters and Devices User Guid
+https://edc.intel.com/content/www/us/en/design/products/ethernet/adapters-and-devices-user-guide/transmit-buffers | Transmit Buffers - 31.3 - ID:705831 | Intel® Ethernet Adapters and Devices User Guide
+https://edc.intel.com/content/www/us/en/design/products/ethernet/adapters-and-devices-user-guide/wait-for-link | Wait for Link - 31.3 - ID:705831 | Intel® Ethernet Adapters and Devices User Guide
+https://ftp.zx.net.nz/pub/archive/ftp.microsoft.com/MISC/KB/en-us/316/666.HTM | Windows XP Quality of Service (QoS) enhancements and behavior (316666)
+https://help.mikrotik.com/docs/spaces/ROS/pages/196345874/CAKE | CAKE - RouterOS - MikroTik Documentation
+https://learn.microsoft.com/en-us/answers/a/4553681 | Teredo tunneling interface windows 10 - Microsoft Q&A
+https://learn.microsoft.com/en-us/gaming/gdk/docs/features/console/networking/game-mesh/preferred-local-udp-multiplayer-port-networking | Preferred UDP multiplayer port - Microsoft Game Development Kit | Microsoft Learn
+https://learn.microsoft.com/en-us/microsoftteams/qos-in-teams-clients | Implement Quality of Service (QoS) in Microsoft Teams desktop clients on Windows - Micros
+https://learn.microsoft.com/en-us/powershell/module/netadapter/set-netadapterpowermanagement | Set-NetAdapterPowerManagement (NetAdapter) | Microsoft Learn
+https://learn.microsoft.com/en-us/powershell/module/netadapter/set-netadapterrss | Set-NetAdapterRss (NetAdapter) | Microsoft Learn
+https://learn.microsoft.com/en-us/powershell/module/netqos/new-netqospolicy | New-NetQosPolicy (NetQos) | Microsoft Learn
+https://learn.microsoft.com/en-us/powershell/module/nettcpip/set-nettcpsetting | Set-NetTCPSetting (NetTCPIP) | Microsoft Learn
+https://learn.microsoft.com/en-us/powershell/module/nettcpip/set-netudpsetting | Set-NetUDPSetting (NetTCPIP) | Microsoft Learn
+https://learn.microsoft.com/en-us/sysinternals/downloads/psping | PsPing - Sysinternals | Microsoft Learn
+https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/description-tcp-features | Description of Windows TCP features - Windows Server | Microsoft Learn
+https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/registry-entry-control-tcp-acknowledgment-behavior | New registry entry for controlling TCP ACK - Windows Server | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/netcx/ | Network Adapter WDF Class Extension (NetAdapterCx) - Windows drivers | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/network/enumeration-keywords | Enumeration Keywords - Windows drivers | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/network/introduction-to-receive-side-scaling | Introduction to Receive Side Scaling (RSS) - Windows drivers | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/network/keywords-that-can-be-edited | Keywords That Can Be Edited - Windows drivers | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/network/ndis-msi-x | Overview of NDIS MSI-X - Windows drivers | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/network/overview-of-receive-segment-coalescing | Overview of Receive Segment Coalescing - Windows drivers | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/network/standardized-inf-keywords-for-power-management | Standardized INF Keywords for Power Management - Windows drivers | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/network/standardized-inf-keywords-for-rsc | Standardized INF Keywords for RSC - Windows drivers | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/network/standardized-inf-keywords-for-rss | Standardized INF Keywords for RSS - Windows drivers | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/network/udp-rsc-offload | UDP Receive Segment Coalescing Offload (URO) - Windows drivers | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/network/udp-segmentation-offload-uso- | UDP Segmentation Offload (USO) - Windows drivers | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/drivers/network/using-registry-values-to-enable-and-disable-task-offloading | Using Registry Values to Enable and Disable Task Offloading - Windows drivers | Microsoft
+https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netsh-interface | netsh interface | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/pathping | pathping | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-server/networking/technologies/network-subsystem/net-sub-performance-top | Network Subsystem Performance Tuning | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-server/networking/technologies/network-subsystem/net-sub-performance-tuning-nics | Network Adapter Performance Tuning in Windows Server | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-server/networking/technologies/pktmon/pktmon | Packet Monitor (Pktmon) | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-server/networking/technologies/qos/qos-policy-top | Quality of Service (QoS) Policy | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/teredo/about-teredo | About Teredo - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/winsock/ipproto-tcp-socket-options | IPPROTO_TCP socket options - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/winsock/ipproto-udp-socket-options | IPPROTO_UDP socket options - Win32 apps | Microsoft Learn
+https://man7.org/linux/man-pages/man8/tc-cake.8.html | tc-cake(8) - Linux manual page
+https://oem.whyopencomputing.ch/Computers/Drivers%20Windows/All/03_LAN/FAQ/Realtek_Windows_Vista_Driver_Adv_Properties.htm | Realtek Windows driver Advanced Properties FAQ (Realtek FAQ mirror)
+https://packetlosstest.com/ | Packet Loss Test – Test Your Connection Quality
+https://pham-andrew.github.io/2021/01/04/teredo-error.html | Teredo is unable to qualify | A Deep Dive
+https://playvalorant.com/en-gb/news/game-updates/valorant-patch-notes-3-07 | VALORANT Patch Notes 3.07
+https://playvalorant.com/en-us/news/game-updates/valorant-gameplay-consistency-update-2/ | VALORANT Gameplay Consistency Update 2
+https://playvalorant.com/en-us/news/game-updates/valorant-patch-notes-1-02/ | VALORANT Patch Notes 1.02
+https://raw.githubusercontent.com/tohojo/sqm-scripts/master/README.md | # The sqm-scripts traffic shaper
+https://speed.cloudflare.com/about | About the Cloudflare Speed Test | Cloudflare About
+https://support.microsoft.com/windows/faster-and-more-secure-wi-fi-in-windows-26177a28-38ed-1a8e-7eca-66f24dc63f09 | Faster and more secure Wi-Fi in Windows | Microsoft Support
+https://techcommunity.microsoft.com/blog/networkingblog/introducing-the-netadapter-driver-model-for-the-next-generation-of-networks-and-/339722 | Introducing the NetAdapter Driver model for the next generation of networks and applicati
+https://technology.riotgames.com/news/fixing-internet-real-time-applications-part-i | Fixing the Internet for Real Time Applications: Part I | Riot Games Jump to Main Content
+https://technology.riotgames.com/news/fixing-internet-real-time-applications-part-ii | Fixing the Internet for Real Time Applications: Part II | Riot Games Jump to Main Content
+https://technology.riotgames.com/news/peeking-valorants-netcode | Peeking into VALORANT's Netcode | Riot Games Jump to Main Content Jump to Primary Navigat
+https://technology.riotgames.com/news/valorants-128-tick-servers | VALORANT's 128-Tick Servers | Riot Games Jump to Main Content Jump to Primary Navigation
+https://totalcsgo.com/commands/clnetbufferticks | cl_net_buffer_ticks Command Help & Examples | Total CS
+https://www.asus.com/support/faq/1013333/ | [Wireless Router] How to set up Adaptive QoS - Bandwidth Limiter? | Official Support | AS
+https://www.bufferbloat.net/projects/bloat/wiki/Introduction/ | Introduction - Bufferbloat.net
+https://www.bufferbloat.net/projects/bloat/wiki/RRUL_Spec/ | Realtime Response Under Load (RRUL) Specification - Bufferbloat.net
+https://www.bufferbloat.net/projects/bloat/wiki/Tests_for_Bufferbloat/ | Tests for Bufferbloat - Bufferbloat.net
+https://www.bufferbloat.net/projects/bloat/wiki/What_can_I_do_about_Bufferbloat/ | What Can I Do About Bufferbloat? - Bufferbloat.net
+https://www.bufferbloat.net/projects/codel/wiki/Best_practices_for_benchmarking_Codel_and_FQ_Codel/ | Best practices for benchmarking Codel and FQ Codel - Bufferbloat.net
+https://www.bufferbloat.net/projects/codel/wiki/Cake/ | Cake - Bufferbloat.net
+https://www.rfc-editor.org/rfc/rfc8325.html | RFC 8325 Mapping Diffserv to IEEE 802.11
+https://www.speedguide.net/articles/gaming-tweaks-5812 | SG :: Gaming Tweaks
+https://www.speedguide.net/articles/windows-10-tcpip-registry-settings-5077 | SG :: Windows 10,11 TCP/IP Tweaks
+https://www.speedguide.net/downloads.php | SpeedGuide.net :: TCP Optimizer / Downloads
+https://github.com/djdallmann/GamingPCSetup/issues/36 | djdallmann issue: RSS and MSI-X on NICs (read via WebFetch)
+https://github.com/djdallmann/GamingPCSetup/issues/17 | djdallmann issue: I226-V shows 1 RSS queue (WebFetch)
+https://github.com/djdallmann/GamingPCSetup/issues/23 | djdallmann issue: binding RSS queues / BaseProcessorNumber (WebFetch)
+https://github.com/djdallmann/GamingPCSetup/issues/40 | djdallmann issue: actual impact on latency and 1%/0.1% lows (WebFetch)
+https://www.intel.com/content/www/us/en/support/articles/000005585/wireless.html | Intel Wi-Fi adapter advanced settings (WebFetch)
+https://github.com/djdallmann/GamingPCSetup/blob/master/CONTENT/DOCS/NETWORK/README.md | djdallmann network configuration doc (repo clone)
+https://github.com/djdallmann/GamingPCSetup/blob/master/CONTENT/RESEARCH/FINDINGS/registrykeys_tcpip.txt | djdallmann: registry values tcpip.sys actually reads (repo clone)
+https://github.com/djdallmann/GamingPCSetup/blob/master/CONTENT/RESEARCH/FINDINGS/registrykeys_networkadapter_class_4d36e972-e325-11ce-bfc1-08002be10318.txt | djdallmann: NIC class registry values read (repo clone)
+https://github.com/Duckleeng/TweakCollection/blob/main/Research/RSS/README.md | Duckleeng: which NICs/drivers honour RSS registry settings (repo clone)
