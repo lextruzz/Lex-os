@@ -17,7 +17,13 @@ function Get-LexCompatibility {
         return $null
     }
 
-    # ---- Anti-cheat platform requirements
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $isAdmin = (New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+    # ---- Anti-cheat platform requirements (Secure Boot, TPM and boot settings can only be read as admin)
+    if (-not $isAdmin) {
+        Add-Row 'Anti-cheat' 'Boot checks' 'WARN' 'Run as administrator (Start-LexOS.cmd > 7) to check Secure Boot, TPM, test signing and DEP.'
+    } else {
     $sb = 'Unknown'
     try { if (Confirm-SecureBootUEFI -ErrorAction Stop) { $sb = 'On' } else { $sb = 'Off' } } catch { $sb = 'Not supported (legacy BIOS/CSM)' }
     if ($sb -eq 'On') { Add-Row 'Anti-cheat' 'Secure Boot' 'OK' 'On' }
@@ -36,6 +42,7 @@ function Get-LexCompatibility {
     else { Add-Row 'Anti-cheat' 'Kernel debugging' 'OK' 'Off' }
     if ($bcd -match 'nx\s+AlwaysOff') { Add-Row 'Anti-cheat' 'DEP' 'FAIL' 'Disabled. Games and anti-cheats need it: bcdedit /set nx OptIn' }
     else { Add-Row 'Anti-cheat' 'DEP' 'OK' 'On' }
+    }
 
     $vgk = Get-SvcStart 'vgk'
     if ($null -eq $vgk) { Add-Row 'Anti-cheat' 'Riot Vanguard' 'INFO' 'Not installed' }
@@ -43,8 +50,13 @@ function Get-LexCompatibility {
     else { Add-Row 'Anti-cheat' 'Riot Vanguard' 'OK' 'Installed and enabled' }
 
     # Memory Integrity: off is faster, but Riot can require it for some accounts (VAN:Restriction).
-    $hvci = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' -ErrorAction SilentlyContinue
-    if ($hvci -and ($hvci.PSObject.Properties.Name -contains 'Enabled') -and $hvci.Enabled -eq 1) {
+    # Ask Windows what is actually running (2 = HVCI) rather than reading the setting.
+    $hvciRunning = $false
+    try {
+        $dg = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+        $hvciRunning = (@($dg.SecurityServicesRunning) -contains 2)
+    } catch { }
+    if ($hvciRunning) {
         Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'On (safest for anti-cheat, costs FPS)'
     } else {
         Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'Off (faster). If Valorant shows VAN:Restriction or FACEIT asks for it, use "Fix anti-cheat".'

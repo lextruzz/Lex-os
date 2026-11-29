@@ -39,11 +39,10 @@ function Get-LexTweaks {
         @{
             Id = 'game-dvr-off'; Name = 'Background recording off'; Category = 'Gaming'; Level = 'Basic'; Reboot = $false
             Summary = 'Stops Xbox Game Bar from constantly recording gameplay in the background.'
-            Notes = 'Background capture costs GPU encoder time and can add stutter. Use NVIDIA ShadowPlay/OBS if you want clips.'
+            Notes = 'Background capture costs GPU encoder time and can add stutter. Game Bar itself (Win+G, Xbox button) keeps working. Use NVIDIA ShadowPlay/OBS if you want clips.'
             Registry = @(
                 @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_Enabled'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR'; Name = 'AppCaptureEnabled'; Type = 'DWord'; Value = 0 }
-                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR'; Name = 'AllowGameDVR'; Type = 'DWord'; Value = 0 }
             )
         }
         @{
@@ -230,7 +229,8 @@ function Get-LexTweaks {
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsRunInBackground'; Type = 'DWord'; Value = 2 }
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsRunInBackground_ForceAllowTheseApps'; Type = 'MultiString'; Value = @(
                     'Microsoft.GamingApp_8wekyb3d8bbwe', 'Microsoft.XboxGamingOverlay_8wekyb3d8bbwe', 'Microsoft.XboxIdentityProvider_8wekyb3d8bbwe',
-                    'Microsoft.Xbox.TCUI_8wekyb3d8bbwe', 'Microsoft.WindowsStore_8wekyb3d8bbwe', 'Microsoft.StorePurchaseApp_8wekyb3d8bbwe') }
+                    'Microsoft.Xbox.TCUI_8wekyb3d8bbwe', 'Microsoft.WindowsStore_8wekyb3d8bbwe', 'Microsoft.StorePurchaseApp_8wekyb3d8bbwe',
+                    'Microsoft.GamingServices_8wekyb3d8bbwe', 'Microsoft.XboxGameOverlay_8wekyb3d8bbwe', 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe') }
             )
         }
         @{
@@ -312,6 +312,12 @@ function Get-LexTweaks {
             Id = 'cpu-idle-off'; Name = 'CPU never sleeps (C-states off, cores unparked)'; Category = 'Power'; Level = 'Extreme'; Reboot = $false
             Summary = 'Keeps every CPU core fully awake so it never has to wake up when a frame needs it.'
             Notes = 'Lowest wake-up latency, but the CPU runs hotter and uses much more power at idle. On X3D chips the extra heat can lower boost clocks; benchmark it with LexBench and drop it if FPS goes down.'
+            Condition = {
+                $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
+                if ($cpu -match '(7900X3D|7950X3D|9900X3D|9950X3D)') {
+                    return "dual-CCD X3D CPU ($cpu): AMD uses core parking to send games to the V-Cache cores, so cores must be allowed to park"
+                }
+            }
             Apply = {
                 $ErrorActionPreference = 'Continue'
                 $guidRx = '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'
@@ -562,8 +568,8 @@ function Get-LexTweaks {
                 $added = @()
                 foreach ($p in @($paths | Select-Object -Unique)) {
                     if ((Test-Path -LiteralPath $p) -and ($existing -notcontains $p) -and ($added -notcontains $p)) {
-                        Add-MpPreference -ExclusionPath $p -ErrorAction Stop
-                        $added += $p
+                        try { Add-MpPreference -ExclusionPath $p -ErrorAction Stop; $added += $p }
+                        catch { Write-LexLog "    could not exclude $p ($($_.Exception.Message))" 'Warn' }
                     }
                 }
                 Write-LexLog "    excluded $($added.Count) game folder(s) from scanning"
@@ -571,7 +577,7 @@ function Get-LexTweaks {
             }
             Revert = {
                 param($data)
-                foreach ($p in @($data.Added)) { if ($p) { Remove-MpPreference -ExclusionPath $p -ErrorAction Stop } }
+                foreach ($p in @($data.Added)) { if ($p) { Remove-MpPreference -ExclusionPath $p -ErrorAction SilentlyContinue } }
             }
         }
         @{
@@ -584,14 +590,9 @@ function Get-LexTweaks {
                 @{ Name = 'Spooler'; StartupType = 'Disabled' }
                 @{ Name = 'PrintNotify'; StartupType = 'Disabled' }
                 @{ Name = 'StiSvc'; StartupType = 'Disabled' }
-                @{ Name = 'WerSvc'; StartupType = 'Disabled' }
-                @{ Name = 'PcaSvc'; StartupType = 'Disabled' }
                 @{ Name = 'TrkWks'; StartupType = 'Disabled' }
                 @{ Name = 'lfsvc'; StartupType = 'Disabled' }
                 @{ Name = 'wisvc'; StartupType = 'Disabled' }
-                @{ Name = 'MapsBroker'; StartupType = 'Disabled' }
-                @{ Name = 'RetailDemo'; StartupType = 'Disabled' }
-                @{ Name = 'Fax'; StartupType = 'Disabled' }
                 @{ Name = 'SEMgrSvc'; StartupType = 'Manual' }
                 @{ Name = 'WalletService'; StartupType = 'Manual' }
                 @{ Name = 'PhoneSvc'; StartupType = 'Manual' }
@@ -761,7 +762,17 @@ public static class LexTimer {
 }
 '@
                 if (Test-Path $exe) { Remove-Item $exe -Force }
-                Add-Type -TypeDefinition $src -Language CSharp -OutputAssembly $exe -OutputType WindowsApplication
+                # Compile with the C# compiler that ships with .NET Framework 4.x on every Windows 10/11 PC.
+                $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+                if (-not (Test-Path $csc)) { throw 'C# compiler (.NET Framework 4) not found' }
+                $cs = Join-Path $bin 'LexTimer.cs'
+                Set-Content -Path $cs -Value $src -Encoding ASCII
+                $ErrorActionPreference = 'Continue'
+                & $csc /nologo /optimize+ /target:winexe "/out:$exe" $cs 2>&1 | Out-Null
+                $ok = ($LASTEXITCODE -eq 0) -and (Test-Path $exe)
+                $ErrorActionPreference = 'Stop'
+                Remove-Item $cs -Force -ErrorAction SilentlyContinue
+                if (-not $ok) { throw 'could not compile LexTimer.exe' }
                 $action = New-ScheduledTaskAction -Execute $exe -Argument '5000'
                 $trigger = New-ScheduledTaskTrigger -AtStartup
                 $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
@@ -818,7 +829,10 @@ public static class LexTimer {
                 foreach ($full in @($data.Disabled)) {
                     if (-not $full) { continue }
                     $i = $full.LastIndexOf('\')
-                    Enable-ScheduledTask -TaskPath $full.Substring(0, $i + 1) -TaskName $full.Substring($i + 1) -ErrorAction Stop | Out-Null
+                    $path = $full.Substring(0, $i + 1); $name = $full.Substring($i + 1)
+                    if (Get-ScheduledTask -TaskPath $path -TaskName $name -ErrorAction SilentlyContinue) {
+                        Enable-ScheduledTask -TaskPath $path -TaskName $name -ErrorAction Stop | Out-Null
+                    }
                 }
             }
         }

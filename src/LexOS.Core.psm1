@@ -185,12 +185,16 @@ function Invoke-LexTweak {
     $id = $Tweak.Id
     if (Test-LexTweakApplied $id) { Write-LexLog "$($Tweak.Name): already applied, skipping."; return $true }
 
-    if ($Tweak.ContainsKey('Condition') -and $Tweak.Condition) {
-        $reason = & $Tweak.Condition
-        if ($reason) { Write-LexLog "$($Tweak.Name): skipped ($reason)." 'Warn'; return $false }
+    try {
+        if ($Tweak.ContainsKey('Condition') -and $Tweak.Condition) {
+            $reason = & $Tweak.Condition
+            if ($reason) { Write-LexLog "$($Tweak.Name): skipped ($reason)." 'Warn'; return $false }
+        }
+        $registry = Get-LexTweakRegistryPlan -Tweak $Tweak
+    } catch {
+        Write-LexLog "$($Tweak.Name): skipped (could not check this PC: $($_.Exception.Message))." 'Error'
+        return $false
     }
-
-    $registry = Get-LexTweakRegistryPlan -Tweak $Tweak
 
     if ($DryRun) {
         Write-LexLog "[dry run] $($Tweak.Name)"

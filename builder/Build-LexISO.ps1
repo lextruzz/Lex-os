@@ -78,14 +78,20 @@ function Mount-Hive([string]$Name, [string]$File) {
 function Dismount-Hives {
     [GC]::Collect(); [GC]::WaitForPendingFinalizers()
     $ErrorActionPreference = 'Continue'
+    $stillLoaded = @()
     foreach ($h in @($script:Hives)) {
-        for ($i = 0; $i -lt 5; $i++) {
+        $done = $false
+        for ($i = 0; $i -lt 10; $i++) {
             & reg.exe unload "HKLM\$h" 2>$null | Out-Null
-            if ($LASTEXITCODE -eq 0) { break }
-            Start-Sleep -Seconds 2
+            if ($LASTEXITCODE -eq 0) { $done = $true; break }
+            [GC]::Collect(); Start-Sleep -Seconds 2
         }
+        if (-not $done) { $stillLoaded += $h }
     }
-    $script:Hives = @()
+    $script:Hives = $stillLoaded
+    if ($stillLoaded.Count -gt 0) {
+        throw ("Registry hive(s) still loaded: " + ($stillLoaded -join ', ') + ". Close regedit/antivirus scans and run: reg unload HKLM\<name>")
+    }
 }
 
 function Remove-ProtectedFile([string]$Path) {
@@ -166,8 +172,8 @@ try {
     Step 'Removing preinstalled apps (keeping Store, Xbox and essentials)'
     $keep = @(
         'Microsoft.WindowsStore', 'Microsoft.StorePurchaseApp', 'Microsoft.DesktopAppInstaller',
-        'Microsoft.GamingApp', 'Microsoft.XboxGamingOverlay', 'Microsoft.XboxIdentityProvider',
-        'Microsoft.XboxSpeechToTextOverlay', 'Microsoft.Xbox.TCUI',
+        'Microsoft.GamingApp', 'Microsoft.XboxGamingOverlay', 'Microsoft.XboxGameOverlay', 'Microsoft.XboxIdentityProvider',
+        'Microsoft.XboxSpeechToTextOverlay', 'Microsoft.Xbox.TCUI', 'Microsoft.GamingServices',
         'Microsoft.SecHealthUI', 'Microsoft.WindowsNotepad', 'Microsoft.WindowsCalculator', 'Microsoft.WindowsTerminal',
         'Microsoft.Windows.Photos', 'Microsoft.Paint', 'Microsoft.ScreenSketch', 'Microsoft.ZuneMusic',
         'Microsoft.MicrosoftEdge.Stable', 'Microsoft.ApplicationCompatibilityEnhancements',
@@ -175,7 +181,10 @@ try {
         'Microsoft.WebMediaExtensions', 'Microsoft.WebpImageExtension', 'Microsoft.RawImageExtension',
         'Microsoft.AV1VideoExtension', 'Microsoft.AVCEncoderVideoExtension', 'Microsoft.MPEG2VideoExtension'
     )
-    $keepPrefixes = @('Microsoft.VCLibs', 'Microsoft.UI.Xaml', 'Microsoft.NET.Native', 'Microsoft.WindowsAppRuntime', 'Microsoft.Services.Store')
+    # Frameworks, plus the Windows 11 shell packages (Start, Search, File Explorer) that newer builds list as provisioned.
+    $keepPrefixes = @('Microsoft.VCLibs', 'Microsoft.UI.Xaml', 'Microsoft.NET.Native', 'Microsoft.WindowsAppRuntime', 'Microsoft.Services.Store',
+                      'Microsoft.Winget', 'MicrosoftWindows.Client.', 'MicrosoftWindows.UndockedDevKit', 'Microsoft.Windows.ShellExperienceHost',
+                      'Microsoft.Windows.StartMenuExperienceHost', 'Microsoft.AAD.BrokerPlugin', 'Microsoft.AccountsControl')
     foreach ($p in @(Get-AppxProvisionedPackage -Path $MountDir)) {
         $name = $p.DisplayName
         $isKept = ($keep -contains $name)
@@ -192,7 +201,8 @@ try {
                      'Print.Fax.Scan', 'Language.Handwriting', 'Language.OCR', 'Hello.Face')
     foreach ($c in @(Get-WindowsCapability -Path $MountDir | Where-Object { "$($_.State)" -eq 'Installed' })) {
         $base = $c.Name.Split('~')[0]
-        if ($capPrefixes -contains $base) {
+        $match = @($capPrefixes | Where-Object { $base -eq $_ -or $base -like "$_.*" }).Count -gt 0   # e.g. Hello.Face.20134
+        if ($match) {
             try { Remove-WindowsCapability -Path $MountDir -Name $c.Name -ErrorAction Stop | Out-Null; Info "removed $($c.Name)" }
             catch { Warn "could not remove $($c.Name) ($($_.Exception.Message))" }
         }
@@ -346,7 +356,14 @@ catch {
     throw
 }
 finally {
-    if ($script:Hives.Count -gt 0) { Dismount-Hives }
-    if ($WimMounted) { Write-Host '    Discarding the mounted image...' -ForegroundColor Yellow; Dismount-WindowsImage -Path $MountDir -Discard -ErrorAction SilentlyContinue | Out-Null }
+    if ($script:Hives.Count -gt 0) { try { Dismount-Hives } catch { Write-Host "    $($_.Exception.Message)" -ForegroundColor Red } }
+    if ($WimMounted) {
+        Write-Host '    Discarding the mounted image...' -ForegroundColor Yellow
+        try { Dismount-WindowsImage -Path $MountDir -Discard -ErrorAction Stop | Out-Null }
+        catch {
+            Write-Host "    Could not unmount $MountDir. Restart the PC, then run in an admin prompt:" -ForegroundColor Red
+            Write-Host "      dism /Cleanup-Wim   and delete $WorkDir" -ForegroundColor Red
+        }
+    }
     if ($IsoMounted) { Dismount-DiskImage -ImagePath $IsoPath -ErrorAction SilentlyContinue | Out-Null }
 }

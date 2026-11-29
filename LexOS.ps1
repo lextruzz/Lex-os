@@ -153,12 +153,19 @@ function Undo-All {
 function Repair-AntiCheat {
     # Valorant (VAN:Restriction) and FACEIT can require Memory Integrity / virtualization security for some accounts.
     $ids = @('memory-integrity-off', 'hypervisor-off')
-    $undone = 0
     foreach ($id in $ids) {
-        if (Test-LexTweakApplied $id) { if (Undo-LexTweak -Id $id -Tweak (Get-TweakById $id)) { $undone++ } }
+        if (Test-LexTweakApplied $id) { Undo-LexTweak -Id $id -Tweak (Get-TweakById $id) | Out-Null }
     }
-    if ($undone -gt 0) { Write-LexLog 'Memory Integrity and the hypervisor are back on. Restart, then launch the game.' 'Ok' }
-    else { Write-LexLog 'Lex OS had not turned those off. If the game still asks, turn on Memory Integrity in Windows Security > Device security > Core isolation.' 'Warn' }
+    # Make sure they end up ON, even if they were off before Lex OS (undo alone only restores the old value).
+    try {
+        Set-LexRegistryValue -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' -Name 'Enabled' -Type 'DWord' -Value 1
+        $ErrorActionPreference = 'Continue'
+        bcdedit /set hypervisorlaunchtype auto 2>$null | Out-Null
+        $ErrorActionPreference = 'Stop'
+        Write-LexLog 'Memory Integrity and the hypervisor are on. Restart, then launch the game.' 'Ok'
+    } catch {
+        Write-LexLog "Could not turn Memory Integrity on ($($_.Exception.Message)). Turn it on in Windows Security > Device security > Core isolation." 'Error'
+    }
 }
 
 function Read-Choice([string]$Prompt) { Write-Host $Prompt -NoNewline -ForegroundColor White; return "$(Read-Host)".Trim() }

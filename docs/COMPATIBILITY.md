@@ -43,3 +43,9 @@ Game Bar, Xbox identity/TCUI, Gaming Services, and the services they need (Xbox 
 networking, controllers, Windows Update, BITS, Delivery Optimization, licensing, Microsoft account
 sign-in, IP Helper for party chat). The "Store apps can't run in the background" tweak exempts the
 Xbox app, Game Bar and the Store.
+
+## Before selling the Image Builder
+
+Test one full install from the **newest** official Windows 11 ISO in a VM or on a spare SSD:
+Microsoft keeps changing how setup handles local accounts. If setup insists on a Microsoft account,
+the local-account bypass in the builder needs updating for that build.
