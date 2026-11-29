@@ -11,22 +11,24 @@
 .EXAMPLE
     .\LexOS.ps1                                              # interactive menu
     .\LexOS.ps1 -Action List                                 # show all tweaks and whether they are on
-    .\LexOS.ps1 -Action Apply -Preset Recommended -DryRun    # preview what would change
-    .\LexOS.ps1 -Action Apply -Preset Recommended
-    .\LexOS.ps1 -Action Apply -Ids memory-integrity-off
+    .\LexOS.ps1 -Action Apply -Preset Extreme -DryRun        # preview what would change
+    .\LexOS.ps1 -Action Apply -Preset Extreme -Force         # everything, no confirmation screen
+    .\LexOS.ps1 -Action Apply -Preset Performance
+    .\LexOS.ps1 -Action Apply -Ids cpu-idle-off, irq-affinity
     .\LexOS.ps1 -Action Revert                               # undo everything Lex OS changed
 #>
 [CmdletBinding()]
 param(
     [ValidateSet('Menu', 'List', 'Apply', 'Revert')][string]$Action = 'Menu',
-    [ValidateSet('Minimal', 'Recommended')][string]$Preset = 'Recommended',
+    [ValidateSet('Basic', 'Performance', 'Extreme')][string]$Preset = 'Extreme',
     [string[]]$Ids,
     [switch]$DryRun,
-    [switch]$NoRestorePoint
+    [switch]$NoRestorePoint,
+    [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
-$LexVersion = '0.1.0'
+$LexVersion = '0.2.0'
 
 # Files downloaded in a zip are marked as "from the internet"; unblock our own files so they load.
 Get-ChildItem -Path $PSScriptRoot -Recurse -File -Include *.ps1, *.psm1 -ErrorAction SilentlyContinue |
@@ -35,8 +37,13 @@ Get-ChildItem -Path $PSScriptRoot -Recurse -File -Include *.ps1, *.psm1 -ErrorAc
 Import-Module (Join-Path $PSScriptRoot 'src\LexOS.Core.psm1') -Force
 . (Join-Path $PSScriptRoot 'src\Tweaks.ps1')
 
-$AllTweaks = @(Get-LexTweaks)
-$LevelsByPreset = @{ Minimal = @('Safe'); Recommended = @('Safe', 'Moderate') }
+# Group the catalog by category for display. Order inside a category is kept (undo relies on it).
+$CategoryOrder = @('Gaming', 'Power', 'CPU & GPU', 'Network', 'Input', 'Background', 'Storage', 'Visual', 'Security trade-offs')
+$catalog = @(Get-LexTweaks)
+$AllTweaks = @()
+foreach ($c in $CategoryOrder) { $AllTweaks += @($catalog | Where-Object { $_.Category -eq $c }) }
+$AllTweaks += @($catalog | Where-Object { $CategoryOrder -notcontains $_.Category })
+$LevelsByPreset = @{ Basic = @('Basic'); Performance = @('Basic', 'Performance'); Extreme = @('Basic', 'Performance', 'Extreme') }
 
 # ---------------------------------------------------------------- helpers
 
@@ -62,7 +69,7 @@ function Show-Header {
 function Show-TweakList {
     $i = 0
     $category = ''
-    $levelColors = @{ Safe = 'DarkGreen'; Moderate = 'DarkYellow'; Advanced = 'Red' }
+    $levelColors = @{ Basic = 'DarkGreen'; Performance = 'DarkYellow'; Extreme = 'Red' }
     foreach ($t in $AllTweaks) {
         $i++
         if ($t.Category -ne $category) {
@@ -74,9 +81,9 @@ function Show-TweakList {
         if (Test-LexTweakApplied $t.Id) { $mark = '[ON]'; $color = 'Green' }
         Write-Host ("  {0,3}  " -f $i) -NoNewline
         Write-Host $mark -ForegroundColor $color -NoNewline
-        Write-Host (" {0,-9}" -f $t.Level) -ForegroundColor $levelColors[$t.Level] -NoNewline
+        Write-Host (" {0,-12}" -f $t.Level) -ForegroundColor $levelColors[$t.Level] -NoNewline
         Write-Host (" {0}" -f $t.Name)
-        Write-Host ("                      {0}" -f $t.Summary) -ForegroundColor DarkGray
+        Write-Host ("                         {0}" -f $t.Summary) -ForegroundColor DarkGray
     }
     Write-Host ''
 }
@@ -101,6 +108,15 @@ function Assert-Admin {
 function Invoke-TweakSet {
     param([array]$Tweaks)
     if (-not $Tweaks -or $Tweaks.Count -eq 0) { Write-LexLog 'Nothing to apply.'; return }
+    # One screen listing the Windows security features this will switch off. Customers must know.
+    $security = @($Tweaks | Where-Object { $_.ContainsKey('Security') -and $_.Security -and -not (Test-LexTweakApplied $_.Id) })
+    if ($security.Count -gt 0 -and -not $DryRun -and -not $Force) {
+        Write-Host ''
+        Write-Host '  This turns OFF these Windows security features for maximum FPS:' -ForegroundColor Yellow
+        foreach ($t in $security) { Write-Host "    - $($t.Name)" -ForegroundColor Yellow }
+        Write-Host '  Everything can be switched back on with "Undo everything".' -ForegroundColor DarkGray
+        if ((Read-Choice '  Continue? (y/n): ') -ne 'y') { Write-LexLog 'Cancelled. Nothing was changed.'; return }
+    }
     if (-not $DryRun -and -not $NoRestorePoint) { New-LexRestorePoint | Out-Null }
     $applied = 0; $failed = 0; $reboot = $false
     foreach ($t in $Tweaks) {
@@ -152,12 +168,6 @@ function Show-Picker {
             if (Test-LexTweakApplied $t.Id) { $toUndo += $t } else { $toApply += $t }
         }
         foreach ($t in $toUndo) { Undo-LexTweak -Id $t.Id -Tweak $t | Out-Null }
-        foreach ($t in @($toApply | Where-Object { $_.Level -eq 'Advanced' })) {
-            Write-Host ''
-            Write-Host "  ADVANCED: $($t.Name)" -ForegroundColor Red
-            Write-Host "  $($t.Notes)" -ForegroundColor Yellow
-            if ((Read-Choice '  Apply it anyway? (y/n): ') -ne 'y') { $toApply = @($toApply | Where-Object { $_.Id -ne $t.Id }) }
-        }
         if ($toApply.Count -gt 0) { Invoke-TweakSet $toApply }
         Wait-Enter
     }
@@ -168,23 +178,25 @@ function Show-Menu {
         Show-Header
         Write-Host "  Tweaks on: $(@(Get-LexAppliedIds).Count) of $($AllTweaks.Count)" -ForegroundColor DarkGray
         Write-Host ''
-        Write-Host '  1  Apply Recommended (Safe + Moderate)'
-        Write-Host '  2  Apply Minimal (Safe only)'
-        Write-Host '  3  Pick tweaks one by one'
-        Write-Host '  4  Benchmark a game (LexBench)'
-        Write-Host '  5  Undo everything'
+        Write-Host '  1  EXTREME      everything, maximum FPS and lowest latency' -ForegroundColor Red
+        Write-Host '  2  Performance  Basic + Performance tweaks, no security trade-offs' -ForegroundColor Yellow
+        Write-Host '  3  Basic        clean, debloated Windows'
+        Write-Host '  4  Pick tweaks one by one'
+        Write-Host '  5  Benchmark a game (LexBench)'
+        Write-Host '  6  Undo everything'
         Write-Host '  Q  Quit'
         Write-Host ''
         switch ((Read-Choice '  Choose: ').ToUpper()) {
-            '1' { Show-Header; Invoke-TweakSet (Get-PresetTweaks 'Recommended'); Wait-Enter }
-            '2' { Show-Header; Invoke-TweakSet (Get-PresetTweaks 'Minimal'); Wait-Enter }
-            '3' { Show-Picker }
-            '4' {
+            '1' { Show-Header; Invoke-TweakSet (Get-PresetTweaks 'Extreme'); Wait-Enter }
+            '2' { Show-Header; Invoke-TweakSet (Get-PresetTweaks 'Performance'); Wait-Enter }
+            '3' { Show-Header; Invoke-TweakSet (Get-PresetTweaks 'Basic'); Wait-Enter }
+            '4' { Show-Picker }
+            '5' {
                 try { & (Join-Path $PSScriptRoot 'bench\LexBench.ps1') }
                 catch { Write-LexLog "Benchmark stopped: $($_.Exception.Message)" 'Error' }
                 Wait-Enter
             }
-            '5' {
+            '6' {
                 Show-Header
                 if ((Read-Choice '  Undo every Lex OS change? (y/n): ') -eq 'y') { Undo-All }
                 Wait-Enter

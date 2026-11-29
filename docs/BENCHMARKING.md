@@ -23,11 +23,11 @@ or a YouTuber re-tests them. This is the method.
 ## The procedure
 
 1. Fresh, updated Windows 11 with your drivers installed. No tweaks.
-2. Run `Start-LexOS.cmd`, choose **4 Benchmark**, label it `stock`. Do this for each game.
-3. Apply Lex OS (Recommended). Restart.
+2. Run `Start-LexOS.cmd`, choose **5 Benchmark**, label it `stock`. Do this for each game.
+3. Apply Lex OS (EXTREME). Restart.
 4. Benchmark again, label it `lexos`. LexBench offers to compare with the `stock` result.
-5. Optional: apply individual Advanced tweaks one at a time and benchmark each, so you know
-   which ones actually help on your hardware. Drop the ones that don't.
+5. Then undo Extreme tweaks one at a time (menu 4 toggles them) and benchmark each, so you know
+   which ones actually help on your hardware. Keep the winners; that tuned set is what you sell.
 
 ## What to publish
 

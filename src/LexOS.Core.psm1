@@ -160,7 +160,11 @@ function Get-LexTweakRegistryPlan {
     # The full list of registry writes for a tweak, including service startup changes.
     param([Parameter(Mandatory)][hashtable]$Tweak)
     $plan = @()
-    if ($Tweak.ContainsKey('Registry')) { $plan += @($Tweak.Registry) }
+    if ($Tweak.ContainsKey('Registry') -and $Tweak.Registry) {
+        # A scriptblock builds the list on this PC (e.g. paths that contain device IDs).
+        if ($Tweak.Registry -is [scriptblock]) { $plan += @(& $Tweak.Registry | Where-Object { $_ -is [hashtable] }) }
+        else { $plan += @($Tweak.Registry) }
+    }
     if ($Tweak.ContainsKey('Services')) {
         # Services are changed through their registry Start value so the exact original can be restored.
         $startValues = @{ Automatic = 2; Manual = 3; Disabled = 4 }

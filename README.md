@@ -24,10 +24,14 @@ That's what makes it legal to sell.
 
 ## Presets
 
-- **Recommended**: every Safe and Moderate tweak.
-- **Minimal**: Safe tweaks only.
-- **Advanced** tweaks (Memory Integrity off, dynamic tick off, search indexing off) are never applied by a
-  preset. You pick them one by one, and Lex OS shows a warning first.
+| Preset | What's in it |
+|---|---|
+| **EXTREME** (default) | Everything: the Basic and Performance tweaks plus IRQ affinity, MSI mode, GPU locked at full clocks, CPU C-states off, global timer resolution, dynamic tick off, small input buffers, fullscreen optimizations off, hard service cuts, and the security trade-offs (Memory Integrity, Hyper-V/VBS, Spectre mitigations, Defender real-time). |
+| **Performance** | Basic tweaks plus scheduler tuning, power throttling off, network card latency tuning, leaner file system, Defender game-folder exclusions, debloat. No security trade-offs. |
+| **Basic** | Clean, debloated Windows: Game Mode, no background recording, telemetry and ads off, power plan, and so on. |
+
+Some Extreme tweaks help on one PC and hurt on another (for example, C-states off can lower boost
+clocks on a hot X3D chip). Benchmark with LexBench and undo the ones that don't pay off on your hardware.
 
 Run `.\LexOS.ps1 -Action List` to see every tweak with a one-line explanation.
 
@@ -41,22 +45,25 @@ Run `.\LexOS.ps1 -Action List` to see every tweak with a one-line explanation.
   want from the Microsoft Store. Apps that hold data or matter for work/family (Sticky Notes, Outlook,
   work Teams, Family Safety) are never removed.
 - Logs: `C:\ProgramData\LexOS\logs\`.
-- Not touched on purpose: Windows Defender, Windows Update, Secure Boot/TPM, Spectre mitigations.
+- Before applying, Lex OS shows one screen listing the Windows security features Extreme turns off.
+  `-Force` skips it on the command line.
+- Not touched: Windows Update, Secure Boot/TPM. Defender real-time protection can only be turned off
+  after the user turns off Tamper Protection themselves (Windows doesn't allow programs to do it).
 
 ## Quick start (on your Windows PC)
 
 1. Download this repo as a zip and extract it.
 2. Put PresentMon in `bench\tools\` (see the README there).
-3. Benchmark stock Windows first: `Start-LexOS.cmd` > **4** > label `stock`.
+3. Benchmark stock Windows first: `Start-LexOS.cmd` > **5** > label `stock`.
 4. Preview the changes without making them: `powershell -ExecutionPolicy Bypass -File .\LexOS.ps1 -Action Apply -DryRun` (from an admin terminal).
-5. `Start-LexOS.cmd` > **1** (Recommended). Restart.
+5. `Start-LexOS.cmd` > **1** (EXTREME). Restart.
 6. Benchmark again with the label `lexos` and compare.
 
 ## Command line
 
 ```powershell
 .\LexOS.ps1 -Action List
-.\LexOS.ps1 -Action Apply -Preset Recommended [-DryRun] [-NoRestorePoint]
+.\LexOS.ps1 -Action Apply -Preset Extreme|Performance|Basic [-DryRun] [-Force] [-NoRestorePoint]
 .\LexOS.ps1 -Action Apply -Ids hags-on, power-plan
 .\LexOS.ps1 -Action Revert                 # undo everything
 .\LexOS.ps1 -Action Revert -Ids debloat    # undo one tweak
