@@ -3,6 +3,8 @@
 # Compatible with Windows PowerShell 5.1 (the version that ships with Windows).
 
 Set-StrictMode -Version 2.0
+# Modules don't inherit the caller's preference; make every failure inside the engine a real error.
+$ErrorActionPreference = 'Stop'
 
 $script:LexRoot     = Join-Path $env:ProgramData 'LexOS'
 $script:StatePath   = Join-Path $script:LexRoot 'state.json'
@@ -15,6 +17,13 @@ $script:State       = $null
 function Initialize-LexOS {
     foreach ($dir in @($script:LexRoot, $script:LogDir)) {
         if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    }
+    # Only admins and SYSTEM may change Lex OS state (it is replayed as admin on undo). Users can read it.
+    if (Test-LexAdmin) {
+        $ErrorActionPreference = 'Continue'   # native tool; check the exit code instead
+        & icacls.exe $script:LexRoot /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /T /C /Q 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-LexLog "Could not lock down $($script:LexRoot) permissions (icacls exit $LASTEXITCODE)." 'Warn' }
+        $ErrorActionPreference = 'Stop'
     }
     $script:LogFile = Join-Path $script:LogDir ("lexos-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
     $script:State = Read-LexState
@@ -116,14 +125,14 @@ function Set-LexRegistryValue {
         [Parameter(Mandatory)][string]$Type,
         [Parameter(Mandatory)][AllowEmptyString()][AllowNull()]$Value
     )
-    if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
+    if (-not (Test-Path $Path)) { New-Item -Path $Path -Force -ErrorAction Stop | Out-Null }
     switch ($Type) {
         'DWord'  { $Value = [BitConverter]::ToInt32([BitConverter]::GetBytes([int64]$Value), 0) }  # 0xFFFFFFFF -> -1
         'QWord'  { $Value = [int64]$Value }
         'Binary' { if ($Value -is [string]) { $Value = [Convert]::FromBase64String($Value) } }
         'MultiString' { $Value = [string[]]@($Value) }
     }
-    New-ItemProperty -Path $Path -Name $Name -PropertyType $Type -Value $Value -Force | Out-Null
+    New-ItemProperty -Path $Path -Name $Name -PropertyType $Type -Value $Value -Force -ErrorAction Stop | Out-Null
 }
 
 function Restore-LexRegistryValue {
@@ -131,12 +140,15 @@ function Restore-LexRegistryValue {
     if ($Saved.Existed) {
         Set-LexRegistryValue -Path $Saved.Path -Name $Saved.Name -Type $Saved.Type -Value $Saved.Value
     } elseif (Test-Path $Saved.Path) {
-        Remove-ItemProperty -Path $Saved.Path -Name $Saved.Name -ErrorAction SilentlyContinue
+        $key = Get-Item -Path $Saved.Path -ErrorAction Stop
+        if ($key.GetValueNames() -contains $Saved.Name) {
+            Remove-ItemProperty -Path $Saved.Path -Name $Saved.Name -ErrorAction Stop
+        }
         # Remove keys we created, but only if we left them empty.
         if (-not $Saved.KeyExisted) {
-            $key = Get-Item -Path $Saved.Path -ErrorAction SilentlyContinue
-            if ($key -and $key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) {
-                Remove-Item -Path $Saved.Path -Force -ErrorAction SilentlyContinue
+            $key = Get-Item -Path $Saved.Path -ErrorAction Stop
+            if ($key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0) {
+                Remove-Item -Path $Saved.Path -Force -ErrorAction Stop
             }
         }
     }
@@ -211,24 +223,44 @@ function Undo-LexTweak {
     param([Parameter(Mandatory)][string]$Id, [hashtable]$Tweak)
     if (-not (Test-LexTweakApplied $Id)) { return $true }
     $record = $script:State.Applied[$Id]
-    $name = $Id
-    if ($Tweak) { $name = $Tweak.Name }
+
+    if (-not $Tweak) {
+        # Unknown id (renamed in a newer version, or a tampered state file). Never replay registry
+        # writes we can't check against the catalog.
+        Write-LexLog "Unknown tweak '$Id' in the state file; leaving its settings alone and forgetting it." 'Warn'
+        $script:State.Applied.Remove($Id)
+        Save-LexState
+        return $true
+    }
+    $name = $Tweak.Name
 
     $ok = $true
-    if ($Tweak -and $Tweak.ContainsKey('Revert') -and $Tweak.Revert) {
+    if ($Tweak.ContainsKey('Revert') -and $Tweak.Revert) {
         try { & $Tweak.Revert $record.Data } catch { $ok = $false; Write-LexLog "${name}: revert command failed ($($_.Exception.Message))." 'Error' }
     }
+
+    # Only restore values this tweak is allowed to touch.
+    $allowed = @{}
+    foreach ($p in (Get-LexTweakRegistryPlan -Tweak $Tweak)) { $allowed["$($p.Path)|$($p.Name)"] = $true }
     $saved = @()
     if ($record.ContainsKey('Registry') -and $record.Registry) { $saved = @($record.Registry) }
     [array]::Reverse($saved)
     foreach ($s in $saved) {
+        if (-not $allowed.ContainsKey("$($s.Path)|$($s.Name)")) {
+            Write-LexLog "${name}: skipping unexpected entry $($s.Path)\$($s.Name) in the state file." 'Warn'
+            continue
+        }
         try { Restore-LexRegistryValue -Saved $s } catch { $ok = $false; Write-LexLog "${name}: could not restore $($s.Path)\$($s.Name) ($($_.Exception.Message))." 'Error' }
     }
 
     if ($ok) {
         $script:State.Applied.Remove($Id)
         Save-LexState
-        Write-LexLog "${name}: reverted." 'Ok'
+        if ($Tweak.ContainsKey('UndoNote') -and $Tweak.UndoNote) {
+            Write-LexLog "${name}: undone, but $($Tweak.UndoNote)" 'Warn'
+        } else {
+            Write-LexLog "${name}: reverted." 'Ok'
+        }
     }
     return $ok
 }
@@ -240,6 +272,7 @@ function New-LexRestorePoint {
         return $false
     }
     try {
+        Write-LexLog "Making sure System Restore is on for $($env:SystemDrive) (Lex OS leaves it on afterwards)."
         Enable-ComputerRestore -Drive "$($env:SystemDrive)\" -ErrorAction SilentlyContinue
         # Windows only allows one restore point per 24h unless this is set to 0.
         $freqKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'

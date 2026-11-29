@@ -34,9 +34,12 @@ Run `.\LexOS.ps1 -Action List` to see every tweak with a one-line explanation.
 ## Safety
 
 - A Windows restore point is created before tweaks are applied.
-- Every registry value and service setting is saved to `C:\ProgramData\LexOS\state.json` before it
-  changes. **Undo everything** puts them back exactly.
-- Removed bloat apps can't be put back automatically; reinstall them from the Microsoft Store.
+- Every registry value, service setting, power plan and boot setting is saved to
+  `C:\ProgramData\LexOS\state.json` before it changes. **Undo everything** puts them back.
+  That folder is locked so only administrators can edit it.
+- **Exception:** removed bloat apps are not reinstalled by Undo (it tells you so). Reinstall any you
+  want from the Microsoft Store. Apps that hold data or matter for work/family (Sticky Notes, Outlook,
+  work Teams, Family Safety) are never removed.
 - Logs: `C:\ProgramData\LexOS\logs\`.
 - Not touched on purpose: Windows Defender, Windows Update, Secure Boot/TPM, Spectre mitigations.
 

@@ -120,10 +120,15 @@ function Undo-All {
     # Undo in reverse catalog order.
     $ordered = @($AllTweaks | Where-Object { $ids -contains $_.Id })
     [array]::Reverse($ordered)
-    foreach ($t in $ordered) { Undo-LexTweak -Id $t.Id -Tweak $t | Out-Null }
-    # Anything recorded that is no longer in the catalog (from an older version): restore its registry values.
+    $failed = 0
+    foreach ($t in $ordered) { if (-not (Undo-LexTweak -Id $t.Id -Tweak $t)) { $failed++ } }
+    # Ids not in this version's catalog are forgotten without replaying their registry writes.
     foreach ($id in $ids) { if (-not (Get-TweakById $id)) { Undo-LexTweak -Id $id | Out-Null } }
-    Write-LexLog 'Everything Lex OS changed has been undone. Restart to finish.' 'Ok'
+    if ($failed -gt 0) {
+        Write-LexLog "$failed tweak(s) could not be fully undone; see the messages above. Run Undo again or use the restore point." 'Error'
+    } else {
+        Write-LexLog 'Everything Lex OS changed has been undone. Restart to finish.' 'Ok'
+    }
 }
 
 function Read-Choice([string]$Prompt) { Write-Host $Prompt -NoNewline -ForegroundColor White; return "$(Read-Host)".Trim() }
@@ -174,7 +179,11 @@ function Show-Menu {
             '1' { Show-Header; Invoke-TweakSet (Get-PresetTweaks 'Recommended'); Wait-Enter }
             '2' { Show-Header; Invoke-TweakSet (Get-PresetTweaks 'Minimal'); Wait-Enter }
             '3' { Show-Picker }
-            '4' { & (Join-Path $PSScriptRoot 'bench\LexBench.ps1'); Wait-Enter }
+            '4' {
+                try { & (Join-Path $PSScriptRoot 'bench\LexBench.ps1') }
+                catch { Write-LexLog "Benchmark stopped: $($_.Exception.Message)" 'Error' }
+                Wait-Enter
+            }
             '5' {
                 Show-Header
                 if ((Read-Choice '  Undo every Lex OS change? (y/n): ') -eq 'y') { Undo-All }

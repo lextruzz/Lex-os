@@ -43,6 +43,12 @@ function Get-FrameTimes {
     if (-not $ftCol) { throw "$Path has no frame-time column (expected MsBetweenPresents or FrameTime)." }
     $latCol = @('DisplayLatency', 'MsUntilDisplayed') | Where-Object { $cols -contains $_ } | Select-Object -First 1
 
+    # A process can present on several swap chains (game + overlay/launcher). Keep the busiest one: the game.
+    if ($cols -contains 'SwapChainAddress') {
+        $main = $rows | Group-Object -Property SwapChainAddress | Sort-Object Count -Descending | Select-Object -First 1
+        if ($main) { $rows = @($main.Group) }
+    }
+
     $culture = [Globalization.CultureInfo]::InvariantCulture
     $style = [Globalization.NumberStyles]::Float
     $frames = New-Object System.Collections.Generic.List[double]
@@ -139,9 +145,13 @@ function Get-SystemSnapshot {
 # ---------------------------------------------------------------- capture
 
 function Find-PresentMon {
-    $local = Get-ChildItem -Path $ToolsDir -Filter 'PresentMon*.exe' -ErrorAction SilentlyContinue |
-        Sort-Object Name -Descending | Select-Object -First 1
-    if ($local) { return $local.FullName }
+    # Prefer the console app named like PresentMon-2.3.1-x64.exe, newest version first.
+    $exes = @(Get-ChildItem -Path $ToolsDir -Filter 'PresentMon*.exe' -ErrorAction SilentlyContinue)
+    $versioned = @($exes | Where-Object { $_.Name -match '^PresentMon-(\d+(\.\d+){1,3})' } |
+        Sort-Object { [version]([regex]::Match($_.Name, '^PresentMon-(\d+(\.\d+){1,3})').Groups[1].Value) } -Descending)
+    if ($versioned.Count -gt 0) { return $versioned[0].FullName }
+    $plain = @($exes | Where-Object { $_.Name -notmatch 'Service|Setup|Capture|Overlay' })
+    if ($plain.Count -gt 0) { return $plain[0].FullName }
     return $null
 }
 
@@ -277,6 +287,7 @@ if (-not $Game) {
     Write-Host '    FortniteClient-Win64-Shipping  |  cs2  |  VALORANT-Win64-Shipping  |  cod  |  r5apex' -ForegroundColor DarkGray
     $Game = "$(Read-Host '  Game')".Trim()
 }
+if (-not $Game) { Write-Host '  No game entered.' -ForegroundColor Yellow; return }
 $exe = $Game
 if ($exe -notlike '*.exe') { $exe = "$exe.exe" }
 $Game = $exe -replace '\.exe$', ''
@@ -306,7 +317,8 @@ Show-Stats $result
 $saved = Save-Result $result
 
 # Offer a comparison against an earlier result for the same game.
-$others = @(Get-ChildItem -Path $ResultsDir -Filter "*-$Game.json" -ErrorAction SilentlyContinue |
+$safeGameName = ($Game -replace '[^A-Za-z0-9_-]', '')
+$others = @(Get-ChildItem -Path $ResultsDir -Filter "*-$safeGameName.json" -ErrorAction SilentlyContinue |
     Where-Object { $_.FullName -ne $saved } | Sort-Object LastWriteTime -Descending | Select-Object -First 5)
 if ($others.Count -gt 0) {
     Write-Host ''

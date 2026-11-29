@@ -96,6 +96,7 @@ function Get-LexTweaks {
                 if (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue) { return 'laptop detected; a max-performance plan drains the battery' }
             }
             Apply = {
+                $ErrorActionPreference = 'Continue'   # native tool; exit codes are checked below
                 $guidRx = '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'
                 $previous = [regex]::Match((powercfg /getactivescheme | Out-String), $guidRx).Value
                 $created = $null
@@ -106,19 +107,36 @@ function Get-LexTweaks {
                     if ($created) { break }
                 }
                 if (-not $created) { throw 'could not create a power plan' }
-                powercfg /changename $created 'Lex OS Performance' 'Lex OS: maximum performance for gaming' | Out-Null
-                # USB selective suspend: off
-                powercfg /setacvalueindex $created 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0 | Out-Null
-                # PCI Express link state power management: off
-                powercfg /setacvalueindex $created 501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a576df5 0 | Out-Null
-                powercfg /setactive $created | Out-Null
-                if ($LASTEXITCODE -ne 0) { powercfg /delete $created | Out-Null; throw 'could not activate the power plan' }
+                $steps = @(
+                    @('/changename', $created, 'Lex OS Performance', 'Lex OS: maximum performance for gaming'),
+                    # USB selective suspend: off
+                    @('/setacvalueindex', $created, '2a737441-1930-4402-8d77-b2bebba308a3', '48e6b7a6-50f5-4782-a5d4-53bb8f07e226', '0'),
+                    # PCI Express link state power management: off
+                    @('/setacvalueindex', $created, '501a4d13-42af-4429-9fd1-a8218c268e20', 'ee12f906-d277-404b-b6da-e5fa1a576df5', '0'),
+                    @('/setactive', $created)
+                )
+                foreach ($s in $steps) {
+                    & powercfg @s 2>$null | Out-Null
+                    if ($LASTEXITCODE -ne 0) {
+                        if ($previous) { powercfg /setactive $previous 2>$null | Out-Null }
+                        powercfg /delete $created 2>$null | Out-Null
+                        throw "powercfg $($s[0]) failed"
+                    }
+                }
                 return @{ Previous = $previous; Created = $created }
             }
             Revert = {
                 param($data)
-                if ($data.Previous) { powercfg /setactive $data.Previous | Out-Null }
-                if ($data.Created) { powercfg /delete $data.Created | Out-Null }
+                $ErrorActionPreference = 'Continue'
+                $balanced = '381b4222-f694-41f0-9685-ff5bb260df2e'
+                $back = $false
+                if ($data.Previous) { powercfg /setactive $data.Previous 2>$null | Out-Null; $back = ($LASTEXITCODE -eq 0) }
+                if (-not $back) { powercfg /setactive $balanced 2>$null | Out-Null; $back = ($LASTEXITCODE -eq 0) }
+                if (-not $back) { throw 'could not switch back to your previous power plan or Balanced' }
+                if ($data.Created) {
+                    powercfg /delete $data.Created 2>$null | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw "could not delete the Lex OS power plan ($($data.Created))" }
+                }
             }
         }
         @{
@@ -126,13 +144,24 @@ function Get-LexTweaks {
             Summary = 'Makes "Shut down" a real shutdown and frees several GB of disk space.'
             Notes = 'Fast Startup keeps drivers half-asleep between boots, which can cause odd driver issues after updates.'
             Apply = {
-                $wasOn = $false
-                $v = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -Name 'HibernateEnabled' -ErrorAction SilentlyContinue
-                if ($v -and $v.HibernateEnabled -eq 1) { $wasOn = $true }
-                powercfg /hibernate off | Out-Null
-                return @{ WasOn = $wasOn }
+                $ErrorActionPreference = 'Continue'
+                $power = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -ErrorAction SilentlyContinue
+                $wasOn = $false; $reduced = $false
+                if ($power -and ($power.PSObject.Properties.Name -contains 'HibernateEnabled') -and $power.HibernateEnabled -eq 1) { $wasOn = $true }
+                if ($power -and ($power.PSObject.Properties.Name -contains 'HiberFileType') -and $power.HiberFileType -eq 1) { $reduced = $true }
+                powercfg /hibernate off 2>$null | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw 'powercfg /hibernate off failed' }
+                return @{ WasOn = $wasOn; Reduced = $reduced }
             }
-            Revert = { param($data) if ($data.WasOn) { powercfg /hibernate on | Out-Null } }
+            Revert = {
+                param($data)
+                $ErrorActionPreference = 'Continue'
+                if ($data.WasOn) {
+                    powercfg /hibernate on 2>$null | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw 'powercfg /hibernate on failed' }
+                    if ($data.Reduced) { powercfg /hibernate /type reduced 2>$null | Out-Null }
+                }
+            }
         }
 
         # ------------------------------------------------------------ BACKGROUND / PRIVACY
@@ -165,9 +194,9 @@ function Get-LexTweaks {
             )
         }
         @{
-            Id = 'widgets-copilot-off'; Name = 'Widgets, Copilot and web search off'; Category = 'Background'; Level = 'Safe'; Reboot = $false
-            Summary = 'Removes the Widgets board, Copilot, and Bing results in Start search.'
-            Notes = 'Widgets and web search keep background processes (WebView) running. Start search still finds your files and apps.'
+            Id = 'widgets-copilot-off'; Name = 'Widgets and web search off'; Category = 'Background'; Level = 'Safe'; Reboot = $false
+            Summary = 'Removes the Widgets board and Bing results in Start search.'
+            Notes = 'Widgets and web search keep background processes (WebView) running. Start search still finds your files and apps. Also sets the older Copilot policy; the newer Copilot app is removed by "Remove preinstalled bloat apps".'
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'; Name = 'AllowNewsAndInterests'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot'; Name = 'TurnOffWindowsCopilot'; Type = 'DWord'; Value = 1 }
@@ -184,9 +213,9 @@ function Get-LexTweaks {
             )
         }
         @{
-            Id = 'wu-no-drivers'; Name = 'Windows Update leaves GPU drivers alone'; Category = 'Background'; Level = 'Safe'; Reboot = $false
-            Summary = 'Stops Windows Update from replacing the NVIDIA/AMD driver you chose.'
-            Notes = 'Windows Update still installs security updates. You update drivers yourself (NVIDIA app or the driver site).'
+            Id = 'wu-no-drivers'; Name = 'Windows Update doesn''t install drivers'; Category = 'Background'; Level = 'Moderate'; Reboot = $false
+            Summary = 'Stops Windows Update from installing ANY driver, so it can''t replace the GPU driver you chose.'
+            Notes = 'Applies to all drivers (GPU, Wi-Fi, Bluetooth, chipset, new devices). Security updates still install. You update drivers yourself.'
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'; Name = 'ExcludeWUDriversInQualityUpdate'; Type = 'DWord'; Value = 1 }
             )
@@ -194,7 +223,7 @@ function Get-LexTweaks {
         @{
             Id = 'background-apps-off'; Name = 'Store apps can''t run in the background'; Category = 'Background'; Level = 'Moderate'; Reboot = $false
             Summary = 'Stops Microsoft Store apps from running when they are closed.'
-            Notes = 'Store apps that rely on background notifications (e.g. Phone Link, some chat apps) will only update when open.'
+            Notes = 'Store apps that rely on background notifications (Phone Link, some chat apps, the Xbox app) will only update when open. Gaming Services (a service) is not affected.'
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsRunInBackground'; Type = 'DWord'; Value = 2 }
             )
@@ -215,18 +244,20 @@ function Get-LexTweaks {
         }
         @{
             Id = 'debloat'; Name = 'Remove preinstalled bloat apps'; Category = 'Background'; Level = 'Moderate'; Reboot = $false
-            Summary = 'Uninstalls News, Weather, Solitaire, Teams, Clipchamp, Copilot and similar apps.'
-            Notes = 'Keeps Xbox, Game Bar, Gaming Services, Store, Photos, Calculator, Notepad, Terminal, Phone Link. Undo = reinstall from the Store.'
+            Summary = 'Uninstalls News, Weather, Solitaire, Clipchamp, Copilot, consumer Teams chat and similar apps (for all accounts).'
+            Notes = 'Keeps Xbox, Game Bar, Gaming Services, Store, Photos, Calculator, Notepad, Terminal, Phone Link, Sticky Notes, Outlook, work Teams, Family Safety. Undo can''t reinstall apps; use the Store.'
+            UndoNote = 'removed apps are NOT reinstalled automatically. Reinstall any you want from the Microsoft Store.'
             Apply = {
                 # Kept on purpose: Xbox app, Xbox Game Bar, Gaming Services (Game Pass games and some overlays need them),
                 # Store, Photos, Calculator, Notepad, Terminal, Snipping Tool, Media Player, Phone Link.
+                # Also kept because removing them can lose data or break work/family setups:
+                # Sticky Notes (local notes), new Outlook (mail), MSTeams (work/school Teams), Microsoft Family (parental controls).
                 $bloat = @(
                     'Microsoft.BingNews', 'Microsoft.BingWeather', 'Microsoft.BingSearch', 'Microsoft.GetHelp', 'Microsoft.Getstarted',
                     'Microsoft.MicrosoftSolitaireCollection', 'Microsoft.MicrosoftOfficeHub', 'Microsoft.People',
                     'Microsoft.PowerAutomateDesktop', 'Microsoft.Todos', 'Microsoft.WindowsFeedbackHub', 'Microsoft.WindowsMaps',
-                    'Microsoft.ZuneVideo', 'Microsoft.549981C3F5F10', 'Microsoft.MicrosoftStickyNotes', 'Microsoft.WindowsAlarms',
-                    'Microsoft.Windows.DevHome', 'Microsoft.OutlookForWindows', 'Microsoft.Copilot',
-                    'MicrosoftTeams', 'MSTeams', 'Clipchamp.Clipchamp', 'MicrosoftCorporationII.MicrosoftFamily'
+                    'Microsoft.ZuneVideo', 'Microsoft.549981C3F5F10', 'Microsoft.WindowsAlarms',
+                    'Microsoft.Windows.DevHome', 'Microsoft.Copilot', 'MicrosoftTeams', 'Clipchamp.Clipchamp'
                 )
                 $provisioned = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue)
                 $removed = @()
@@ -267,10 +298,9 @@ function Get-LexTweaks {
         @{
             Id = 'memory-integrity-off'; Name = 'Memory Integrity (VBS/HVCI) off'; Category = 'Advanced'; Level = 'Advanced'; Reboot = $true
             Summary = 'Turns off Core Isolation > Memory Integrity. Often the biggest single FPS gain in CPU-bound games.'
-            Notes = 'Lowers protection against kernel-level malware. Some anti-cheats or work/school policies may require it ON.'
+            Notes = 'Lowers protection against kernel-level malware. Some anti-cheats or work/school policies may require it ON. If your PC locks this setting (UEFI lock / company policy), it has no effect; check Windows Security after restarting.'
             Registry = @(
                 @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'; Name = 'Enabled'; Type = 'DWord'; Value = 0 }
-                @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'; Name = 'EnableVirtualizationBasedSecurity'; Type = 'DWord'; Value = 0 }
             )
         }
         @{
@@ -282,14 +312,24 @@ function Get-LexTweaks {
                     $vol = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction SilentlyContinue
                     if ($vol -and "$($vol.ProtectionStatus)" -eq 'On') { return 'BitLocker is on; changing boot settings could ask for your recovery key' }
                 }
+                $ErrorActionPreference = 'Continue'
+                # The setting name isn't translated, so this works on any Windows language.
+                if ((bcdedit /enum '{current}' 2>$null | Out-String) -match 'disabledynamictick') {
+                    return 'dynamic tick is already configured on this PC; leaving it as it is'
+                }
             }
             Apply = {
-                $before = (bcdedit /enum '{current}' | Out-String) -match 'disabledynamictick\s+Yes'
-                bcdedit /set disabledynamictick yes | Out-Null
-                if ($LASTEXITCODE -ne 0) { throw 'bcdedit failed' }
-                return @{ WasSet = [bool]$before }
+                $ErrorActionPreference = 'Continue'
+                bcdedit /set disabledynamictick yes 2>$null | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw 'bcdedit /set disabledynamictick failed' }
+                return @{}
             }
-            Revert = { param($data) if (-not $data.WasSet) { bcdedit /deletevalue disabledynamictick | Out-Null } }
+            Revert = {
+                param($data)
+                $ErrorActionPreference = 'Continue'
+                bcdedit /deletevalue disabledynamictick 2>$null | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw 'bcdedit /deletevalue disabledynamictick failed' }
+            }
         }
         @{
             Id = 'search-index-manual'; Name = 'Search indexing on demand'; Category = 'Advanced'; Level = 'Advanced'; Reboot = $true
