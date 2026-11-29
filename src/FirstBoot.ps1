@@ -118,7 +118,8 @@ Step 2
 $lexos = Join-Path $Root 'LexOS.ps1'
 $p = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$lexos`"",
         '-Action', 'Apply', '-Preset', $Preset, '-Force', '-NoRestorePoint') -NoNewWindow -Wait -PassThru
-if ($p.ExitCode -ne 0) { Write-Host "    Lex OS finished with warnings (see $Log and ProgramData\LexOS\logs)." -ForegroundColor Yellow }
+$applyOk = ($p.ExitCode -eq 0)
+if (-not $applyOk) { Write-Host "    Lex OS could not finish (see $Log and ProgramData\LexOS\logs). After the restart, open Lex OS Toolkit and apply the preset again." -ForegroundColor Yellow }
 
 # ------------------------------------------------------------------ 4. toolkit shortcut
 Step 3
@@ -137,7 +138,8 @@ try {
 Step 4
 Write-Progress -Activity 'Lex OS setup' -Completed
 Write-Host ''
-Write-Host '  Lex OS is ready. Your PC restarts in 20 seconds to finish.' -ForegroundColor Green
+if ($applyOk) { Write-Host '  Lex OS is ready. Your PC restarts in 20 seconds to finish.' -ForegroundColor Green }
+else { Write-Host '  Lex OS setup finished with problems. Your PC restarts in 20 seconds; then re-apply from the toolkit.' -ForegroundColor Yellow }
 Write-Host '  After the restart: open "Lex OS Toolkit" on the desktop and run 7 (compatibility check).' -ForegroundColor Gray
 Stop-Transcript | Out-Null
 & shutdown.exe /r /t 20 /c "Lex OS is set up. Restarting in 20 seconds."

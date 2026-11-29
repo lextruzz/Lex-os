@@ -25,10 +25,12 @@ build on, a USB stick of 16 GB or more, and ideally a **spare SSD** for the firs
 1. Double-click **`C:\LexOS-src\Build-LexOS.cmd`** and click **Yes** on the admin prompt.
 2. Answer **y** (you have the ISO), pick the Windows ISO in the window that opens.
 3. Choose **1** (Lex OS), **2** (Experimental) or **3** (Lite).
-4. Type an account name (e.g. `Lex`), or press Enter to choose it during setup.
-5. Type **y** to build. If it asks to download Microsoft's `oscdimg.exe` (ISO tool), type **y**.
-6. Wait 20-40 minutes. Don't close the window. At the end the **ISO check** runs: every line should say PASS.
-7. Your installer is on the desktop: `LexOS-<date>.iso`.
+4. Pick **home** or **pro**: the edition the target PC's Windows licence is for (the builder suggests the
+   one this PC has). The wrong edition won't activate.
+5. Type an account name (e.g. `Lex`), or press Enter to choose it during setup.
+6. Type **y** to build. If it asks to download Microsoft's `oscdimg.exe` (ISO tool), type **y**.
+7. Wait 20-40 minutes. Don't close the window. At the end the **ISO check** runs: every line should say PASS.
+8. Your installer is on the desktop: `LexOS-<date>.iso`.
 
 If anything fails, the window shows the error: send it to me as-is.
 
@@ -48,7 +50,14 @@ If anything fails, the window shows the error: send it to me as-is.
 4. Setup finishes, signs in to your local account, and the **Lex OS setup screen** appears: let it run. The PC
    restarts by itself.
 
-## 7. Check it
+## 7. Install your drivers, then finish Lex OS
+1. Connect to the internet and install your **GPU driver** (NVIDIA app / AMD Software / Intel Arc), then your
+   motherboard's **chipset** driver (AMD or Intel). Windows Update installs the rest (Wi-Fi, Bluetooth).
+2. Open **Lex OS Toolkit** on the desktop (Yes on the admin prompt) and press **1** (or your preset) again.
+   Tweaks that had to wait for drivers (for example the NVIDIA profile and the driver block) apply now.
+3. Open the **Xbox app** once while online: it installs Gaming Services (needed for Game Pass games).
+
+## 8. Check it
 1. Open **Lex OS Toolkit** on the desktop (click Yes on the admin prompt).
 2. Press **7** (compatibility check). Everything under *Anti-cheat* and *Store & Xbox* should be OK. If VBS or
    IOMMU shows FAIL, enable SVM and IOMMU in the BIOS (needed for FACEIT/Valorant).

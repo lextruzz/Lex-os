@@ -137,4 +137,4 @@ Baseline facts:
 | SMT off (optional, per game) | -2% to +5% (outliers +20%) | ~0 | M |
 | **Total, realistic** | **about +6-12% average, +8-15% 1% lows** | **about 0-4%** | M |
 
-The registry/timer/IRQ "Extreme" tweaks add about 0 on top of this and carry measurable risk (input drops, power, anti-cheat, instability). Lex OS should lead with the BIOS guide, keep VBS/HVCI off as the one strong Windows-side option, and move the rest behind "Experimental (measure with LexBench)".
+Research note (round 1): the single biggest Windows-side gain is VBS/HVCI off, but FACEIT and some Valorant accounts require it on, so Lex OS only offers it in Max (not for sale builds). The Windows tweaks in Extreme mostly improve consistency (1% lows, background spikes) rather than average FPS; the BIOS steps above are where the big average-FPS gains are. Verify each tweak on your hardware with LexTune.

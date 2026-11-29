@@ -112,7 +112,10 @@ function Assert-Admin {
         $console = (Get-CimInstance Win32_ComputerSystem).UserName
         $me = "$env:USERDOMAIN\$env:USERNAME"
         if ($console -and ($console -ne $me)) {
-            Write-LexLog "You're signed in as $console but Lex OS is running as $me. Per-user tweaks will apply to $me." 'Warn'
+            Write-LexLog "You're signed in as $console but Lex OS is running as $me. Per-user tweaks (mouse, Game Bar, visuals) will apply to $me, not $console." 'Warn'
+            if (-not $Force -and $Action -ne 'List' -and $Action -ne 'Check') {
+                if ((Read-Choice '  Continue anyway? Best: sign in to an administrator account and run Lex OS there. (y/n): ') -ne 'y') { exit 0 }
+            }
         }
     } catch { }
 }

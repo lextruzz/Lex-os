@@ -147,7 +147,8 @@ function Get-LexTweaks {
             Notes = 'Fast Startup keeps drivers half-asleep between boots, which can cause odd driver issues after updates. Skipped on laptops (they need hibernation).'
             Condition = {
                 $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
-                if (@($chassis | Where-Object { @(8, 9, 10, 14, 30, 31, 32) -contains $_ }).Count -gt 0) { return 'laptop/tablet: keeps battery-saving behaviour' }
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
             }
             Apply = {
                 $ErrorActionPreference = 'Continue'
@@ -228,7 +229,12 @@ function Get-LexTweaks {
         @{
             Id = 'wu-no-drivers'; Name = 'Windows Update doesn''t install drivers'; Category = 'Background'; Level = 'Performance'; Reboot = $false
             Summary = 'Stops Windows Update from installing ANY driver, so it can''t replace the GPU driver you chose.'
-            Notes = 'Applies to all drivers (GPU, Wi-Fi, Bluetooth, chipset, new devices) and stops OEM companion apps (mouse/keyboard software) installing themselves when you plug a device in. Security updates still install.'
+            Notes = 'Applies to all drivers (GPU, Wi-Fi, Bluetooth, chipset, new devices) and stops OEM companion apps (mouse/keyboard software) installing themselves when you plug a device in. Security updates still install. Waits until a real GPU driver is installed (skipped on a fresh install until then).'
+            Condition = {
+                if (@(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { "$($_.Name)" -match 'Basic Display|Basic Render' }).Count -gt 0) {
+                    return 'no GPU driver installed yet: install it (NVIDIA app / AMD Software / Intel), then apply your preset again'
+                }
+            }
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'; Name = 'ExcludeWUDriversInQualityUpdate'; Type = 'DWord'; Value = 1 }
                 @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching'; Name = 'SearchOrderConfig'; Type = 'DWord'; Value = 0 }
@@ -321,7 +327,8 @@ function Get-LexTweaks {
             Notes = 'Mostly matters for apps running beside the game (OBS, Discord); on a desktop on mains power Windows rarely throttles the focused game anyway. Skipped on laptops (battery life).'
             Condition = {
                 $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
-                if (@($chassis | Where-Object { @(8, 9, 10, 14, 30, 31, 32) -contains $_ }).Count -gt 0) { return 'laptop/tablet: keeps battery-saving behaviour' }
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
             }
             Registry = @(
                 @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling'; Name = 'PowerThrottlingOff'; Type = 'DWord'; Value = 1 }
@@ -336,6 +343,9 @@ function Get-LexTweaks {
                 if ($cpu -match '(7900X3D|7950X3D|9900X3D|9950X3D)') {
                     return "dual-CCD X3D CPU ($cpu): AMD uses core parking to send games to the V-Cache cores, so cores must be allowed to park"
                 }
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
             }
             Apply = {
                 $ErrorActionPreference = 'Continue'
@@ -349,6 +359,8 @@ function Get-LexTweaks {
                 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
                 if ("$($cpu.Name)" -match 'X3D') {
                     Write-LexLog '    X3D CPU: keeping idle states (these chips boost lower when they run hotter)'
+                } elseif ("$($cpu.Manufacturer)" -notmatch 'AMD') {
+                    Write-LexLog '    Intel CPU: keeping idle states (hybrid and no-Hyper-Threading chips run hot and lose boost without them)'
                 } elseif ([int]$cpu.NumberOfLogicalProcessors -le [int]$cpu.NumberOfCores) {
                     $settings += @{ Id = '5d76a2ca-e8c0-402f-a133-2158492d58ad'; Value = 1; Default = 0 }   # processor idle disable
                 } else {
@@ -427,7 +439,12 @@ function Get-LexTweaks {
             Id = 'timer-global'; Name = 'Global timer resolution requests'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
             Summary = 'Restores the old behaviour where one app asking for a fast system timer speeds it up for everything.'
             Notes = 'Windows 11 made timer requests per-app. This brings back system-wide 0.5-1 ms timing, which some players feel as smoother input. Slightly higher power use.'
-            Condition = { if ([Environment]::OSVersion.Version.Build -lt 22000) { return 'only exists on Windows 11' } }
+            Condition = {
+                if ([Environment]::OSVersion.Version.Build -lt 22000) { return 'only exists on Windows 11' }
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
+            }
             Registry = @(
                 @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\kernel'; Name = 'GlobalTimerResolutionRequests'; Type = 'DWord'; Value = 1 }
             )
@@ -751,6 +768,9 @@ function Get-LexTweaks {
             Summary = 'A tiny background program that holds the Windows timer at 0.507 ms from boot, for tighter frame pacing and input timing.'
             Notes = 'Works together with "Global timer resolution requests" (both are in Extreme). Costs a little idle power. Compiled on your PC from source in Tweaks.ps1; about 1 MB of RAM.'
             Condition = {
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
                 # Smart App Control blocks unsigned programs, which would stop LexTimer.exe from running.
                 $sac = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue
                 if ($sac -and ($sac.PSObject.Properties.Name -contains 'VerifiedAndReputablePolicyState') -and $sac.VerifiedAndReputablePolicyState -eq 1) {
@@ -941,7 +961,8 @@ public static class LexTimer {
             Notes = 'Stops USB and network dropouts and wake-up delays. Desktop PCs only lose a tiny bit of idle power. Skipped on laptops.'
             Condition = {
                 $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
-                if (@($chassis | Where-Object { @(8, 9, 10, 14, 30, 31, 32) -contains $_ }).Count -gt 0) { return 'laptop/tablet: keeps battery-saving behaviour' }
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
             }
             Apply = {
                 $changed = @()

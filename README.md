@@ -92,12 +92,14 @@ Run `.\LexOS.ps1 -Action List` to see every tweak with a one-line explanation.
   `C:\ProgramData\LexOS\state.json` before it changes. **Undo everything** puts them back.
   That folder is locked so only administrators can edit it.
 - **Exception:** removed bloat apps are not reinstalled by Undo (it tells you so). Reinstall any you
-  want from the Microsoft Store. Apps that hold data or matter for work/family (Sticky Notes, Outlook,
-  work Teams, Family Safety) are never removed.
+  want from the Microsoft Store. On an existing install, the toolkit's debloat never removes apps that
+  hold data or matter for work/family (Sticky Notes, Outlook, work Teams, Family Safety, Phone Link).
+  The ISO builder does leave those out of a fresh install (there's no data yet); get them from the Store.
 - Logs: `C:\ProgramData\LexOS\logs\`.
 - Before applying, Lex OS shows one screen listing the Windows security features Extreme turns off.
   `-Force` skips it on the command line.
-- Not touched: Windows Update, Secure Boot/TPM. Defender real-time protection can only be turned off
+- Windows Update stays on (security updates, Store, Game Pass). Performance and up stop it from
+  installing drivers once your GPU driver is in, so install drivers yourself. Secure Boot/TPM are never touched. Defender real-time protection can only be turned off
   after the user turns off Tamper Protection themselves (Windows doesn't allow programs to do it).
 
 ## Quick start (on your Windows PC)
@@ -113,7 +115,7 @@ Run `.\LexOS.ps1 -Action List` to see every tweak with a one-line explanation.
 
 ```powershell
 .\LexOS.ps1 -Action List
-.\LexOS.ps1 -Action Apply -Preset Extreme|Performance|Basic|Max [-DryRun] [-Force] [-NoRestorePoint]
+.\LexOS.ps1 -Action Apply -Preset Basic|Performance|Extreme|Experimental|Max [-DryRun] [-Force] [-NoRestorePoint]
 .\LexOS.ps1 -Action Check          # game / Store / Xbox compatibility
 .\LexOS.ps1 -Action FixAntiCheat   # Memory Integrity + VBS + hypervisor back on
 .\LexOS.ps1 -Action FixStore       # repair Microsoft Store / Xbox / party chat

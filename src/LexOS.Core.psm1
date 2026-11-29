@@ -223,7 +223,7 @@ function Invoke-LexTweak {
         return $true
     }
 
-    $record = @{ AppliedAt = (Get-Date).ToString('o'); Registry = @(); Data = $null }
+    $record = @{ AppliedAt = (Get-Date).ToString('o'); Registry = @(); Data = $null; User = "$env:USERDOMAIN\$env:USERNAME" }
     try {
         foreach ($r in $registry) {
             $before = Get-LexRegistryValue -Path $r.Path -Name $r.Name
@@ -269,6 +269,17 @@ function Undo-LexTweak {
         return $true
     }
     $name = $Tweak.Name
+
+    # Per-user (HKCU) values belong to the account that applied them; restoring them from another account
+    # would write that account's old values into the wrong profile.
+    $me = "$env:USERDOMAIN\$env:USERNAME"
+    if ($record.ContainsKey('User') -and $record.User -and $record.User -ne $me) {
+        $hasHkcu = @(@($record.Registry) | Where-Object { $_ -and "$($_.Path)" -like 'HKCU:*' }).Count -gt 0
+        if ($hasHkcu) {
+            Write-LexLog "${name}: was applied by $($record.User). Sign in as that account and undo it there." 'Error'
+            return $false
+        }
+    }
 
     # Only restore values this tweak is allowed to touch. Checked first, so a failure changes nothing.
     $allowed = @{}

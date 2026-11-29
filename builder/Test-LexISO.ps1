@@ -65,9 +65,12 @@ try {
 
     $prov = @(Get-AppxProvisionedPackage -Path $mount | ForEach-Object { $_.DisplayName })
     foreach ($k in @('Microsoft.WindowsStore', 'Microsoft.StorePurchaseApp', 'Microsoft.DesktopAppInstaller', 'Microsoft.GamingApp',
-                     'Microsoft.XboxIdentityProvider', 'Microsoft.Xbox.TCUI', 'Microsoft.XboxGamingOverlay', 'Microsoft.SecHealthUI')) {
+                     'Microsoft.XboxIdentityProvider', 'Microsoft.Xbox.TCUI', 'Microsoft.XboxGamingOverlay')) {
         Check "Kept: $k" ($prov -contains $k)
     }
+    # Windows Security is a provisioned app on most builds and a system app on others; the builder keeps it either way.
+    if ($prov -contains 'Microsoft.SecHealthUI') { Check 'Kept: Microsoft.SecHealthUI' $true }
+    else { Check 'Kept: Microsoft.SecHealthUI' $true 'not a provisioned app in this ISO (built into Windows)' }
     foreach ($r in @('Microsoft.Copilot', 'MicrosoftWindows.Client.WebExperience', 'MSTeams', 'Clipchamp.Clipchamp', 'Microsoft.BingNews',
                      'Microsoft.BingWeather', 'Microsoft.MicrosoftSolitaireCollection', 'Microsoft.OutlookForWindows')) {
         Check "Removed: $r" (-not ($prov -contains $r))

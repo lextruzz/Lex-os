@@ -68,6 +68,19 @@ Write-Host '  Account name for the new PC (local account, no Microsoft account n
 $user = Ask '  Name (Enter = choose during setup): '
 if ($user) { $buildArgs.LocalUser = $user }
 
+# ---- edition (must match the PC's Windows licence, or Windows won't activate)
+$curEdition = ''
+try { $curEdition = "$((Get-WindowsEdition -Online -ErrorAction Stop).Edition)" } catch { }
+$defEdition = 'Windows 11 Pro'
+if ($curEdition -match '^Core') { $defEdition = 'Windows 11 Home' }
+Write-Host ''
+Write-Host "  Windows edition. This PC is licensed for: $(if ($curEdition) { $curEdition } else { 'unknown' })." -ForegroundColor White
+Write-Host '  Build the edition the target PC is licensed for (Home or Pro), or it will not activate.' -ForegroundColor DarkGray
+$ed = Ask "  Type home or pro (Enter = $defEdition): "
+if ($ed -match '^h') { $buildArgs.Edition = 'Windows 11 Home' }
+elseif ($ed -match '^p') { $buildArgs.Edition = 'Windows 11 Pro' }
+else { $buildArgs.Edition = $defEdition }
+
 $buildArgs.OutputIso = Join-Path ([Environment]::GetFolderPath('Desktop')) ("{0}-{1}.iso" -f $name, (Get-Date -Format 'yyyyMMdd-HHmm'))
 
 # ---- leftover work folder from an interrupted build

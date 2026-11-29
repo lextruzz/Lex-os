@@ -21,6 +21,10 @@ every time; the only thing that changes is Lex OS.
 
 ## Test 1: stock Windows (do this BEFORE applying Lex OS)
 
+On a PC installed from the Lex OS ISO, the preset was already applied at first boot. For a stock
+baseline either benchmark your current Windows before installing Lex OS, or use Toolkit **6** (Undo
+everything), restart, benchmark, then apply your preset again.
+
 1. Start Fortnite, open the replay, go to your timestamp, press play.
 2. `Start-LexOS.cmd` > **5** (Benchmark) > game `FortniteClient-Win64-Shipping` > label `stock`.
 3. Between runs, jump the replay back to the same timestamp when LexBench asks.
@@ -40,7 +44,8 @@ LexBench offers to compare each result with an earlier one (pick `stock`).
 
 ## Test 3: LexTune (finds the winners on your PC)
 
-1. Apply **Performance**, restart.
+1. Start from **Performance**: on an ISO install that means Toolkit **6** (Undo everything), restart, then
+   **2** (Performance), restart. LexTune only tests tweaks that aren't on yet.
 2. `Start-LexOS.cmd` > **T** > game `FortniteClient-Win64-Shipping`.
 3. Follow the prompts: start the replay at your timestamp each time it asks. It restarts the PC
    for some tweaks and continues by itself after you sign in.
