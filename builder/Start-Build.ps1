@@ -5,6 +5,8 @@
 #>
 $ErrorActionPreference = 'Stop'
 $builder = Join-Path $PSScriptRoot 'Build-LexISO.ps1'
+# Downloaded ZIPs mark every file as "from the internet"; clear that for our own files.
+Get-ChildItem -LiteralPath (Split-Path -Parent $PSScriptRoot) -Recurse -File -Force -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
 $checker = Join-Path $PSScriptRoot 'Test-LexISO.ps1'
 
 function Ask([string]$q) { Write-Host $q -NoNewline -ForegroundColor White; return "$(Read-Host)".Trim() }
@@ -35,7 +37,10 @@ $dlg = New-Object System.Windows.Forms.OpenFileDialog
 $dlg.Title = 'Choose your Windows 11 ISO'
 $dlg.Filter = 'Windows ISO (*.iso)|*.iso'
 $dlg.InitialDirectory = Join-Path $env:USERPROFILE 'Downloads'
-if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { Write-Host '  No ISO chosen.' -ForegroundColor Yellow; return }
+$owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }   # keep the picker in front of the console
+$picked = $dlg.ShowDialog($owner)
+$owner.Dispose()
+if ($picked -ne [System.Windows.Forms.DialogResult]::OK) { Write-Host '  No ISO chosen.' -ForegroundColor Yellow; return }
 $iso = $dlg.FileName
 Write-Host "  ISO: $iso"
 

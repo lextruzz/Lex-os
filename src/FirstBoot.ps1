@@ -109,6 +109,10 @@ Set-Reg $adv 'TaskbarMn' 0
 Set-Reg $adv 'HideFileExt' 0
 Set-Reg $adv 'LaunchTo' 1   # File Explorer opens "This PC"
 
+# Lex OS runs as administrator from C:\LexOS, so only administrators may change it.
+& icacls.exe $Root /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /T /C /Q 2>$null | Out-Null
+Get-ChildItem -LiteralPath $Root -Recurse -File -Force -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
+
 # ------------------------------------------------------------------ 3. Lex OS preset
 Step 2
 $lexos = Join-Path $Root 'LexOS.ps1'

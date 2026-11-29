@@ -70,11 +70,11 @@ Disk selection in setup stays manual, so it never wipes a drive by itself.
 
 | Preset | What's in it | Anti-cheat games |
 |---|---|---|
-| **EXTREME** (default) | Basic + Performance + timer resolution service (0.507 ms), NVIDIA low-latency profile, core unparking, MSI mode, fewer svchost processes, hard service cuts, unused devices off, fullscreen optimizations off, Defender real-time off (if Tamper Protection is off), Spectre off (older Intel only) | All work |
+| **EXTREME** (default) | Basic + Performance + timer resolution service (0.507 ms), NVIDIA low-latency profile, core unparking, MSI mode, fewer svchost processes, hard service cuts, unused devices off, Defender real-time off (if Tamper Protection is off) | All work |
 | **Performance** | Basic + Defender game/shader-cache exclusions, network card latency tuning, Fault Tolerant Heap off, windowed-game flip model, device power saving off, power throttling off, telemetry tasks off, debloat, games at High priority | All work |
 | **Basic** | Clean Windows: gaming power plan, Game Mode, no background recording, telemetry/ads/widgets off, no peer-to-peer uploads, Edge not in background, Sticky Keys popup off | All work |
 | **EXPERIMENTAL** (menu X) | Extreme + aggressive/unproven tweaks (GPU locked at full clocks, GPU interrupt pinning, and more from research round 2). Verify per PC with **LexTune** | All work |
-| **MAX** (menu 8) | Experimental + Memory Integrity off and hypervisor/VBS off. Not for sale builds | FACEIT blocked, Valorant may refuse |
+| **MAX** (menu 8) | Experimental + Memory Integrity off, hypervisor/VBS off, Spectre/Meltdown mitigations off (Intel). Not for sale builds | FACEIT blocked, Valorant may refuse |
 
 Every tweak was checked against the research in [docs/research](docs/research) (381 sources). Tweaks
 that turned out to be placebo or harmful were removed or fixed: Win32PrioritySeparation (it's the

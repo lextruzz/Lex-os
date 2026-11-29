@@ -5,7 +5,8 @@ build on, a USB stick of 16 GB or more, and ideally a **spare SSD** for the firs
 
 ## 1. Get Lex OS
 1. Open the Lex OS repository on GitHub, switch to the branch you were given, then **Code > Download ZIP**.
-2. Right-click the ZIP > **Extract All** to a simple folder, e.g. `C:\LexOS-src`.
+2. Right-click the ZIP > **Properties** > tick **Unblock** > OK (stops Windows security prompts), then
+   right-click > **Extract All** to a simple folder, e.g. `C:\LexOS-src`.
 
 ## 2. Get the official Windows 11 ISO
 1. Go to https://www.microsoft.com/software-download/windows11

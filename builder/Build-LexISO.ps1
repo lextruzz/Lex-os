@@ -194,7 +194,10 @@ if ($FirstBootPreset -eq 'Max') {
     Write-Host '  MAX also turns OFF Memory Integrity and the hypervisor: FACEIT will not run and Valorant may refuse to start.' -ForegroundColor Magenta
 }
 if ($DisableDefender) { Write-Host '  -DisableDefender: Microsoft Defender is disabled in the image (experimental).' -ForegroundColor Yellow }
-if ($LocalUser) { Write-Host "  Account:    local '$LocalUser' (created by setup, no Microsoft account)" }
+if ($LocalUser) {
+    Write-Host "  Account:    local '$LocalUser' (created by setup, no Microsoft account)"
+    if ($LocalPassword) { Write-Host '  Note:       the password is stored in the ISO (scrambled, not encrypted). Keep the ISO private; it is deleted from the installed PC at first sign-in.' -ForegroundColor Yellow }
+}
 else { Write-Host '  Account:    chosen during setup (tip: -LocalUser NAME guarantees a local account on new Windows builds)' }
 if (-not $Force) {
     if ("$(Read-Host '  Build it? (y/n)')".Trim() -ne 'y') { return }
@@ -403,6 +406,8 @@ try {
     }
     $resultsCopy = Join-Path $lexDest 'bench\results'
     if (Test-Path -LiteralPath $resultsCopy) { Remove-Item -LiteralPath $resultsCopy -Recurse -Force }
+    # Files from a downloaded ZIP carry "from the internet" marks; clear them so customers get no security prompts.
+    Get-ChildItem -LiteralPath $lexDest -Recurse -File -Force | Unblock-File -ErrorAction SilentlyContinue
 
     Step 'Adding Lex OS branding'
     $brandSrc = Join-Path $RepoRoot 'assets\branding'
@@ -515,7 +520,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%SystemDrive%\LexOS\src\Fir
 
     Step 'Done'
     Info "ISO: $OutputIso"
-    Info 'Write it to a USB stick with Rufus (keep its defaults) and boot from it.'
+    Info 'Write it to a USB stick with Rufus (GPT / UEFI). In Rufus'' "Windows User Experience" box, UNTICK every option:'
+    Info 'Lex OS already handles setup, and Rufus'' own answer file would replace the Lex OS one.'
     Info 'Lex OS applies itself on first sign-in, then restarts. The toolkit is on the desktop.'
     Remove-Item -LiteralPath $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
 }

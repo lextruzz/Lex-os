@@ -513,7 +513,7 @@ function Get-LexTweaks {
         @{
             Id = 'defender-game-exclusions'; Name = 'Defender skips your game folders'; Category = 'Storage'; Level = 'Performance'; Reboot = $false
             Summary = 'Adds Steam, Epic, Riot, Battle.net and EA game folders and the GPU shader caches to Microsoft Defender exclusions.'
-            Notes = 'Defender stops scanning game files as they load, which helps load times and stutter during shader compilation. Defender keeps protecting everything else.'
+            Notes = 'Defender stops scanning game files as they load, which helps load times and stutter during shader compilation. Defender keeps protecting everything else. Trade-off: files placed in those folders are not scanned, so only install games from trusted stores.'
             Condition = {
                 if (-not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) { return 'Microsoft Defender is not available' }
                 try { if (-not (Get-MpComputerStatus).AMServiceEnabled) { return 'Microsoft Defender is not the active antivirus' } }
@@ -637,9 +637,9 @@ function Get-LexTweaks {
             }
         }
         @{
-            Id = 'spectre-off'; Name = 'Spectre / Meltdown mitigations off'; Category = 'Security trade-offs'; Level = 'Extreme'; Reboot = $true; Security = $true
+            Id = 'spectre-off'; Name = 'Spectre / Meltdown mitigations off'; Category = 'Security trade-offs'; Level = 'Max'; Reboot = $true; Security = $true
             Summary = 'Turns off the CPU-bug protections Windows adds to every context switch.'
-            Notes = 'Measurable only on older Intel CPUs; skipped on AMD (no measured gain on Zen 4/5, and Microsoft documents this setting as doing almost nothing on AMD). Leaves the PC open to attacks that steal data from other programs.'
+            Notes = 'Max only: on Intel, FACEIT needs the Meltdown fix, and at first boot FACEIT is not installed yet to detect. Measurable only on older Intel CPUs; skipped on AMD (no measured gain on Zen 4/5). Leaves the PC open to attacks that steal data from other programs.'
             Condition = {
                 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
                 if ("$($cpu.Manufacturer)" -match 'AMD') { return 'AMD CPU: no measured gain, so the protection stays on' }
