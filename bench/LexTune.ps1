@@ -34,7 +34,7 @@ $Bench     = Join-Path $PSScriptRoot 'LexBench.ps1'
 $TuneDir   = Join-Path $env:ProgramData 'LexOS\tune'
 $StatePath = Join-Path $TuneDir 'state.json'
 $LexState  = Join-Path $env:ProgramData 'LexOS\state.json'
-$RunOnce   = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce'
+$TaskName  = 'LexTune Resume'
 
 . (Join-Path $Root 'src\Tweaks.ps1')
 $Catalog = @(Get-LexTweaks)
@@ -73,11 +73,12 @@ function Measure-Scene([string]$Label) {
     return $out
 }
 
-function Get-Spread($result) {
-    $avgs = @($result.Runs | ForEach-Object { [double]$_.AvgFps })
-    if ($avgs.Count -lt 2) { return 0.0 }
-    $m = ($avgs | Measure-Object -Average).Average
-    return ((($avgs | Measure-Object -Maximum).Maximum - ($avgs | Measure-Object -Minimum).Minimum) / $m * 100)
+function Get-Spread($result, [string]$Metric = 'AvgFps') {
+    $v = @($result.Runs | ForEach-Object { [double]$_.$Metric })
+    if ($v.Count -lt 2) { return 0.0 }
+    $m = ($v | Measure-Object -Average).Average
+    if ($m -eq 0) { return 0.0 }
+    return ((($v | Measure-Object -Maximum).Maximum - ($v | Measure-Object -Minimum).Minimum) / $m * 100)
 }
 
 function Get-Pct([double]$From, [double]$To) {
@@ -91,18 +92,26 @@ function Compare-ToBest([string]$BestPath, [string]$NewPath) {
     $dAvg   = Get-Pct $a.Total.AvgFps $b.Total.AvgFps
     $dLow   = Get-Pct $a.Total.Low1 $b.Total.Low1
     $dLow01 = Get-Pct $a.Total.Low01 $b.Total.Low01
-    # Noise floor: the bigger of 1.5% and the measured run-to-run spread of either capture.
-    $noise = [Math]::Max(1.5, [Math]::Max((Get-Spread $a), (Get-Spread $b)))
-    $keep = (($dLow -ge $noise -and $dAvg -ge -1.0) -or ($dAvg -ge $noise -and $dLow -ge -1.0))
+    # Noise floors per metric (1% lows are far noisier than the average), from the run-to-run spread of
+    # both captures. A tweak must beat the noise on one metric and not lose anything on the other.
+    $nAvg = [Math]::Max(1.5, [Math]::Max((Get-Spread $a 'AvgFps'), (Get-Spread $b 'AvgFps')))
+    $nLow = [Math]::Max(3.0, [Math]::Max((Get-Spread $a 'Low1'), (Get-Spread $b 'Low1')))
+    $keep = (($dLow -ge $nLow -and $dAvg -ge 0) -or ($dAvg -ge $nAvg -and $dLow -ge 0))
     return [pscustomobject]@{
         Avg = [Math]::Round($dAvg, 1); Low1 = [Math]::Round($dLow, 1); Low01 = [Math]::Round($dLow01, 1)
-        Noise = [Math]::Round($noise, 1); Keep = $keep
+        Noise = ("avg {0:N1}% / 1% low {1:N1}%" -f $nAvg, $nLow); Keep = $keep
     }
 }
 
+function Remove-ResumeTask { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue }
+
 function Request-Reboot([string]$Why) {
-    $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -NoExit -File `"$PSCommandPath`" -Resume"
-    New-ItemProperty -Path $RunOnce -Name 'LexTune' -PropertyType String -Value $cmd -Force | Out-Null
+    # An elevated logon task (RunOnce would start without admin rights and stop immediately).
+    $u = "$env:USERDOMAIN\$env:USERNAME"
+    $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$PSCommandPath`" -Resume"
+    $t = New-ScheduledTaskTrigger -AtLogOn -User $u
+    $p = New-ScheduledTaskPrincipal -UserId $u -RunLevel Highest -LogonType Interactive
+    Register-ScheduledTask -TaskName $TaskName -Action $a -Trigger $t -Principal $p -Force | Out-Null
     Write-Host ''
     Say "$Why needs a restart. LexTune continues automatically after you sign in." 'Yellow'
     Read-Host '  Save your work, then press Enter to restart' | Out-Null
@@ -121,18 +130,35 @@ function Add-Result($s, [string]$Id, [string]$Name, [string]$Decision, $Cmp) {
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run LexTune as administrator (Start-LexOS.cmd > T).' }
 
-if ($Reset) { Remove-Item $StatePath -Force -ErrorAction SilentlyContinue; Say 'Tuning session cleared.' 'Green'; return }
+function Clear-Session {
+    # Undo a tweak that was applied but never measured, then forget the session.
+    if (Test-Path $StatePath) {
+        $old = Read-State
+        if ("$($old.Phase)" -eq 'measure' -and @($old.Queue).Count -gt [int]$old.Index) {
+            $pending = @($old.Queue)[[int]$old.Index]
+            if (Test-Applied $pending) { Say "Undoing $pending (it was applied but not measured)." 'Yellow'; Invoke-LexOS @('-Action', 'Revert', '-Ids', $pending) | Out-Null }
+        }
+        Remove-Item $StatePath -Force -ErrorAction SilentlyContinue
+    }
+    Remove-ResumeTask
+}
+
+if ($Reset) { Clear-Session; Say 'Tuning session cleared.' 'Green'; return }
 
 Write-Host ''
 Write-Host '  LEXTUNE - keep only the tweaks that win on this PC' -ForegroundColor Cyan
 
 if ((Test-Path $StatePath) -and -not $Resume) {
     if ("$(Read-Host '  An unfinished tuning session exists. Continue it? (y/n)')".Trim() -eq 'y') { $Resume = $true }
-    else { Remove-Item $StatePath -Force }
+    else { Clear-Session }
 }
 
+$resumedAfterReboot = $false
 if ($Resume -and (Test-Path $StatePath)) {
     $script:State = Read-State
+    Remove-ResumeTask
+    if ($script:State.PSObject.Properties.Name -contains 'Runs') { $Runs = [int]$script:State.Runs; $Seconds = [int]$script:State.Seconds }
+    $resumedAfterReboot = $true
 } else {
     if (-not $Game) {
         Say 'Game process name, e.g. FortniteClient-Win64-Shipping, cs2, VALORANT-Win64-Shipping' 'DarkGray'
@@ -149,10 +175,11 @@ if ($Resume -and (Test-Path $StatePath)) {
     if ($Candidates.Count -eq 0) { Say 'Nothing to test: all candidate tweaks are already on.' 'Yellow'; return }
     Say ("Will test {0} tweak(s): {1}" -f $Candidates.Count, ($Candidates -join ', '))
     Say "Each test is $Runs runs x $Seconds s in the same scene. Tweaks that need a restart will restart the PC." 'DarkGray'
+    Say 'Tip: restart the PC and wait 2 minutes before starting, so the baseline is measured like the later tests.' 'DarkGray'
     if ("$(Read-Host '  Start? (y/n)')".Trim() -ne 'y') { return }
     $script:State = [pscustomobject]@{
         Game = ($Game -replace '\.exe$', ''); Queue = $Candidates; Index = 0
-        Best = $null; Phase = 'baseline'; Results = @()
+        Best = $null; Phase = 'baseline'; Results = @(); Runs = $Runs; Seconds = $Seconds
     }
     Save-State $script:State
 }
@@ -186,8 +213,22 @@ while ($true) {
     }
 
     if ($s.Phase -eq 'measure') {
+        if ($resumedAfterReboot) {
+            # Windows does startup work for a while after sign-in; measuring right away biases against the tweak.
+            for ($w = 120; $w -gt 0; $w -= 10) { Write-Host "`r  Letting Windows settle after the restart: $w s " -NoNewline -ForegroundColor DarkGray; Start-Sleep -Seconds 10 }
+            Write-Host ''
+            $resumedAfterReboot = $false
+        }
         $res = Measure-Scene "tune-$id"
         $cmp = Compare-ToBest $s.Best $res
+        if ($cmp.Keep) {
+            # Confirm: a second measurement must also beat the current best, so a lucky run isn't kept.
+            Say 'Looks like a win. Measuring once more to confirm...' 'Cyan'
+            $res2 = Measure-Scene "tune-$id-confirm"
+            $cmp2 = Compare-ToBest $s.Best $res2
+            if (-not $cmp2.Keep) { Say 'Not confirmed by the second measurement.' 'Yellow'; $cmp = $cmp2 }
+            else { $res = $res2 }
+        }
         $line = "Avg {0:+0.0;-0.0}%  1% low {1:+0.0;-0.0}%  0.1% low {2:+0.0;-0.0}%  (noise {3}%)" -f $cmp.Avg, $cmp.Low1, $cmp.Low01, $cmp.Noise
         if ($cmp.Keep) {
             Say "KEEP  $line" 'Green'
@@ -198,6 +239,7 @@ while ($true) {
         }
         Say "UNDO  $line" 'Red'
         Invoke-LexOS @('-Action', 'Revert', '-Ids', $id) | Out-Null
+        if (Test-Applied $id) { Say "Could not undo $($t.Name); stopping so it doesn't affect the next tests. Undo it from the menu, then run LexTune again." 'Red'; throw 'revert failed' }
         Add-Result $s $id $t.Name 'undone' $cmp
         $s.Index++; $s.Phase = 'apply'; Save-State $s
         if ($t.Reboot) { Request-Reboot "Undoing $($t.Name)" }
@@ -208,7 +250,7 @@ while ($true) {
 
 # ------------------------------------------------------------------ report
 
-Remove-ItemProperty -Path $RunOnce -Name 'LexTune' -ErrorAction SilentlyContinue
+Remove-ResumeTask
 $s = $script:State
 Write-Host ''
 Write-Host '  LEXTUNE RESULTS' -ForegroundColor Cyan
@@ -222,6 +264,7 @@ $base = Get-Content (Join-Path $TuneDir 'tune-baseline.json') -Raw | ConvertFrom
 $best = Get-Content $s.Best -Raw | ConvertFrom-Json
 Write-Host ''
 Say ("Overall: Avg {0} -> {1} FPS, 1% low {2} -> {3} FPS" -f $base.Total.AvgFps, $best.Total.AvgFps, $base.Total.Low1, $best.Total.Low1) 'White'
+Say 'Before quoting these numbers publicly, confirm them with a fresh LexBench stock-vs-tuned comparison.' 'DarkGray'
 
 $resultsDir = Join-Path $PSScriptRoot 'results'
 if (-not (Test-Path $resultsDir)) { New-Item -ItemType Directory -Path $resultsDir -Force | Out-Null }

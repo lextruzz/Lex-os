@@ -22,7 +22,7 @@ param(
     [string]$Label,
     [ValidateRange(1, 10)][int]$Runs = 3,
     [ValidateRange(10, 600)][int]$Seconds = 60,
-    [ValidateRange(0, 60)][int]$Delay = 5,
+    [ValidateRange(0, 60)][int]$Delay = 10,
     [string[]]$CsvPath,
     [string[]]$Compare,
     [string]$ResultPath,      # write the result JSON here (used by LexTune)
@@ -38,7 +38,7 @@ $ToolsDir   = Join-Path $PSScriptRoot 'tools'
 function Get-FrameTimes {
     # Reads a PresentMon or CapFrameX CSV and returns frame times (ms) plus latency samples if present.
     param([Parameter(Mandatory)][string]$Path)
-    $rows = @(Import-Csv -Path $Path)
+    $rows = @(Import-Csv -LiteralPath $Path)
     if ($rows.Count -eq 0) { throw "No data in $Path" }
     $cols = $rows[0].PSObject.Properties.Name
     # PresentMon 1.x and 2.3.1+: MsBetweenPresents. 2.0-2.3.0: FrameTime (CPU start to CPU start; not strictly comparable).
@@ -50,10 +50,11 @@ function Get-FrameTimes {
     foreach ($cand in @('MsPCLatency', 'DisplayLatency', 'MsUntilDisplayed')) {
         if ($cols -notcontains $cand) { continue }
         # Use the first column that actually has numbers (MsPCLatency is all NA without Reflex).
-        $hit = $rows | Select-Object -First 2000 | Where-Object {
+        $sample = @($rows | Select-Object -First 2000)
+        $hits = @($sample | Where-Object {
             [double]::TryParse([string]$_.$cand, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$probe) -and $probe -gt 0
-        } | Select-Object -First 1
-        if ($hit) { $latCol = $cand; break }
+        }).Count
+        if ($sample.Count -gt 0 -and $hits -ge ($sample.Count / 2)) { $latCol = $cand; break }
     }
     $latLabel = @{ 'MsPCLatency' = 'PC latency (Reflex)'; 'DisplayLatency' = 'Render-to-display latency'; 'MsUntilDisplayed' = 'Present-to-display latency' }
 
@@ -78,7 +79,8 @@ function Get-FrameTimes {
         $ok = [double]::TryParse([string]$r.$ftCol, $style, $culture, [ref]$v) -and $v -gt 0
         if ($hasType) {
             $ft = "$($r.FrameType)"
-            if ($ft -and $ft -ne 'Application' -and $ft -ne 'NotSet') {
+            # Only frames PresentMon tags as generated (AMD AFMF / FSR-FG, Intel XeSS-FG); everything else is a real frame.
+            if ($ft -match 'AFMF|FSR|XeSS|XEFG|Intel|AMD|Generated|Interpolat') {
                 $generated++
                 if ($ok) { $carry += $v }
                 continue
@@ -271,6 +273,10 @@ function Compare-Results {
         $key = $metrics[$m]
         $va = $a.Total.$key; $vb = $b.Total.$key
         if ($null -eq $va -or $null -eq $vb -or [double]$va -eq 0) { continue }
+        if ($key -eq 'LatencyMs' -and "$($a.LatencyMetric)" -ne "$($b.LatencyMetric)") {
+            Write-Host ("  {0,-14} not comparable ({1} vs {2})" -f $m, $a.LatencyMetric, $b.LatencyMetric) -ForegroundColor DarkGray
+            continue
+        }
         $pct = ([double]$vb - [double]$va) / [double]$va * 100
         $better = ($pct -gt 0) -xor ($key -eq 'LatencyMs')
         $color = 'Gray'
@@ -293,12 +299,16 @@ function Compare-Results {
 
 function Save-Result {
     param($Result)
+    if ($ResultPath) {
+        # Unattended use (LexTune): write only where asked, keep bench\results for your own captures.
+        $Result | ConvertTo-Json -Depth 6 | Set-Content -Path $ResultPath -Encoding UTF8
+        return $ResultPath
+    }
     if (-not (Test-Path $ResultsDir)) { New-Item -ItemType Directory -Path $ResultsDir -Force | Out-Null }
     $safeGame = ($Result.Game -replace '[^A-Za-z0-9_-]', '')
     $safeLabel = ($Result.Label -replace '[^A-Za-z0-9_-]', '')
     $path = Join-Path $ResultsDir ("{0}-{1}-{2}.json" -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $safeLabel, $safeGame)
     $Result | ConvertTo-Json -Depth 6 | Set-Content -Path $path -Encoding UTF8
-    if ($ResultPath) { Copy-Item -LiteralPath $path -Destination $ResultPath -Force }
     Write-Host "  Saved: $path" -ForegroundColor DarkGray
     return $path
 }
@@ -386,11 +396,24 @@ if (-not (Get-Process -Name $Game -ErrorAction SilentlyContinue)) {
 }
 
 $captures = @()
-for ($r = 1; $r -le $Runs; $r++) {
+$r = 1
+while ($r -le $Runs) {
     if ($r -gt 1) { Read-Host "  Reset to the same spot, then press Enter for run $r" | Out-Null }
-    $csv = Invoke-Capture -PresentMon $pm -Exe $exe -Run $r
-    $captures += ,(Get-FrameTimes -Path $csv)
-    Remove-Item $csv -ErrorAction SilentlyContinue
+    try {
+        $csv = Invoke-Capture -PresentMon $pm -Exe $exe -Run $r
+        $cap = Get-FrameTimes -Path $csv
+        Remove-Item $csv -ErrorAction SilentlyContinue
+        $secs = 0.0; foreach ($f in $cap.Frames) { $secs += $f }; $secs = $secs / 1000.0
+        if ($secs -lt 0.8 * $Seconds) {
+            Write-Host ("  Run $r only captured {0:N0} s of gameplay (expected {1} s): the game or replay probably stopped. Redoing it." -f $secs, $Seconds) -ForegroundColor Yellow
+            continue
+        }
+        $captures += ,$cap
+        $r++
+    } catch {
+        Write-Host "  Run $r failed: $($_.Exception.Message)" -ForegroundColor Yellow
+        if ("$(Read-Host '  Try this run again? (y/n)')".Trim() -ne 'y') { throw }
+    }
 }
 
 $result = New-Result -GameName $Game -RunLabel $Label -Captures $captures
