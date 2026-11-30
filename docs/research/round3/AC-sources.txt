@@ -1,0 +1,100 @@
+# AC-audit sources (round 4, fetched 2026-11-30). Format: [id] URL | page date | what it gave
+# R = Riot (official), F = FACEIT (official help center, read through its public Zendesk API
+#     https://support.faceit.com/api/v2/help_center/en-us/articles/<id>.json because the HTML pages return 403),
+# M = Microsoft (official), C = community / press / forums.
+# Every entry below was opened and read in this session unless it says "search snippet only".
+
+# ---------------- Riot Vanguard (official) ----------------
+[R1]  https://support.riotgames.com/en-us/riot/client/error-van-9101 | 2026-07-20 | VAN 9101 "Attestation failure ... cannot run on untrusted machines": interfering drivers, external devices, background software, "a modified Windows installation, or required Windows security features that aren't enabled"; fix: update drivers, unplug devices, clean boot, confirm Windows not modified + all updates installed
+[R2]  https://support.riotgames.com/en-us/riot/performance/vanguard-error-codes | 2026-05-22 | full code index: RESTRICTION (base,1,3,4,5), Incompatible Software, STATUS_VMD_9001, Incompatible OEM Driver, STATUS_SB_POLICY, -117..-1, 0,6,25,57,59,68,84, 128..2266 (incl. 152, 1067), 9001-9006, 9051, 9090, 9100, 9101. No positive "VAN 81" exists (only -81)
+[R3]  https://support.riotgames.com/en-us/riot/performance/vanguard-pre-check | 2026-06-24 | Pre-Check (on-demand): Windows 11 25H2+, Secure Boot, TPM 2.0, IOMMU, VBS, HVCI; VGTray shows what is missing
+[R4]  https://support.riotgames.com/en-us/riot/client/error-van-9002 | 2026-02-03 | "requires Control Flow Guard (CFG) to be enabled in system exploit protection"; set CFG, DEP, Mandatory ASLR, Bottom-up ASLR, High-entropy ASLR, SEHOP, heap integrity to "Use default"; remove every Riot/Vanguard entry in Program settings
+[R5]  https://support.riotgames.com/en-us/riot/penalties/error-van-restriction | 2026-05-29 | RESTRICTION: build 19045+, or 26100+ (Win11 only); TPM 2.0, Secure Boot, Memory Integrity (HVCI/VBS), IOMMU; not a ban; no edition/modified-Windows wording
+[R6]  https://support.riotgames.com/en-us/riot/performance/vanguard-security-requirements | 2026-05-31 | Vanguard "may require" TPM 2.0, Secure Boot, Memory Integrity (HVCI/VBS), IOMMU; check VGTray
+[R7]  https://support.riotgames.com/en-us/riot/performance/error-van-57 | 2026-07-08 | VAN 57 = Vanguard not running; set vgc to Automatic unless using Pre-Check; clean boot
+[R8]  https://support.riotgames.com/en-us/riot/support-tools/enable-memory-integrity | 2026-06-24 | msinfo32 VBS check; Core isolation toggle; BIOS SVM+NX (AMD) / VT-x+XD (Intel); incompatible drivers (dism /online /get-drivers); if VBS "enabled but not running" enable Hyper-V or at least Windows Hypervisor Platform; WinRE recovery reg key
+[R9]  https://support.riotgames.com/en-us/riot/security/security-software-and-malware-scan | 2026-07-17 | Defender NOT stated as required; third-party AV OK; allow C:\Program Files\Riot Vanguard\vgc.exe and vgk.sys if AV blocks
+[R10] https://support.riotgames.com/en-us/riot/performance/error-van-incompatible-software | 2026-01-27 | flagged .sys path in the message; uninstall software or delete .sys; DNS guide; disable VPN/proxy; reinstall Vanguard
+[R11] https://support.riotgames.com/en-us/riot/performance/van-incompatible-oem-driver | 2026-07-17 | iastorvd.sys (update Intel RST), secnvme.sys / solidnvm.sys (switch to Microsoft NVMe), asstahci64.sys (Standard SATA AHCI), MediaTek mtkwl6ex.sys RZ616 (>= 3.5 via Windows Update optional updates / Catalog), MediaTek RZ608 (3.6.0.1434)
+[R12] https://support.riotgames.com/en-us/riot/performance/error-van-1067 | 2026-07-17 | updates, unplug USB, run client as admin, vgc Automatic (unless Pre-Check), clean boot, malware scan, reinstall Vanguard, reinstall game
+[R13] https://support.riotgames.com/en-us/riot/penalties/error-van-restriction-5 | 2026-03-13 | Memory Integrity (HVCI/VBS) not verified as enabled and running; BIOS virtualization
+[R14] https://support.riotgames.com/riot/penalties/error-van-restriction-3 | 2026-03-13 | game must be installed on the Windows drive
+[R15] https://support.riotgames.com/en-us/riot/performance/error-van-152 | 2026-07-16 | HWID ban; not fixable by reinstalling
+[R16] https://support.riotgames.com/en-us/riot/client/error-van-9003 | 2026-05-11 | Secure Boot not enabled
+[R17] https://support.riotgames.com/en-us/riot/client/error-van-9005 | 2026-01-15 | needs TPM 2.0 + UEFI firmware for VBS; check TPM, Secure Boot, Memory Integrity in order
+[R18] https://support.riotgames.com/en-us/riot/performance/error-van--81 | 2026-07-10 | Vanguard trouble starting/staying connected; restart, check date/time/time zone, vgc Automatic, reinstall Vanguard, clean boot
+[R19] https://support.riotgames.com/en-us/riot/performance/error-van-68 | 2026-07-16 | lost Vanguard session; date/time, vgc Automatic, reinstall, clean boot, disable Killer Network Service
+[R20] https://support.riotgames.com/riot/penalties/error-van-restriction-1 | 2026-06-24 | Secure Boot not confirmed: SB off, not UEFI, or outdated firmware -> BIOS update
+[R21] https://support.riotgames.com/riot/performance/error-van-status-sb-policy | (undated) | Secure Boot policy not verifiable: reset Secure Boot keys even if SB is on
+[R22] https://support.riotgames.com/riot/penalties/error-van-restriction-4 | 2026-07-20 | Secure Boot configuration not verified
+[R23] https://support.riotgames.com/riot/support-tools/enabling-iommu | (undated) | AMD: IOMMU / AMD-Vi (DMA Protection, DMAr Support may appear); Kernel DMA Protection is NOT required; BIOS update for pre-boot gap
+[R24] https://riotgames.com/en/news/vanguard-security-update-motherboard | 2025-12-18 | pre-boot DMA gap; Gigabyte CVE-2025-14302 etc.; restricted accounts need firmware update + SB/VBS/IOMMU/Pre-Boot DMA; "investigating" Ascendant+ rollout
+[R25] (round 2 research, not re-fetched) docs/research/2-anti-cheat-store-xbox-sources.txt [20][22][23] | VAN 9004/9006 = Windows 10 20H1+; VAN 9100 = VM not supported
+
+# ---------------- FACEIT (official) ----------------
+[F1]  https://support.faceit.com/hc/en-us/articles/23117181142556 | updated 2026-11-18 | Windows Security Requirements FAQ: TPM+SB measured-boot attestation; "We require VBS to support IOMMU reliably"; IOMMU "enforced in waves ... nobody in the Anti-Cheat industry is enforcing it on all players currently"; Win10 22H2+ESU from 2026-10-14, Win11 required Oct 2027; AC verifies "no unauthorized firmware or drivers were loaded"
+[F2]  https://support.faceit.com/hc/en-us/articles/12452232454940 | 2026-11-30 | "Enabling Security Requirements": TPM 2.0, Secure Boot, IOMMU/DMA, Virtualization (VT-x/SVM), Memory Integrity, links rollout blog
+[F3]  https://support.faceit.com/hc/en-us/articles/14605964372124 | 2026-11-15 | AMD performance issue = HPET; fix `bcdedit /set useplatformclock false`
+[F4]  https://support.faceit.com/hc/en-us/articles/17258827497116 | 2026-11-30 | MSI boards: Secure Boot "Custom" + preset "Maximum Security"; other vendors: update BIOS
+[F5]  https://support.faceit.com/hc/en-us/articles/19590307650588 | 2026-11-30 | IOMMU rolled out progressively; AMD: AMD CBS > NBIO > IOMMU Enabled, DMA Protection/DMAr Support Enabled if present
+[F6]  https://support.faceit.com/hc/en-us/articles/20669555338268 | 2026-11-28 | "TPM attestation failed": CCU Cloud Update, faulty dTPM (use fTPM), old GRUB, self-signed boot loaders, DBX-revoked boot loaders (shdloader.efi), BIOS update
+[F7]  https://support.faceit.com/hc/en-us/articles/21523645046300 | 2026-11-29 | enable SVM (Gigabyte AMD: M.I.T./Tweaker > Advanced CPU settings > SVM Mode)
+[F8]  https://support.faceit.com/hc/en-us/articles/22851956652956 | 2026-11-25 | Known issues: TPM+SB mandatory for all since 2025-11-25; "TPM attestation is not ready" on AMD fTPM Manufacturer Version 3.*.0.* -> BIOS update (Gigabyte released one); dTPM -> fTPM; MSI SB issue
+[F9]  https://support.faceit.com/hc/en-us/articles/23117375791772 | 2026-11-12 | self-check: msinfo32 BIOS Mode UEFI, Secure Boot State On; tpm.msc ready + spec 2.0; Windows Security > Security processor details: Attestation and Storage "Ready"
+[F10] https://support.faceit.com/hc/en-us/articles/23279107587868 | 2026-11-27 | network problems after enabling IOMMU -> update NIC driver (Realtek/Intel), BIOS update
+[F11] https://support.faceit.com/hc/en-us/articles/25296204531996 | 2026-11-30 | "Incompatible driver detected" (DMA remapping): secnvme, solidnvm, mtinvme, asstahci64, mvs91xx, amd_sata, old Intel VMD/RST, old MediaTek RZ616 (Windows Update optional updates / Catalog)
+[F12] https://support.faceit.com/hc/en-us/articles/27845187647900 | 2026-11-23 | boot freezes: IOMMU + Above 4G Decoding on dual-GPU (iGPU + dGPU) systems and RX 6600 -> disable Above 4G; or disable IOMMU temporarily + ticket
+[F13] https://support.faceit.com/hc/en-us/articles/360014174880 | 2026-10-11 | "your Windows kernel has been modified": restore original kernel (System Restore / repair / reinstall)
+[F14] https://support.faceit.com/hc/en-us/articles/360014175140 | 2026-08-26 | BSOD: reinstall AC; disable IOMMU if no boot; delete C:\Program Files\FACEIT AC\FACEIT_AC.sys in Safe Mode; test hardware
+[F15] https://support.faceit.com/hc/en-us/articles/360014237259 | 2026-11-28 | "Forbidden driver": restart to block; latest MSI Afterburner and MSI Dragon Center are compatible; blocked: navagio.sys, Fastboot.sys, old ESET, ambakdrv, mtinvme, EPMVolFl, fusbhub, spbus, old PawnIO, pixel-clock-patched GPU drivers
+[F16] https://support.faceit.com/hc/en-us/articles/360014237399 | 2026-11-25 | game crashes: modified/corrupted Windows or video driver files, SFC, modded drivers not supported, don't run cs2.exe as admin
+[F17] https://support.faceit.com/hc/en-us/articles/360014237719 | 2026-11-30 | "Your system is missing important Windows security updates": only builds that receive security updates; "modified or cracked version of Windows that prevents you from installing updates" unsupported
+[F18] https://support.faceit.com/hc/en-us/articles/360015781019 | 2026-11-16 | Windows Insider builds not supported
+[F19] https://support.faceit.com/hc/en-us/articles/360015781379 | 2026-10-31 | FPS drops: AMD HPET article, Malwarebytes anti-ransomware, overlays, clean-boot test keeping FACEITService
+[F20] https://support.faceit.com/hc/en-us/articles/8546882512284 | 2026-11-30 | Memory Integrity: "You do not need to enable this feature unless FACEIT Anti-Cheat specifically requires you to"
+[F21] https://support.faceit.com/hc/en-us/articles/360015788779 | 2026-11-29 | safe to use: VibranceGUI, "Timer Resolution", "Intelligent standby list cleaner", Simple radar
+[F22] https://support.faceit.com/hc/en-us/articles/360020034560 | 2026-11-26 | Fatal errors: 23 BIOS update, 78/79 hardware, 95 Secret Folder / Armoury Crate, 115 rootkit, 122 corruption/drivers, 126 "critical component of Windows is missing or corrupted"
+[F23] https://support.faceit.com/hc/en-us/articles/9394666828188 | 2026-11-29 | 3 parts: app, kernel driver loaded at boot, server SDK; driver can be disabled from tray
+[F24] https://support.faceit.com/hc/en-us/articles/4406281700370 | 2026-11-30 | Secure Boot required for all; Gigabyte: CSM Disabled, Secure Boot Mode Standard; "Secure Boot Violation" = out-of-date 2023 certificates -> BIOS update or SecureBootRecovery.efi
+[F25] https://support.faceit.com/hc/en-us/articles/4407006362002 | 2026-11-30 | TPM 2.0 required for all; Attestation + Storage must show Ready
+[F26] https://support.faceit.com/hc/en-us/articles/360014177880 | 2026-11-21 | "The service cannot be started": set FACEITService Startup Type to Manual
+[F27] https://support.faceit.com/hc/en-us/articles/360017192040 | 2026-11-20 | DEP required: `bcdedit /deletevalue nx`
+[F28] https://support.faceit.com/hc/en-us/articles/360017243239 | 2026-11-27 | test signing must be off
+[F29] https://support.faceit.com/hc/en-us/articles/360014174180 | 2026-11-16 | NX/XD bit must be on in BIOS
+[F30] https://support.faceit.com/hc/en-us/articles/360014174740 | 2026-11-17 | "Error verifying digital signature": broken root certificates -> SFC
+[F31] https://support.faceit.com/hc/en-us/articles/12244505969308 | 2026-11-14 | "Memory corruption detected" = defective CPU/RAM (Prime95, memtest)
+[F32] https://www.faceit.com/en/news/faceit-rollout-of-tpm-secure-boot-iommu-and-vbs | 403 (direct, and Wayback copy is a Cloudflare challenge) | NOT READ; dates taken from F1/F8 and C3
+
+# ---------------- Microsoft (official) ----------------
+[M1]  https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity | 2026-10-21 | DeviceGuard registry keys (EnableVirtualizationBasedSecurity, RequirePlatformSecurityFeatures 1/3, Locked, Scenarios\HypervisorEnforcedCodeIntegrity Enabled/Locked/WasEnabledBy, Mandatory); Win32_DeviceGuard property value tables (AvailableSecurityProperties 3 = DMA protection; SecurityServicesRunning 2 = HVCI; VirtualizationBasedSecurityStatus 0/1/2); HVCI enforces the vulnerable-driver blocklist
+[M2]  https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/design/microsoft-recommended-driver-block-rules | 2026-05-01 | blocklist on by default since Win11 22H2, toggle in Windows Security, also enforced when HVCI / Smart App Control / S mode active; quarterly + monthly updates
+[M3]  https://support.microsoft.com/en-us/topic/windows-secure-boot-certificate-expiration-and-ca-updates-7ff40d33-95dc-4c3c-8725-a9b95457578e | KB5062710, last change 2026-05-18 | KEK CA 2011 expires 2026-06-24, UEFI CA 2011 2026-06-27, Windows Production PCA 2011 (signs Windows boot loader) 2026-10-19; devices keep booting but stop getting boot-security updates
+[M4]  https://support.microsoft.com/en-us/help/5068202 | KB5068202, last change 2026-03-20 | HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot\Servicing: UEFICA2023Status (NotStarted/InProgress/Updated), UEFICA2023Error, WindowsUEFICA2023Capable (0/1/2); AvailableUpdates 0x5944
+[M5]  https://learn.microsoft.com/en-us/defender-endpoint/customize-exploit-protection | 2026-07-03 | system mitigations CFG/DEP/ForceRelocateImages/BottomUp/HighEntropy/SEHOP/TerminateOnError; NOTSET = default; Program settings override System settings; Set-ProcessMitigation -Name x -Remove -Disable to clear an app override
+[M6]  https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oobe-protectyourpc | 2017 | ProtectYourPC 3 = Express (privacy) settings off only
+[M7]  https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview | 2026-09-30 | SAC blocks unknown unsigned code in enforcement mode; evaluation mode can switch on or off by itself
+[M8]  https://learn.microsoft.com/en-us/azure/attestation/tpm-attestation-sample-policies | updated 2026-06-12 | measured-boot claims: secureBootEnabled, bootDebuggingDisabled, vbsEnabled, CodeIntegrityEnabled, and "ELAMDriverLoaded" derived from \windows\system32\drivers\wdboot.sys in the TCG log
+[M9]  https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tpmtool | updated 2026-02-16 | tpmtool getdeviceinformation / gatherlogs
+[M10] https://learn.microsoft.com/en-us/windows/win32/secprov/win32-tpm | (2018) | Win32_Tpm in root\CIMV2\Security\MicrosoftTpm: SpecVersion, ManufacturerVersion, ManufacturerId
+[M11] https://learn.microsoft.com/en-us/windows/win32/secprov/win32-tpm-isreadyinformation | (2018) | IsReadyInformation flags: 0x00040000 EK certificate missing, 0x00080000 TCG event log empty/unreadable, 0x01000000 attestation vulnerability
+[M12] https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set | (2022) | hypervisorlaunchtype Off|Auto, hypervisoriommupolicy, vsmlaunchtype, nointegritychecks, testsigning, nx values, useplatformclock / disabledynamictick / tscsyncpolicy "debugging only", disableelamdrivers
+[M13] https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-hvci-enablement | updated 2026-06-12 | HVCI default-on for clean installs only, needs virtualization enabled in BIOS at install; OEM keys Enabled=1, WasEnabledBy=1, EnabledBootId=<BootId> (auto-disable safeguard); volatile HKLM\System\CurrentControlSet\Control\CI\State HVCIEnabled; setupact.log "SYSPRP HVCI"; SkTool; CodeIntegrity event 3087
+[M14] https://learn.microsoft.com/en-us/answers/questions/5811597/iommu-detection-with-vanguard-messed-up-after-the | 2026-03-06 | user: Vanguard IOMMU detection broke after 3/3 update; Microsoft volunteer moderator suggested turning HVCI and hypervisor off (the opposite of Riot's requirement)
+
+# ---------------- Community / press ----------------
+[C1]  https://github.com/Atlas-OS/Atlas/issues/1647 | 2026-04-27..05-04 | AtlasOS keeps its "Disable Core Isolation" option (wontfix); reporter cites Valorant/FACEIT need VBS/HVCI
+[C2]  https://steamcommunity.com/app/730/discussions/0/4990570993591343673 | 2022-08-16 | ReviOS user: FACEIT "missing important Windows security updates", could not update on ReviOS, fixed by reinstalling another Windows
+[C3]  https://hyperpc.ae/company/blog/faceit-iommu-vbs-requirements | (2026, undated) | timeline: Apr 2025 limited IOMMU/VBS, Aug 2025 >3000 Elo, 2025-11-25 TPM+SB all, ~97% IOMMU coverage estimate Jul 2026, no 100% date
+[C4]  https://mobilesyrup.com/2026/06/26/you-can-now-use-riots-anti-cheat-on-demand/ | 2026-06-26 | Riot's Koskinas: 25H2 needed because "the driver attestation report was only initially added in this version"; ~35% eligible
+[C5]  https://www.notebookcheck.net/Valorant-s-latest-Vanguard-update-renders-cheat-PCIe-cards-useless-as-dev-roasts-hackers-over-6000-paperweights.1305169.0.html | 2026-05-25 (upd. 10-05) | Vanguard IOMMU restriction disabling DMA cheat firmware; no "IOMMU for all" statement
+[C6]  https://www.amd.com/en/resources/support-articles/faqs/PA-250.html | search snippet only | AMD SATA controller (amd_sata) not offered by the chipset package on Windows 10+ desktops; Microsoft AHCI recommended
+[C7]  https://www.thespike.gg/valorant/error-codes/fixing-the-valorant-incompatible-software-component-detected-error | search snippet only | RTCore64.sys (old Afterburner/RTSS driver) commonly named in VAN Incompatible Software
+[C8]  https://forums.tomshardware.com/threads/enable-hardware-virtualization.3437613 | search snippet only | a user reports SVM Mode disabled by default on a GIGABYTE board (board/BIOS unnamed; UNVERIFIED for B850M)
+[C9]  https://www.answeroverflow.com/m/1396166230028713984 | search snippet only | "VAN 9101 error (fixed)" thread; no confirmed cause
+[C10] docs/research/round3/H-hardware.md section 5 and docs/research/2-anti-cheat-store-xbox.md (this repo) | earlier rounds | prior Vanguard/FACEIT findings re-checked against R/F/M above
+
+# Searched with no usable result (stated so the gap is visible):
+# - "tiny11 / ReviOS / AtlasOS / Ghost Spectre + VAN 9101": no first-hand reports found; only generic guides.
+# - "Vanguard + Defender disabled / WdFilter": no Riot statement; R9 says third-party AV is fine.
+# - "Vanguard + timer resolution / NVIDIA Profile Inspector / Process Lasso": no Riot statement either way.
+# - "Valorant on Windows 11 LTSC / IoT": no Riot statement.

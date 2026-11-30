@@ -81,7 +81,7 @@ try {
     Check 'Lex OS first-boot setup inside' $fb
     $br = (Test-Path (Join-Path $mount 'Windows\Web\Wallpaper\LexOS\wallpaper.jpg')) -and (Test-Path (Join-Path $mount 'Windows\Web\Wallpaper\LexOS\oemlogo.bmp'))
     Check 'Lex OS branding inside' $br
-    Check 'OneDrive setup removed' (-not (Test-Path (Join-Path $mount 'Windows\System32\OneDriveSetup.exe')))
+    Check 'Windows system files untouched' (Test-Path (Join-Path $mount 'Windows\System32\OneDriveSetup.exe')) 'OneDrive is stopped by the default-user Run key instead'
 
     foreach ($f in @('VirtualMachinePlatform', 'HypervisorPlatform')) {
         $feat = Get-WindowsOptionalFeature -Path $mount -FeatureName $f -ErrorAction SilentlyContinue

@@ -640,11 +640,11 @@ function Get-LexTweaks {
         @{
             Id = 'memory-integrity-off'; Name = 'Memory Integrity (HVCI) off'; Category = 'Security trade-offs'; Level = 'Max'; Reboot = $true; Security = $true
             Summary = 'Turns off Core Isolation > Memory Integrity. Often the biggest single FPS gain in CPU-bound games. BREAKS FACEIT; Valorant may refuse to start (VAN:Restriction 5).'
-            Notes = 'Lowers protection against kernel-level malware. FACEIT requires it for everyone since Aug 2026; Riot requires it for some accounts and for Vanguard On-Demand. Only for PCs that do not play those games.'
+            Notes = 'Lowers protection against kernel-level malware. FACEIT asks for it when its anti-cheat requires it (and is rolling VBS + IOMMU out to all players); Riot requires it for some accounts (RESTRICTION 5) and for Vanguard Pre-Check. If Valorant ever asks, menu 7 > F switches it back on.'
             Condition = {
                 $hv = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' -ErrorAction SilentlyContinue
                 if ($hv -and ($hv.PSObject.Properties.Name -contains 'Locked') -and $hv.Locked -eq 1) { return 'Memory Integrity is locked on (UEFI lock or company policy); it cannot be turned off from Windows' }
-                if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT') { return 'FACEIT is installed and requires Memory Integrity/VBS' }
+                if ((Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEITService') -or (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT')) { return 'FACEIT is installed and needs Memory Integrity/VBS' }
                 if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\vgk') { Write-LexLog '    Riot Vanguard is installed: if Valorant shows VAN:Restriction, use Fix anti-cheat (menu 7 > F).' 'Warn' }
             }
             Registry = @(
@@ -656,7 +656,7 @@ function Get-LexTweaks {
             Summary = 'Stops Windows booting its hypervisor, which turns off all virtualization-based security. BREAKS FACEIT; Valorant may refuse to start.'
             Notes = 'Removes the hypervisor layer between Windows and the hardware: measurable FPS and latency gains in CPU-bound games. Breaks FACEIT, Vanguard On-Demand, WSL2, Docker, Windows Sandbox, Android apps and Hyper-V VMs until undone.'
             Condition = {
-                if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT') { return 'FACEIT is installed and requires VBS + IOMMU (hypervisor must stay on)' }
+                if ((Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEITService') -or (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT')) { return 'FACEIT is installed and needs VBS + IOMMU (hypervisor must stay on)' }
                 if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\vgk') { Write-LexLog '    Riot Vanguard is installed: if Valorant shows VAN:Restriction, use Fix anti-cheat (menu 7 > F).' 'Warn' }
                 if (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue) {
                     $vol = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction SilentlyContinue
@@ -690,7 +690,7 @@ function Get-LexTweaks {
             Condition = {
                 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
                 if ("$($cpu.Manufacturer)" -match 'AMD') { return 'AMD CPU: no measured gain, so the protection stays on' }
-                if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT') { return 'FACEIT is installed and needs the Meltdown fix on Intel' }
+                if ((Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEITService') -or (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT')) { return 'FACEIT is installed and needs the Meltdown fix on Intel' }
             }
             Registry = @(
                 @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'; Name = 'FeatureSettingsOverride'; Type = 'DWord'; Value = 3 }
@@ -698,9 +698,9 @@ function Get-LexTweaks {
             )
         }
         @{
-            Id = 'defender-realtime-off'; Name = 'Defender real-time protection off'; Category = 'Security trade-offs'; Level = 'Experimental'; Reboot = $true; Security = $true
+            Id = 'defender-realtime-off'; Name = 'Defender real-time protection off'; Category = 'Security trade-offs'; Level = 'Max'; Reboot = $true; Security = $true
             Summary = 'Stops Microsoft Defender scanning files as they open. Manual scans still work.'
-            Notes = 'Experimental: no live antivirus protection, and no measured in-game FPS gain (gains are in loading and background spikes). The shader-cache exclusions in Performance cover the main stutter cause. Windows only allows this when Tamper Protection is off.'
+            Notes = 'Max only (a security trade-off is never part of a sold preset): no live antivirus protection, and no measured in-game FPS gain (gains are in loading and background spikes). The shader-cache exclusions in Performance cover the main stutter cause. Windows only allows this when Tamper Protection is off.'
             Condition = {
                 if (-not (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue)) { return 'Microsoft Defender is not available' }
                 try {
@@ -808,6 +808,12 @@ function Get-LexTweaks {
             Apply = {
                 $bin = Join-Path $env:ProgramData 'LexOS\bin'
                 if (-not (Test-Path $bin)) { New-Item -ItemType Directory -Path $bin -Force | Out-Null }
+                # The program runs as SYSTEM: only administrators and SYSTEM may write here (no planted .config files).
+                $ErrorActionPreference = 'Continue'
+                & icacls.exe $bin /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' 2>$null | Out-Null
+                $aclOk = ($LASTEXITCODE -eq 0)
+                $ErrorActionPreference = 'Stop'
+                if (-not $aclOk) { throw 'could not lock down the LexOS\bin folder' }
                 $exe = Join-Path $bin 'LexTimer.exe'
                 $src = @'
 using System;

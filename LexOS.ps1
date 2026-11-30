@@ -207,7 +207,34 @@ function Repair-AntiCheat {
         Set-LexRegistryValue -Path "$dg\Scenarios\HypervisorEnforcedCodeIntegrity" -Name 'WasEnabledBy' -Type 'DWord' -Value 2
         $ErrorActionPreference = 'Continue'
         bcdedit /set hypervisorlaunchtype auto 2>$null | Out-Null
+        # Boot settings other tools leave behind that stop VBS or the hypervisor's use of IOMMU.
+        $bcdNow = bcdedit /enum '{current}' 2>$null | Out-String
+        foreach ($v in @('vsmlaunchtype', 'hypervisoriommupolicy')) {
+            if ($bcdNow -match "(?m)^$v\s") { bcdedit /deletevalue $v 2>$null | Out-Null; Write-LexLog "  removed boot setting $v" 'Ok' }
+        }
         $ErrorActionPreference = 'Stop'
+        # Services Riot and FACEIT document: Vanguard client (VAN 57), FACEIT service, Windows Time (VAN -81/68).
+        foreach ($fix in @(@{ Name = 'vgc'; From = 4; To = 2 }, @{ Name = 'FACEITService'; From = 4; To = 3 }, @{ Name = 'W32Time'; From = 4; To = 3 })) {
+            $k = "HKLM:\SYSTEM\CurrentControlSet\Services\$($fix.Name)"
+            $cur2 = Get-ItemProperty -Path $k -ErrorAction SilentlyContinue
+            if ($cur2 -and ($cur2.PSObject.Properties.Name -contains 'Start') -and [int]$cur2.Start -eq $fix.From) {
+                try { Set-LexRegistryValue -Path $k -Name 'Start' -Type 'DWord' -Value $fix.To; Write-LexLog "  $($fix.Name) re-enabled" 'Ok' }
+                catch { Write-LexLog "  could not re-enable $($fix.Name) ($($_.Exception.Message))" 'Warn' }
+            }
+        }
+        # Per-program Exploit Protection settings on Riot programs cause VAN 9002: remove them.
+        foreach ($exe in @('VALORANT.exe', 'VALORANT-Win64-Shipping.exe', 'vgc.exe', 'RiotClientServices.exe', 'LeagueClient.exe', 'League of Legends.exe')) {
+            $ifeo = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$exe"
+            $p2 = Get-ItemProperty -LiteralPath $ifeo -ErrorAction SilentlyContinue
+            if (-not $p2) { continue }
+            if (($p2.PSObject.Properties.Name -contains 'MitigationOptions') -or ($p2.PSObject.Properties.Name -contains 'MitigationAuditOptions')) {
+                try { Set-ProcessMitigation -Name $exe -Remove -ErrorAction Stop; Write-LexLog "  removed Exploit Protection overrides for $exe" 'Ok' }
+                catch { Write-LexLog "  remove the $exe entry in Windows Security > Exploit protection > Program settings" 'Warn' }
+            }
+            if ($p2.PSObject.Properties.Name -contains 'Debugger') {
+                Remove-ItemProperty -LiteralPath $ifeo -Name 'Debugger' -ErrorAction SilentlyContinue; Write-LexLog "  removed a debugger hook on $exe" 'Ok'
+            }
+        }
         Write-LexLog 'Memory Integrity, VBS and the hypervisor are set to ON. Restart, then run menu 7 to confirm VBS is running.' 'Ok'
         Write-LexLog 'If VBS still is not running after the restart, enable in BIOS: SVM/AMD-V (or Intel VT-x), IOMMU (or VT-d), Secure Boot, fTPM/PTT.' 'Warn'
     } catch {

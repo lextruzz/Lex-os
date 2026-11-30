@@ -44,9 +44,17 @@ function Get-LexCompatibility {
     else { Add-Row 'Anti-cheat' 'DEP' 'OK' 'On' }
     if ($bcd -match 'nointegritychecks\s+Yes') { Add-Row 'Anti-cheat' 'Driver signature checks' 'FAIL' 'Disabled. Anti-cheats refuse to run: bcdedit /deletevalue nointegritychecks' }
     # Timer overrides left by other tweak tools (forcing HPET measured ~5x worse 99th-percentile frame times)
-    foreach ($el in @('useplatformclock', 'useplatformtick', 'disabledynamictick', 'tscsyncpolicy')) {
-        if ($bcd -match "(?m)^$el\s") { Add-Row 'Performance' "Boot timer: $el" 'WARN' "Set by a tweak tool. Remove it: bcdedit /deletevalue $el (then restart)." }
+    # (FACEIT's own AMD fix sets "useplatformclock false", so only Yes is flagged.)
+    foreach ($el in @('useplatformclock', 'useplatformtick', 'disabledynamictick')) {
+        if ($bcd -match "(?m)^$el\s+Yes") { Add-Row 'Performance' "Boot timer: $el" 'WARN' "Set by a tweak tool. Remove it: bcdedit /deletevalue $el (then restart)." }
     }
+    if ($bcd -match '(?m)^tscsyncpolicy\s') { Add-Row 'Performance' 'Boot timer: tscsyncpolicy' 'WARN' 'Set by a tweak tool. Remove it: bcdedit /deletevalue tscsyncpolicy (then restart).' }
+    # Boot settings that stop VBS or break boot attestation (Vanguard / FACEIT)
+    if ($bcd -match '(?m)^vsmlaunchtype\s+Off') { Add-Row 'Anti-cheat' 'VBS launch' 'FAIL' 'Turned off at boot (vsmlaunchtype Off). Fix: bcdedit /deletevalue vsmlaunchtype, or menu 7 > F.' }
+    if ($bcd -match '(?m)^hypervisoriommupolicy\s+disable') { Add-Row 'Anti-cheat' 'Hypervisor IOMMU' 'WARN' 'IOMMU not used by the hypervisor. Fix: bcdedit /deletevalue hypervisoriommupolicy, or menu 7 > F.' }
+    if ($bcd -match '(?m)^(bootdebug|hypervisordebug)\s+Yes') { Add-Row 'Anti-cheat' 'Boot debugging' 'FAIL' 'On. Anti-cheats refuse to run: bcdedit /bootdebug off and bcdedit /set hypervisordebug off.' }
+    if ($bcd -match '(?m)^disableelamdrivers\s+Yes') { Add-Row 'Anti-cheat' 'Early-launch antimalware' 'FAIL' 'Disabled at boot. Fix: bcdedit /deletevalue disableelamdrivers.' }
+    if ($bcd -match '(?m)^loadoptions\s+.*DISABLE_INTEGRITY_CHECKS') { Add-Row 'Anti-cheat' 'Driver signature checks' 'FAIL' 'Disabled by a load option. Fix: bcdedit /deletevalue loadoptions.' }
     # RWEverything driver (used by USB/IMOD tweak scripts): blocked by HVCI and FACEIT/Vanguard driver blocklists
     if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\RwDrv') {
         Add-Row 'Anti-cheat' 'RWEverything driver' 'WARN' 'Installed (RwDrv). FACEIT and Vanguard block vulnerable drivers like this; uninstall it and remove any startup script that loads it.'
@@ -61,8 +69,9 @@ function Get-LexCompatibility {
         else { Add-Row 'Anti-cheat' 'System disk' 'FAIL' "$style. Call of Duty and Battlefield need GPT + UEFI: use mbr2gpt /convert." }
     } catch { }
 
-    # VBS, IOMMU and hypervisor: FACEIT requires all of them for every player since Aug 2026
-    $faceit = Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT'
+    # VBS, IOMMU and hypervisor: FACEIT is rolling VBS + IOMMU out to all players (in waves); Riot requires them for some accounts.
+    $faceit = (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEITService') -or (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\FACEIT') -or
+              (Test-Path (Join-Path $env:ProgramFiles 'FACEIT AC\FACEIT_AC.sys'))
     $vbsRunning = $false; $dma = $false
     try {
         $dgi = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
@@ -71,9 +80,9 @@ function Get-LexCompatibility {
     } catch { }
     $need = 'WARN'; if ($faceit) { $need = 'FAIL' }
     if ($vbsRunning) { Add-Row 'Anti-cheat' 'VBS' 'OK' 'Running' }
-    else { Add-Row 'Anti-cheat' 'VBS' $need 'Not running. FACEIT requires it; Riot can require it. Use "Fix anti-cheat" (F) and enable SVM/VT-x in BIOS.' }
+    else { Add-Row 'Anti-cheat' 'VBS' $need 'Not running. FACEIT is enforcing it for most players; Riot can require it. Use "Fix anti-cheat" (F) and enable SVM/VT-x in BIOS.' }
     if ($dma) { Add-Row 'Anti-cheat' 'IOMMU / DMA protection' 'OK' 'Available' }
-    else { Add-Row 'Anti-cheat' 'IOMMU / DMA protection' $need 'Not available. FACEIT requires it: enable IOMMU (AMD) or VT-d (Intel) in BIOS.' }
+    else { Add-Row 'Anti-cheat' 'IOMMU / DMA protection' $need 'Not available. FACEIT is enforcing it in waves and Riot asks for it on some accounts: set IOMMU (AMD) or VT-d (Intel) to Enabled in BIOS.' }
     if ($bcd -match 'hypervisorlaunchtype\s+Off') { Add-Row 'Anti-cheat' 'Hypervisor' $need 'Turned off (hypervisorlaunchtype off). FACEIT will not run: use "Fix anti-cheat" (F).' }
 
     # Exploit Protection must be at Windows defaults (Riot VAN 9002)
@@ -89,6 +98,14 @@ function Get-LexCompatibility {
         if ($off.Count -gt 0) { Add-Row 'Anti-cheat' 'Exploit Protection' 'FAIL' ("Turned off: " + ($off -join ', ') + ". Valorant shows VAN 9002: reset them to default in Windows Security > App & browser control.") }
         else { Add-Row 'Anti-cheat' 'Exploit Protection' 'OK' 'Windows defaults' }
     } catch { }
+    # Per-program Exploit Protection entries or IFEO debuggers on Riot programs (VAN 9002)
+    $riotExes = @('VALORANT.exe', 'VALORANT-Win64-Shipping.exe', 'vgc.exe', 'RiotClientServices.exe', 'LeagueClient.exe', 'League of Legends.exe')
+    $riotOverrides = @()
+    foreach ($exe in $riotExes) {
+        $ifeo = Get-ItemProperty -LiteralPath "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$exe" -ErrorAction SilentlyContinue
+        if ($ifeo -and (($ifeo.PSObject.Properties.Name -contains 'Debugger') -or ($ifeo.PSObject.Properties.Name -contains 'MitigationOptions') -or ($ifeo.PSObject.Properties.Name -contains 'MitigationAuditOptions'))) { $riotOverrides += $exe }
+    }
+    if ($riotOverrides.Count -gt 0) { Add-Row 'Anti-cheat' 'Riot program overrides' 'FAIL' ("Custom settings on " + ($riotOverrides -join ', ') + ". VAN 9002: remove them in Windows Security > Exploit protection > Program settings, or menu 7 > F.") }
     }
 
     # ---- Performance health (not anti-cheat, but wrecks FPS when wrong)
@@ -222,9 +239,10 @@ function Get-LexCompatibility {
     else { Add-Row 'Anti-cheat' 'Windows build' 'WARN' "$build. Update Windows: Riot can require 24H2 (26100) or newer." }
 
     # Storage / Wi-Fi drivers Riot lists as incompatible with Vanguard
-    foreach ($drv in @('secnvme', 'solidnvm', 'asstahci64', 'mtkwl6ex')) {
-        $st = Get-SvcStart $drv
-        if ($null -ne $st -and $st -ne 4) { Add-Row 'Anti-cheat' "Driver $drv" 'WARN' 'Riot lists this driver as incompatible with Vanguard. Switch to the standard Microsoft driver if Valorant errors.' }
+    # Checked against what is actually loaded (Riot's and FACEIT's lists of drivers incompatible with DMA remapping).
+    $badDrv = 'secnvme|solidnvm|mtinvme|asstahci64|mvs91xx|amd_sata|iaStorVD|mtkwl6ex'
+    foreach ($d in @(Get-CimInstance Win32_SystemDriver -ErrorAction SilentlyContinue | Where-Object { $_.State -eq 'Running' -and "$($_.PathName)" -match "\\($badDrv)\.sys$" })) {
+        Add-Row 'Anti-cheat' "Driver $($d.Name)" 'WARN' 'Riot/FACEIT list this driver as incompatible with IOMMU/DMA protection. If Valorant or FACEIT errors, switch to the Microsoft driver (Device Manager > Update driver > Standard NVM Express / Standard SATA AHCI) or update it.'
     }
 
     # Kernel-mode Hardware-enforced Stack Protection breaks EAC/BattlEye (error 1275)
@@ -243,8 +261,21 @@ function Get-LexCompatibility {
 
     $vgk = Get-SvcStart 'vgk'
     if ($null -eq $vgk) { Add-Row 'Anti-cheat' 'Riot Vanguard' 'INFO' 'Not installed' }
-    elseif ($vgk -eq 4 -or (Get-SvcStart 'vgc') -eq 4) { Add-Row 'Anti-cheat' 'Riot Vanguard' 'FAIL' 'Vanguard service is disabled. Reinstall Vanguard from the Riot Client.' }
-    else { Add-Row 'Anti-cheat' 'Riot Vanguard' 'OK' 'Installed and enabled (if Valorant shows VAN 57, set the vgc service to Automatic)' }
+    elseif ($vgk -eq 4 -or (Get-SvcStart 'vgc') -eq 4) { Add-Row 'Anti-cheat' 'Riot Vanguard' 'FAIL' 'Vanguard service is disabled. Use menu 7 > F, or reinstall Vanguard from the Riot Client.' }
+    elseif ($null -eq (Get-SvcStart 'vgc')) { Add-Row 'Anti-cheat' 'Riot Vanguard' 'FAIL' 'Part of Vanguard is missing (vgc). Reinstall Vanguard from the Riot Client.' }
+    elseif ((Get-SvcStart 'vgc') -eq 3) { Add-Row 'Anti-cheat' 'Riot Vanguard' 'INFO' 'vgc is Manual: fine with Vanguard Pre-Check (on-demand). Without Pre-Check, VAN 57 means set it to Automatic (menu 7 > F).' }
+    else { Add-Row 'Anti-cheat' 'Riot Vanguard' 'OK' 'Installed and enabled' }
+    $fcs = Get-SvcStart 'FACEITService'
+    if ($fcs -eq 4) { Add-Row 'Anti-cheat' 'FACEIT service' 'FAIL' 'Disabled. FACEIT needs it on Manual: menu 7 > F.' }
+    if ((Get-SvcStart 'W32Time') -eq 4) { Add-Row 'Anti-cheat' 'Windows Time' 'WARN' 'Disabled. Vanguard errors -81/68 can come from a wrong clock: set the Windows Time service to Manual.' }
+    # Secure Boot 2023 certificates (the 2011 Windows boot certificate expired on 2026-10-19)
+    $sbs = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\Servicing' -ErrorAction SilentlyContinue
+    if ($sbs -and ($sbs.PSObject.Properties.Name -contains 'UEFICA2023Status') -and "$($sbs.UEFICA2023Status)" -ne 'Updated') {
+        Add-Row 'Anti-cheat' 'Secure Boot certificates' 'WARN' "2023 certificate update: $($sbs.UEFICA2023Status). Install Windows updates and the latest BIOS; old keys cause 'Secure Boot violation' errors."
+    }
+    # TPM must be 2.0 (both anti-cheats)
+    $wt = Get-CimInstance -Namespace 'root\cimv2\Security\MicrosoftTpm' -ClassName Win32_Tpm -ErrorAction SilentlyContinue
+    if ($wt -and "$($wt.SpecVersion)" -and "$($wt.SpecVersion)" -notmatch '^2\.0') { Add-Row 'Anti-cheat' 'TPM version' 'FAIL' "TPM spec $($wt.SpecVersion): Valorant and FACEIT need TPM 2.0 (fTPM in BIOS)." }
 
     # Memory Integrity: off is faster, but Riot can require it for some accounts (VAN:Restriction).
     # Ask Windows what is actually running (2 = HVCI) rather than reading the setting.
@@ -257,7 +288,9 @@ function Get-LexCompatibility {
         if ($isAdmin) { Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'Unknown (could not query Device Guard; check Windows Security > Device security)' }
         else { Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'Unknown (run as administrator to check)' }
     } elseif ($hvciRunning) {
-        Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'On (safest for anti-cheat, costs FPS)'
+        Add-Row 'Anti-cheat' 'Memory Integrity' 'OK' 'On (what Riot and FACEIT ask for)'
+    } elseif ($null -ne $vgk -or $faceit) {
+        Add-Row 'Anti-cheat' 'Memory Integrity' 'WARN' 'Off. Riot RESTRICTION 5, Vanguard Pre-Check and FACEIT (when it asks) need it: menu 7 > F, then restart.'
     } else {
         Add-Row 'Anti-cheat' 'Memory Integrity' 'INFO' 'Off (faster). If Valorant shows VAN:Restriction or FACEIT asks for it, use "Fix anti-cheat".'
     }

@@ -51,7 +51,7 @@ dism /Image:C:\mount /Disable-Feature /FeatureName:Printing-XPSServices-Features
 
 ## Files and setup tasks
 
-OneDrive setup (both copies) and its Start-menu shortcut; the Outlook and Dev Home setup-time auto-installs
+The OneDrive auto-install (default-user Run key) and its Start-menu shortcut (the OneDriveSetup.exe files stay, so Windows system files are unmodified); the Outlook and Dev Home setup-time auto-installs
 (`WindowsUpdate\Orchestrator\UScheduler(_Oobe)\OutlookUpdate|DevHomeUpdate`); reserved storage off. Then
 `dism /Image:C:\mount /Cleanup-Image /StartComponentCleanup /ResetBase` and a re-export at maximum compression.
 

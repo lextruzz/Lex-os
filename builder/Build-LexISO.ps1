@@ -121,15 +121,6 @@ function Dismount-Hives {
     }
 }
 
-function Remove-ProtectedFile([string]$Path) {
-    if (-not (Test-Path -LiteralPath $Path)) { return }
-    $ErrorActionPreference = 'Continue'
-    & takeown.exe /f $Path /a 2>$null | Out-Null
-    & icacls.exe $Path /grant '*S-1-5-32-544:F' 2>$null | Out-Null
-    Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
-    if (Test-Path -LiteralPath $Path) { Warn "could not remove $Path" } else { Info "removed $Path" }
-}
-
 # ------------------------------------------------------------------ checks
 
 $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -187,9 +178,6 @@ Write-Host "  Edition:    $Edition"
 Write-Host "  First boot: Lex OS $FirstBootPreset preset"
 if ($Experimental) { Write-Host '  Image:      EXPERIMENTAL (leaner: Paint, Media Player, Snipping Tool, speech/narrator voices, PDF printer, SSH client removed)' -ForegroundColor Cyan }
 Write-Host "  Output:     $OutputIso"
-if ($FirstBootPreset -eq 'Experimental') {
-    Write-Host '  The Experimental preset turns OFF Defender real-time protection (only if Tamper Protection is off).' -ForegroundColor Yellow
-}
 if (@('Extreme', 'Experimental') -contains $FirstBootPreset) {
     Write-Host '  Memory Integrity, VBS and CPU security mitigations stay ON so FACEIT and Valorant work. Undo is in the Lex OS menu.' -ForegroundColor Yellow
 }
@@ -326,8 +314,8 @@ try {
 
     # ------------------------------------------------------------------ 5. files
     Step 'Removing OneDrive setup'
-    Remove-ProtectedFile (Join-Path $MountDir 'Windows\System32\OneDriveSetup.exe')
-    Remove-ProtectedFile (Join-Path $MountDir 'Windows\SysWOW64\OneDriveSetup.exe')
+    # The OneDriveSetup.exe files stay: deleting Windows component files makes "sfc" report integrity violations,
+    # and Riot (VAN 9101) and FACEIT both ask for an unmodified Windows. The Run-key removal below stops the install.
     $odLink = Join-Path $MountDir 'Users\Default\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\OneDrive.lnk'
     if (Test-Path -LiteralPath $odLink) { Remove-Item -LiteralPath $odLink -Force -ErrorAction SilentlyContinue }
 
@@ -402,7 +390,9 @@ try {
         # Experimental: the Defender services are set not to start, offline, before Tamper Protection exists.
         # The policy values other tools use are left out: Windows ignores DisableAntiSpyware and Tamper Protection
         # reverts the rest. Check Windows Security after installing. No antivirus is running on such a PC.
-        foreach ($svc in @('WinDefend', 'WdNisSvc', 'WdNisDrv', 'WdFilter', 'WdBoot', 'Sense')) {
+        # WdBoot (early-launch antimalware) and WdFilter stay: boot attestation, which Vanguard and FACEIT use,
+        # reports whether the early-launch driver loaded.
+        foreach ($svc in @('WinDefend', 'WdNisSvc', 'WdNisDrv', 'Sense')) {
             $ErrorActionPreference = 'Continue'
             & reg.exe query "HKLM\LEX_SYSTEM\ControlSet001\Services\$svc" 2>$null | Out-Null
             $exists = ($LASTEXITCODE -eq 0)

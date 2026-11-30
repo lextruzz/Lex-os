@@ -126,6 +126,30 @@ $lexos = Join-Path $Root 'LexOS.ps1'
 $p = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$lexos`"",
         '-Action', 'Apply', '-Preset', $Preset, '-Force', '-NoRestorePoint') -NoNewWindow -Wait -PassThru
 $applyOk = ($p.ExitCode -eq 0)
+
+# Valorant (RESTRICTION 5 / Pre-Check) and FACEIT need Memory Integrity. Windows only turns it on by itself at setup,
+# and only if SVM was already on in the BIOS. For every preset except Max/Overkill, make sure it is on, using
+# Microsoft's OEM keys (WasEnabledBy=1 + EnabledBootId keep Windows' automatic switch-off if a driver can't boot with it).
+if (@('Max', 'Overkill') -notcontains $Preset) {
+    try {
+        $dgw = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName Win32_DeviceGuard -ErrorAction Stop
+        $hv = 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
+        $cfg = Get-ItemProperty -Path $hv -ErrorAction SilentlyContinue
+        $userOff = $cfg -and ($cfg.PSObject.Properties.Name -contains 'Enabled') -and $cfg.Enabled -eq 0
+        if (-not (@($dgw.SecurityServicesConfigured) -contains 2) -and -not $userOff) {
+            $bootId = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters' -ErrorAction SilentlyContinue).BootId
+            Set-Reg $hv 'Enabled' 1
+            Set-Reg $hv 'WasEnabledBy' 1
+            if ($bootId) { Set-Reg $hv 'EnabledBootId' ([int]$bootId) }
+            $dgk = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard' -ErrorAction SilentlyContinue
+            if (-not ($dgk -and ($dgk.PSObject.Properties.Name -contains 'EnableVirtualizationBasedSecurity'))) { Set-Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard' 'EnableVirtualizationBasedSecurity' 1 }
+            Write-Host '    Memory Integrity switched on (Valorant and FACEIT need it); it starts after the restart.' -ForegroundColor Gray
+        }
+        if (-not (@($dgw.AvailableSecurityProperties) -contains 1)) {
+            Write-Host '    Virtualization is off in the BIOS: turn on SVM Mode (and IOMMU) or Valorant/FACEIT may refuse to start.' -ForegroundColor Yellow
+        }
+    } catch { Write-Host '    (could not check Memory Integrity; run Lex OS menu 7 after the restart)' -ForegroundColor DarkGray }
+}
 if (-not $applyOk) { Write-Host "    Lex OS could not finish (see $Log and ProgramData\LexOS\logs). After the restart, open Lex OS Toolkit and apply the preset again." -ForegroundColor Yellow }
 
 # ------------------------------------------------------------------ 4. toolkit shortcut

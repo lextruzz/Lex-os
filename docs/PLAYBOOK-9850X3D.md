@@ -100,7 +100,7 @@ value or command. Src letters: A/B/D/F/H = research/round3 files (section 9).
 | Store apps not in background | LetAppsRunInBackground=2 + allow-list | AppPrivacy policy | M | Weak | Yes | Game Pass games can disconnect on alt-tab |
 | No 8.3 names (ntfs-lean) | NtfsDisable8dot3NameCreation=1 | FileSystem | L | Weak | Yes | Old installers |
 | Overlay stutter fix (dwm-overlay-fix) | OverlayMinFPS=0 | `HKLM\SOFTWARE\Microsoft\Windows\Dwm` | M | Weak (undocumented) | Yes | No measurements; flicker risk |
-| Defender real-time off | Policy + Set-MpPreference | Defender policies (Tamper Protection must be off) | H | Weak | Yes | No antivirus; no FPS data |
+| Defender real-time off (Max) | Policy + Set-MpPreference | Defender policies (Tamper Protection must be off) | H | Weak | Yes | No antivirus; no FPS data |
 | svchost grouping | SvcHostSplitDisable=1 (≤12 GB RAM only) | per-service | M | Weak | Yes | Skipped on this 32 GB PC |
 
 ---
@@ -189,7 +189,7 @@ because they're harmless and documented). Nothing from 2.2 or section 6.
 | Memory Integrity (HVCI) off | Breaks FACEIT; Valorant VAN RESTRICTION 5 | Lex OS **Max** (personal testing only) |
 | Hypervisor / VBS off (`bcdedit hypervisorlaunchtype off`) | Breaks FACEIT and Vanguard Pre-Check, WSL2, Sandbox | Max |
 | Spectre/Meltdown mitigations off | Security; no gain on Zen 5 (skipped on AMD anyway) | Max |
-| Defender real-time off | No antivirus; no FPS data | Experimental |
+| Defender real-time off | No antivirus; no FPS data | Max |
 | Exploit Protection changes (CFG, ASLR, DEP) | VAN 9002 | Never |
 | Test signing / nointegritychecks / debug boot | VAN 9101, anti-cheat refuses | Never |
 | Disabling Windows Update | Breaks Store, Game Pass, anti-cheat updates | Never |

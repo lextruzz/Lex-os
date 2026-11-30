@@ -7,12 +7,14 @@ below and tells you exactly what to fix. Full research with sources: [research/2
 
 | Preset | FACEIT | Valorant | Fortnite / CS2 / Apex / CoD / R6 / PUBG / BF6 |
 |---|---|---|---|
-| Basic, Performance, **Extreme** | Works | Works | Works |
-| **Max** | **Blocked** (needs VBS + IOMMU) | May show VAN:Restriction 5 | Works |
+| Basic, Performance, **Extreme**, Experimental | Works | Works | Works |
+| **Max** | **Blocked** (needs VBS + IOMMU) | Works; some accounts may get VAN:Restriction 5 (menu 7 > F) | Works |
+| **Overkill** | **Blocked** | Same as Max | Fortnite (EAC) works; Store/Xbox/Game Pass break |
 
 Max turns off Memory Integrity and the hypervisor. That's worth about +3-4% average FPS on Zen 5
-(up to +17% in one game), but FACEIT has required VBS + IOMMU for every player since August 2026 and
-Riot can require Memory Integrity per account. Max tweaks skip themselves when FACEIT is installed.
+(up to +17% in one game), but FACEIT is rolling VBS + IOMMU out to all players (in waves; Memory Integrity when its anti-cheat asks) and
+Riot can require Memory Integrity per account (RESTRICTION 5, and for Vanguard Pre-Check). TPM 2.0 + Secure Boot
+are mandatory for FACEIT since 2025-11-25. On every sold preset, first boot makes sure Memory Integrity is on. Max tweaks skip themselves when FACEIT is installed.
 **Menu 7 > F** (`-Action FixAntiCheat`) turns everything back on.
 
 ## What anti-cheats need (Lex OS never turns these off)
