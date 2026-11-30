@@ -1047,7 +1047,7 @@ public static class LexTimer {
 
         @{
             Id = 'nvidia-profile'; Name = 'NVIDIA driver tuned for low latency'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $false
-            Summary = 'Low Latency Mode On, unlimited shader cache (fewer shader-compile stutters) and highest refresh rate in the NVIDIA global profile.'
+            Summary = 'Low Latency Mode On, unlimited shader cache, background shader pre-compiling after driver updates (595.97+) and highest refresh rate in the NVIDIA global profile.'
             Notes = 'Applied to the NVIDIA global profile with NVIDIA Profile Inspector in merge mode (your other driver settings are kept); the old profile is backed up for undo. Put nvidiaProfileInspector.exe (3.0.2.1 or newer) in tools\ (on an installed Lex OS, C:\LexOS\tools is admin-only: click Continue when Windows asks). V-Sync is left to the game on purpose: with G-SYNC, NVIDIA recommends V-Sync on + Reflex for the lowest latency. Power mode stays at the driver default (tests: FPS within noise, much higher idle power) and texture filtering stays at Quality (the speed-up only showed on 2003-era GPUs).'
             Condition = {
                 if (@(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -like '*NVIDIA*' }).Count -eq 0) { return 'no NVIDIA GPU found' }
@@ -1079,6 +1079,13 @@ public static class LexTimer {
                     @('Shader Cache - Cache Size', 11306135, 4294967295),        # Unlimited
                     @('Prefered Refreshrate', 6600001, 1)                        # Highest available
                 )
+                # Driver 595.97+: Auto Shader Compilation rebuilds the shader caches of games you already played in the
+                # background after a driver update, so the first match after an update doesn't hitch. 1 = Low utilization.
+                $nvc = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*NVIDIA*' } | Select-Object -First 1
+                $dg = "$($nvc.DriverVersion)" -replace '\D', ''
+                if ($dg.Length -ge 5 -and [int]$dg.Substring($dg.Length - 5) -ge 59597) {
+                    $settings += ,@('Shader Cache - Pre-compile Shader Options', 15389065, 1)
+                }
                 $xml = New-Object System.Text.StringBuilder
                 [void]$xml.AppendLine('<?xml version="1.0" encoding="utf-16"?>')
                 [void]$xml.AppendLine('<ArrayOfProfile>')

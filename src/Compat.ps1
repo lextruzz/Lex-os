@@ -130,6 +130,20 @@ function Get-LexCompatibility {
     if ($running.Count -gt 0) {
         Add-Row 'Performance' 'Monitoring apps running' 'WARN' ((($running | Select-Object -Unique) -join ', ') + ' poll hardware sensors and can cost FPS; close them while gaming.')
     }
+    # Steam background recording (continuous video encode + disk writes while playing; CS2 measured ~6% slower)
+    try {
+        $steamPath = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction Stop).SteamPath
+        if ($steamPath) {
+            $on = $false
+            foreach ($cfg in @(Get-ChildItem -LiteralPath (Join-Path $steamPath 'userdata') -Directory -ErrorAction SilentlyContinue)) {
+                $vdf = [IO.Path]::Combine($cfg.FullName, 'config', 'localconfig.vdf')
+                if (-not (Test-Path -LiteralPath $vdf)) { continue }
+                $m = [regex]::Match((Get-Content -LiteralPath $vdf -Raw -ErrorAction SilentlyContinue), '"BackgroundRecordMode"\s+"(\d+)"')
+                if ($m.Success -and $m.Groups[1].Value -ne '0') { $on = $true }
+            }
+            if ($on) { Add-Row 'Performance' 'Steam background recording' 'WARN' 'On: Steam records gameplay all the time. Turn it off in Steam > Settings > Game Recording > "Do not record".' }
+        }
+    } catch { }
     # GPU interrupt pin silently reset by a GPU driver reinstall
     $lexState = Join-Path $env:ProgramData 'LexOS\state.json'
     if (Test-Path $lexState) {

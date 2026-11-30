@@ -260,6 +260,7 @@ function Clear-ShaderCache {
         }
     }
     Write-LexLog ("Shader caches cleared ({0:N0} MB). The first launch of each game rebuilds them (play a minute before benchmarking)." -f ($freed / 1MB)) 'Ok'
+    Write-LexLog 'Only worth doing when a game stutters after a driver update: NVIDIA 595.97+ already rebuilds these caches in the background (Auto Shader Compilation), and clearing them throws that work away.' 'Warn'
 }
 
 function Read-Choice([string]$Prompt) { Write-Host $Prompt -NoNewline -ForegroundColor White; return "$(Read-Host)".Trim() }

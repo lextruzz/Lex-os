@@ -98,8 +98,30 @@ it if you see that symptom. (Research round 2, forums.)
   tearing (NVIDIA's guidance). Lex OS leaves V-Sync to you for this reason.
 
 **Frame generation (DLSS FG / Multi Frame Generation)**
-- **Off in competitive games.** On an RTX 5080, Cyberpunk at 4X MFG added just under 16 ms of latency.
+- **Off in competitive games.** On an RTX 5080, Cyberpunk at 4X MFG added just under 16 ms of latency;
+  NVIDIA LDAT measured MFG 2X going from 22 to 39 ms. NVIDIA Smooth Motion (driver-level frame generation)
+  also adds latency (about 10 ms reported).
 - For single-player: 2X with a base frame rate of at least 50-60 FPS before frame generation.
+- Dynamic Multi Frame Generation does not work together with a frame limiter or V-Sync (NVIDIA), so it
+  doesn't fit the G-SYNC + V-Sync + Reflex recipe above. Pick one or the other per game.
+
+**DLSS override in the NVIDIA app** (round 3)
+- Don't leave the global DLSS model override on "Recommended" for competitive games: in Performance mode it
+  picks the newest, heavier preset M, measured at -7% in Battlefield 6, -5% in Cyberpunk and 175 -> 97 fps
+  in Doom: The Dark Ages on an RTX 5090. Set preset K per game in the NVIDIA app instead.
+- Use the driver override only. Never swap DLSS DLL files inside an anti-cheat game's folder.
+
+**Recording in the background costs FPS** (LTT Labs, while recording): NVIDIA app about 3 fps, OBS 5, Game Bar 1,
+Streamlabs 12. Steam's background recording cost CS2 about 6% in one test; Lex OS's compatibility check
+(menu 7) warns when it is on. Turn it off in Steam > Settings > Game Recording.
+
+**After every Windows update, re-run LexBench.** One owner of a 9850X3D measured CPU-bound Cyberpunk at
+215.6 -> 201.7 fps after the 26H2 update KB5132061 (same clocks, power and temperatures). Nobody has
+reproduced it yet, so don't block updates; just compare your numbers.
+
+**Windowed Vulkan/OpenGL games (e.g. Minecraft Java):** in NVIDIA Control Panel > Manage 3D settings >
+Program Settings, set "Vulkan/OpenGL present method" to "Prefer layered on DXGI Swapchain" **for that game
+only**. It gives them the low-latency flip path; set globally it has caused crashes on exit with two monitors.
 
 **Frame limiters** (measured PC latency, 120 Hz, CapFrameX): Reflex + V-Sync/G-SYNC 17.6 ms; NVIDIA
 driver cap 19 ms; in-game cap 20 ms; RTSS 20.1 ms; plain V-Sync without G-SYNC 52.1 ms.
@@ -136,7 +158,9 @@ before judging performance. VAN 1067 has been fixed for some players by removing
 
 **Call of Duty:** `RendererWorkerCount` around physical cores minus 2, VRAM target 70-80%, Steam voice chat off.
 
-**Apex:** launch options `-dev -high +exec autoexec`; video settings live in `videoconfig.txt`.
+**Apex:** use **DirectX 12**: Respawn's data from over 10,000 players who tried both shows 80% got higher
+FPS on DX12 and over 99% got better CPU performance. Launch options `-dev -high +exec autoexec`; video settings
+live in `videoconfig.txt`.
 
 **FACEIT:** can force Memory Integrity on per account. Measured cost was small in one CapFrameX test; benchmark
 your own games before and after.

@@ -1,0 +1,50 @@
+# F-github-fps sources: opened and read in this pass (44). None of these are in docs/research/*sources* or regaudit/*-sources.txt.
+# Format: [n] URL | what was used. Clones were git clone --depth 1 into F-dl/ and only read. Nothing from them was run.
+[1] https://github.com/Orbmu2k/nvidiaProfileInspector | cloned. CustomSettingNames.xml: DLSS override/preset IDs, Smooth Motion IDs, Vulkan/OpenGL Present Method 0x20D690F8, Shader Cache Pre-compile 0x00EAD189 (min driver 595.97)
+[2] https://github.com/Orbmu2k/nvidiaProfileInspector/issues/449 | maintainer: the pre-compile setting is only visible on driver 595.97+
+[3] https://github.com/decce6/Ixeris/issues/159 | "Prefer layered on DXGI swapchain": Minecraft freezes or crashes on exit with a 2nd monitor (2 crashes and 2 freezes in 6 sessions; Auto: 4/4 clean)
+[4] https://www.notebookcheck.net/DLSS-4-5-image-quality-and-performance-analysis-2nd-gen-Transformer-brings-improved-visual-fidelity-with-hidden-performance-penalty.1194908.0.html | RTX 5090: preset M vs K: BF6 -7%, Doom TDA 175->97 fps (-44.5%), CP2077 -5%; L at Ultra Perf about free
+[5] https://www.pcgameshardware.de/Deep-Learning-Super-Sampling-Software-277618/Specials/DLSS-45-aktivieren-Test-Performance-Spiele-1490771/4/ | preset cost by GPU generation (F1 25 DLAA vs CNN: Turing -28%, Ampere -26%, Ada -16%); Blackwell scales like Ada
+[6] https://en.gamegpu.com/test-gpu/action-fps-tps/sravnenie-nastroek-dlss-4-protiv-dlss-4-5-v-doom-the-dark-ages-revelations | K vs L/M per mode: Quality 45 vs 40/41 fps, Balanced 54 vs 50/51
+[7] https://www.tomshardware.com/pc-components/gpus/input-latency-is-the-all-too-frequently-missing-piece-of-framegen-enhanced-gaming-performance-analysis | FrameView PC latency method; RTX 5080 needs ~55 ms at MFG 4X to hit 190 fps (AW2)
+[8] https://www.benchmark.pl/opoznienia-w-grach-testy-pc-konsole-chmura-ldat-7268520400400961a | LDAT: RTX 5070 Ti CP2077 Reflex+DLSS Perf 22 ms -> MFGx2 39 ms; Doom TDA 34 -> FGx2 47 ms
+[9] https://forums.developer.nvidia.com/t/severe-user-input-lag-in-vulkan-on-windows/299584 | Vulkan FIFO lag fixed by "Prefer layered on DXGI", until driver 556.12 broke the workaround
+[10] https://www.pcgameshardware.de/Benchmarks-Thema-58180/Specials/Gigabyte-X3D-Turbo-Mode-2-0-9800X3D-Test-Performance-1482772/2/ | X3D Turbo Mode 2.0: mixed games, crashes, +40% gaming power, efficiency 1.897 -> 1.715 fps/W; Auto profile ~+2%
+[11] https://www.pcgameshardware.de/Benchmarks-Thema-58180/Specials/Gigabyte-X3D-Turbo-Mode-2-0-9800X3D-Test-Performance-1482772/ | Gigabyte's own answer: ECLK 106 MHz, CO +20, SMT off, PBO x10 scalar; "AI" claim not verifiable
+[12] https://www.notebookcheck.net/Windows-11-Xbox-mode-uses-less-RAM-vs-stock-Windows-11-but-it-doesn-t-result-in-more-gaming-performance.1322584.0.html | LTT: FH5 123 avg / 108-109 1% identical in and out of Xbox mode; RAM 4,493 vs 5,101 MB
+[13] https://rog.asus.com/bd/articles/guides/how-to-enable-xbox-mode-to-reduce-ram-usage-when-gaming-on-windows/ | how Xbox mode is entered; "up to 2 GB" RAM claim
+[14] https://raw.githubusercontent.com/stephenh678/TrayTrigger/HEAD/Help/tweaks/dx_shader_cache.md | VolumeCaches\D3D Shader Cache Autorun=0 (claims Windows ships 1)
+[15] https://learn.microsoft.com/en-us/windows/win32/lwef/disk-cleanup | Microsoft's VolumeCaches value list: no "Autorun" value documented; scheduled cleanup = EVCF_SETTINGSMODE / ENABLEBYDEFAULT_AUTO
+[16] https://raw.githubusercontent.com/TairikuOokami/Windows/main/Windows%20Cleanup.bat | uses Autorun=0 under another VolumeCaches handler (Update Cleanup)
+[17] https://raw.githubusercontent.com/jerryubah/Coreloom/HEAD/src/Coreloom.Core/Gaming/GamingTweaks.cs | "KeepShaderCaches": Disk Cleanup handler Autorun value
+[18] https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/energy-saver | Energy saver can be "always on" when plugged in; locks power mode
+[19] https://devtrackers.gg/apex-legends/p/49d6017a-dev-team-update-directx-12 | Respawn: 80% of >10,000 players faster on DX12 (+10% within 5%); >99% better CPU performance; some GPUs +30%, some -15%; shaders precompiled
+[20] https://forum.level1techs.com/t/kb5132061-win-11-26h2-9-lower-cinebench-r23-multi-core-and-7-lower-cpu-bound-fps-on-ryzen-7-9850x3d-a-b-tested-can-anyone-reproduce/260675 | 9850X3D: KB5132061 -9.1% R23 MT, CP2077 720p 215.6 -> 201.7 fps; idle package 30.7 W -> 43-57 W
+[21] https://www.pcgameshardware.de/Windows-Software-277633/News/Windows-11-26H2-25H2-App-Startzeiten-Test-1555901/ | Low Latency Profile already on 25H2 via KB5121003 (Aug 2026); 26H2 app launch ~same; Explorer slower
+[22] https://ixbt.games/en/news/2026/10/17/windows-11-stala-bystree-v-igrax-posle-obnovleniia-26h2-no-povezet-ne-vsem.html | 26H2 vs 25H2: small CPU-bound gains, under 5%
+[23] https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/bypassio | BypassIO: NVMe + NTFS only; non-opted-in minifilter blocks it ("degraded game performance"); BitLocker = partial; fsutil bypassIo state
+[24] https://www.tomshardware.com/pc-components/ssds/windows-11-rockets-ssd-performance-to-new-heights-with-hacked-native-nvme-driver-up-to-85-percent-higher-random-workload-performance-in-some-tests | nvmedisk client hack: AS SSD +13%, random gains; Samsung Magician/WD Dashboard break
+[25] https://gigazine.net/gsc_news/en/20260826-pc-screen-recorder/ | LTT Labs (7800X3D): recording cost on RTX 5060: Game Bar 1 fps, NVIDIA 3, OBS 5, Streamlabs 12
+[26] https://raw.githubusercontent.com/nohuto/app-guides/HEAD/assets/Steam-Config.ps1 | Steam localconfig.vdf keys: GameRecording\BackgroundRecordMode=0, system\EnableGameOverlay=0 (Steam closed first)
+[27] https://numberworld.org/y-cruncher/guides/pages.html | large pages: "negligible to 2% at most" even in y-cruncher; flaky on Windows
+[28] https://www.hwcooling.net/en/nvidia-app-solves-the-problem-of-long-shader-compilation-in-games/ | NVIDIA Auto Shader Compilation ("Precompile Shaders"), app 11.0.6 + driver 595.97, off by default, utilization setting
+[29] https://www.pcgameshardware.de/Nvidia-Geforce-Grafikkarte-255598/News/App-Automatische-Shader-Compilation-startet-Beta-1524193/ | ASC needs 595.97 WHQL+, off by default; doesn't help traversal/first-time compiles
+[30] https://www.thefpsreview.com/?p=156169 | ASD on 621.01: Windows 11 24H2+, Xbox PC app; MW4 + Gears E-Day at launch (ASD itself is already in Lex Compat)
+[31] https://maketecheasier.com/move-games-dev-drive-windows/ | Dev Drive: 5-16% faster first loads on SATA SSD; "negligible" on NVMe
+[32] https://hwbusters.com/news/nvidia-reflex-2-is-18-months-old-and-still-hasnt-shipped/ | Reflex 2 Frame Warp not shipped as of 28 Jul 2026
+[33] https://forums.developer.nvidia.com/t/smooth-motion-with-40-series-has-really-bad-input-lag/343915 | NVIDIA: limiter applied after Smooth Motion adds big latency; cap to ~half the refresh before frame generation
+[34] https://tier1settings.com/nvidia-smooth-motion-vs-frame-generation/ | Smooth Motion vs DLSS FG: both add latency; neither for competitive play
+[35] https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/low-latency-audio | Win10+ audio engine 1.3 ms; driver buffers below 10 ms only with updated drivers; APO latency "varies"
+[36] https://pley.gg/cs2/counter-strike-2s-animgraph-2-update-is-live-everything-you-need-to-know/ | CS2 Animgraph 2: 9800X3D+5070 +5% avg and 1% lows (ThourCS2)
+[37] https://github.com/FR33THYFR33THY/Debunking-Custom-ISOS-And-Windows-Optimizations | cloned; FrameView CSVs re-analysed: custom ISOs = noise; MW2 1080p Server 2025 449.6/354.5 vs W11 383.9/302.1; author blames MMAgent differences (2026 update)
+[38] https://github.com/FR33THYFR33THY/Debunking-Custom-ISOS-And-Windows-Optimizations/commits/main | commit history (Apr 2026 upload; no detail on the MMAgent claim)
+[39] https://learn.microsoft.com/en-us/powershell/module/mmagent/enable-mmagent | MMAgent features (PageCombining, MemoryCompression...); defaults not stated
+[40] https://github.com/nohuto/win-config | cloned; page-combining.md (DisablePageCombining read by MiCombineIdenticalPages), memory-compression.md (idle when RAM is plentiful; needs SysMain), disable-dynamic-lighting.md, disable-audio-enhancements.md, game-mode.md, directx-shader-cache.md
+[41] https://github.com/xdr0p/stuttometer | cloned; ETW micro-stutter flight recorder (README only)
+[42] https://www.pcgamer.com/how-to-use-dlss-swapper/ | DLSS Swapper itself warns that swapping DLLs in online games can trigger anti-cheat
+[43] https://steamcommunity.com/discussions/forum/11/737034666592376872/ | NVIDIA app override needs DLLs with a specific NVIDIA signature version; driver-level override vs file swap
+[44] https://www.nvidia.com/en-us/geforce/news/nvidia-app-dlss-4-5-dynamic-multi-frame-generation-available-now/ | Dynamic MFG "not compatible with frame rate limiters and V-Sync"; 6X; ASC beta rebuilds DX12 shaders when idle
+
+# Search-snippet-only data, not counted as opened (the page was blocked or JS-only): bo3.gg ThourCS2 Steam recording test (CS2 372 -> 350 fps avg, 2.7 -> 2.9 ms);
+# DSOGaming Smooth Motion (~10 ms over DLSS SR); Ryujinx PR 6645 (present latency 12.7 ms native vs 2.58 ms layered DXGI); Gigabyte press 2414 (EXPO ULL 5-7 ns claim);
+# TechSpot/HotHardware DLSS 4.5 (403). Re-checked but already in prior lists: PresentMon releases (v2.6.0 PSO metrics).

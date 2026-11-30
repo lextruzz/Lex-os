@@ -5,7 +5,7 @@ actually does on Windows 11 24H2/25H2, what Microsoft documents, what the big tw
 ReviOS, PC-Tuning, Win11Debloat, privacy.sexy, Sophia, optimizer and others) do with it today, and whether
 anyone has measured it. Then Lex OS decided: keep, change, move to Experimental, or remove.
 
-Sources: 447 unique URLs opened in this round (plus 735 in rounds 1 and 2). The full tables with every
+Sources: 491 unique URLs opened in this round (plus 735 in rounds 1 and 2). The full tables with every
 source are in [research/round3](research/round3):
 
 | File | Scope |
@@ -16,6 +16,7 @@ source are in [research/round3](research/round3):
 | `D-audit.md` | 68 popular settings Lex OS does NOT use, and why (78 sources) |
 | `H-hardware.md` | 9850X3D + B850M GAMING X WIFI6E BIOS, RAM kit, edition choice (57 sources) |
 | `I-drivers-runtimes.md` | Drivers, VC++/DirectX/.NET, NVIDIA silent install, India locale (45 sources) |
+| `F-github-fps.md` | GitHub sweep for FPS methods not yet covered, with measurements (44 sources) |
 
 Rules used: no invented keys; a value is only kept in Basic/Performance/Extreme if Microsoft documents it
 or it has measurements; undocumented or unmeasured values go to Experimental (verify per PC with
@@ -91,6 +92,17 @@ Edge say "managed by your organization"), the OneDrive sync block, `ShowCopilotB
 `Model` (Model hid the real PC model), and the Defender policy values Windows ignores. Language.OCR,
 Hello.Face and Print to PDF are no longer removed. First boot now sets the lock screen the way Settings
 does, and no longer writes a wrongly coloured `ColorizationAfterglow` or the dead `TaskbarMn`.
+
+### From the GitHub FPS sweep (F-github-fps.md)
+
+- `nvidia-profile` turns on NVIDIA Auto Shader Compilation (Low) on driver 595.97+: shader caches of games you
+  already played are rebuilt in the background after a driver update. Menu C now warns that clearing caches
+  throws that work away.
+- Compatibility check warns when Steam background recording is on.
+- GAME-SETTINGS: Apex on DX12, DLSS override preset K per game (not "Recommended"), frame-generation and
+  Smooth Motion latency, Dynamic MFG vs limiters, Vulkan/OpenGL present method per game, re-bench after updates.
+- Skipped with numbers: Xbox mode (0 FPS on desktops), native NVMe driver, large pages, Dev Drive, GIGABYTE
+  X3D Turbo Mode (unstable, +40% power), DLSS DLL swapping (anti-cheat risk).
 
 ## Undo after an update
 
