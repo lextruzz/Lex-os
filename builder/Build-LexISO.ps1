@@ -12,12 +12,13 @@
       2. Removes every preinstalled app except an allow-list (Store, Xbox, Gaming Services helpers,
          Windows Security, Photos, Calculator, Notepad, Terminal, Paint, Snipping Tool, media codecs).
       3. Removes optional components (IE mode, WordPad, Steps Recorder, Quick Assist, Fax/Scan,
-         handwriting/OCR/math, legacy Media Player, PowerShell ISE, Windows Hello face, Recall,
-         PowerShell 2.0, Work Folders).
-      4. Removes OneDrive setup, blocks Outlook/Dev Home/Teams auto-installs, turns off reserved storage.
+         handwriting/math, legacy Media Player, PowerShell ISE, Recall, PowerShell 2.0, Work Folders).
+         Text recognition (OCR), Windows Hello face and Print to PDF are kept.
+      4. Removes OneDrive setup (OneDrive can still be installed later), stops the Outlook/Dev Home
+         setup-time auto-installs, turns off reserved storage.
       5. Local account: -LocalUser creates it in the answer file (works even online on 24H2/25H2);
          without it, setup offers an interactive local account where Windows still allows it.
-      6. Lex OS branding: "Lex OS" in Settings > About (logo, support link), wallpaper, lock screen,
+      6. Lex OS branding: a "Lex OS" support link in Settings > About (with -SupportUrl), wallpaper, lock screen,
          dark mode, accent colour, clean taskbar (art in assets\branding, replace with your own).
       7. Copies Lex OS into the image; on first sign-in a branded setup screen applies the chosen
          preset, adds the Lex OS Toolkit to the desktop and restarts.
@@ -79,11 +80,6 @@ function Invoke-Native {
 
 function Set-OfflineReg([string]$Key, [string]$Name, [string]$Type, [string]$Value) {
     Invoke-Native 'reg.exe' @('add', $Key, '/v', $Name, '/t', $Type, '/d', $Value, '/f')
-}
-
-function Set-OfflineRegSafe([string]$Key, [string]$Name, [string]$Type, [string]$Value) {
-    # For values some builds protect with ACLs: warn instead of failing the build.
-    try { Set-OfflineReg $Key $Name $Type $Value } catch { Warn "skipped $Key\$Name ($($_.Exception.Message))" }
 }
 
 function Get-UnattendPassword([string]$Plain) {
@@ -342,7 +338,8 @@ try {
 
     # New user profiles: no sponsored apps, no OneDrive first-run
     $cdm = 'HKLM\LEX_DEFAULT\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
-    foreach ($v in @('ContentDeliveryAllowed', 'OemPreInstalledAppsEnabled', 'PreInstalledAppsEnabled', 'PreInstalledAppsEverEnabled',
+    # ContentDeliveryAllowed is left alone: it also turns off Windows Spotlight.
+    foreach ($v in @('OemPreInstalledAppsEnabled', 'PreInstalledAppsEnabled', 'PreInstalledAppsEverEnabled',
                      'SilentInstalledAppsEnabled', 'SystemPaneSuggestionsEnabled', 'SoftLandingEnabled', 'FeatureManagementEnabled',
                      'SubscribedContentEnabled', 'SubscribedContent-338388Enabled', 'SubscribedContent-338389Enabled',
                      'SubscribedContent-353694Enabled', 'SubscribedContent-353696Enabled')) {

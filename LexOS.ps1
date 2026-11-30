@@ -64,6 +64,16 @@ $LevelsByPreset = @{ Basic = @('Basic'); Performance = @('Basic', 'Performance')
 
 function Get-TweakById([string]$Id) { return @($AllTweaks) + @($RetiredTweaks) | Where-Object { $_.Id -eq $Id } | Select-Object -First 1 }
 
+function Undo-TweakAndRetired($t) {
+    # Undo one tweak, then any retired tweak it replaced (e.g. timer-global -> timer-service), newest first,
+    # so the newer tweak puts back the value the retired one found before the retired one is undone.
+    $ok = Undo-LexTweak -Id $t.Id -Tweak $t
+    foreach ($r in @($RetiredTweaks | Where-Object { $_.ContainsKey('ReplacedBy') -and $_.ReplacedBy -eq $t.Id })) {
+        if (Test-LexTweakApplied $r.Id) { if (-not (Undo-LexTweak -Id $r.Id -Tweak $r)) { $ok = $false } }
+    }
+    return $ok
+}
+
 function Get-PresetTweaks([string]$Name) {
     $levels = $LevelsByPreset[$Name]
     return @($AllTweaks | Where-Object { $levels -contains $_.Level })
@@ -163,7 +173,9 @@ function Undo-All {
     $ids = @(Get-LexAppliedIds)
     if ($ids.Count -eq 0) { Write-LexLog 'Nothing to undo; Lex OS has not changed anything.'; return }
     # Undo in reverse catalog order.
-    $ordered = @(@($AllTweaks) + @($RetiredTweaks) | Where-Object { $ids -contains $_.Id })
+    # Retired tweaks go first so that, reversed, they are undone LAST: a newer tweak that took over the same value
+    # restores what the retired one found, then the retired one restores the true original.
+    $ordered = @(@($RetiredTweaks) + @($AllTweaks) | Where-Object { $ids -contains $_.Id })
     [array]::Reverse($ordered)
     $failed = 0
     foreach ($t in $ordered) { if (-not (Undo-LexTweak -Id $t.Id -Tweak $t)) { $failed++ } }
@@ -270,7 +282,7 @@ function Show-Picker {
             $t = $AllTweaks[$n - 1]
             if (Test-LexTweakApplied $t.Id) { $toUndo += $t } else { $toApply += $t }
         }
-        foreach ($t in $toUndo) { Undo-LexTweak -Id $t.Id -Tweak $t | Out-Null }
+        foreach ($t in $toUndo) { Undo-TweakAndRetired $t | Out-Null }
         if ($toApply.Count -gt 0) { Invoke-TweakSet $toApply }
         Wait-Enter
     }
@@ -372,7 +384,12 @@ switch ($Action) {
     'FixStore' { Repair-StoreXbox }
     'ClearShaderCache' { Clear-ShaderCache }
     'Revert' {
-        if ($Ids) { foreach ($id in $Ids) { Undo-LexTweak -Id $id -Tweak (Get-TweakById $id) | Out-Null } }
+        if ($Ids) {
+            foreach ($id in $Ids) {
+                $t = Get-TweakById $id
+                if ($t) { Undo-TweakAndRetired $t | Out-Null } else { Undo-LexTweak -Id $id | Out-Null }
+            }
+        }
         else { Undo-All }
     }
 }

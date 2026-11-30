@@ -7,7 +7,7 @@ then rebuild the ISO; the builder and first boot pick them up automatically.
 |---|---|---|
 | `wallpaper.jpg` | Desktop wallpaper | JPG, 3840x2160 recommended |
 | `lockscreen.jpg` | Lock screen (where Windows allows it) | JPG, 3840x2160 recommended |
-| `oemlogo.bmp` | Logo in Settings > System > About | BMP, exactly 120x120 |
+| `oemlogo.bmp` | Spare 120x120 logo (Windows 11 no longer shows the OEM logo in Settings) | BMP, exactly 120x120 |
 | `logo.ico` | Lex OS Toolkit desktop shortcut icon | ICO |
 | `logo.png` | General use | PNG, 256x256 |
 

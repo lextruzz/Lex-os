@@ -23,6 +23,7 @@
 #   Legacy   : @(@{ Path; Name }) values an OLDER Lex OS version of this tweak wrote but this version no longer
 #              does. Never applied; listed only so undo on a PC set up by the older version can still put them back.
 #              Level 'Retired' = a whole tweak that was dropped; kept only for undo, never listed or applied.
+#   ReplacedBy: (Retired only) id of the tweak that took over its values; undoing that tweak undoes this one too.
 #
 # Every value below was re-audited in round 3 (docs\REGISTRY-AUDIT.md): settings that do nothing on
 # Windows 11, or that have no measured benefit, were removed or moved to Experimental.
@@ -480,6 +481,7 @@ function Get-LexTweaks {
         @{
             # RETIRED in round 3: merged into 'timer-service' (the setting does nothing without a program requesting the timer).
             Id = 'timer-global'; Name = 'Global timer resolution requests (retired)'; Category = 'CPU & GPU'; Level = 'Retired'; Reboot = $true
+            ReplacedBy = 'timer-service'   # undone together with timer-service
             Summary = 'Retired: now part of "System timer held at 0.507 ms".'
             Notes = 'Retired: see docs\REGISTRY-AUDIT.md.'
             Condition = { return 'retired: use "System timer held at 0.507 ms" (timer-service)' }
