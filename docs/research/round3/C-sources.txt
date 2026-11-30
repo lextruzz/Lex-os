@@ -1,0 +1,82 @@
+# C: registry/setting audit - URLs actually opened (fetched and read), 2026-11-30
+https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience
+https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-windowsai
+https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-system
+https://learn.microsoft.com/en-us/windows/privacy/configure-windows-diagnostic-data-in-your-organization
+https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-search
+https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-newsandinterests
+https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-privacy
+https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/hidefirstrunexperience
+https://learn.microsoft.com/en-us/sharepoint/use-group-policy
+https://www.tenable.com/audits/items/CIS_Microsoft_Windows_11_Stand-alone_v5.0.0_L2.audit:d52793796e022faba5957e43975501c9
+https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-securestartup-filterdriver-preventdeviceencryption
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oobe-hideonlineaccountscreens
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oobe-protectyourpc
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-autologon-logoncount
+https://ntlite.com/community/threads/windows-11-25h2-bypassnro-not-working-uup-dump.5753/
+https://www.thurrott.com/windows/windows-11/328183/tip-install-windows-11-version-25h2-with-a-local-account
+https://winaero.com/disable-reserved-storage-windows-10
+https://techcommunity.microsoft.com/blog/windows-itpro-blog/managing-reserved-storage-in-windows-10-environments/1297070
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/dism-storage-reserve?view=windows-11
+https://github.com/ntdevlabs/tiny11builder/blob/winui-preview/tiny11maker.ps1  (raw fetched: registry section and package list)
+https://github.com/cschneegans/unattend-generator  (git clone, main HEAD; read modifier/Personalization.cs, modifier/Optimizations.cs, modifier/Bypass.cs, modifier/Bloatware.cs, modifier/Disk.cs, resource/SetColorTheme.ps1, resource/SetWallpaper.ps1, resource/Bloatware.json)
+https://github.com/Raphire/Win11Debloat  (local clone in regaudit/dl; read Regfiles/Disable_Copilot.reg, Disable_Chat_Taskbar.reg, Disable_Bitlocker_Auto_Encryption.reg, Disable_Telemetry.reg, Disable_Bing_Cortana_In_Search.reg, Hide_Search_Taskbar.reg, Hide_Taskview_Taskbar.reg, Disable_AI_Recall.reg)
+https://ntlite.com/community/threads/error-5-access-is-denied-when-disabling-set-news-and-interests-taskbar-widget.4852/latest
+https://binary.ninja/2026/08/04/ucpd-dynamic-rules.html
+https://learn.microsoft.com/en-us/troubleshoot/windows-client/application-management/managing-teams-chat-icon-windows-11
+https://newreleases.io/project/github/aaronparker/defaults/release/v2504.13.217
+https://oofhours.com/2022/09/08/getting-rid-of-teams-consumer-revisited/
+https://learn.microsoft.com/DeployOffice/teams-install
+https://learn.microsoft.com/en-us/microsoftteams/new-teams-troubleshooting-installation
+https://learn.microsoft.com/en-us/deployoffice/outlook/get-started/control-install
+https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-vista/cc766131(v=ws.10)
+https://www.tenable.com/audits/items/DISA_STIG_MS_Windows_Vista_V6R41_STIG.audit:9ec781c2eb4db64c0a4f069e4b6f8c43
+https://learn.microsoft.com/en-ie/windows/client-management/mdm/policy-csp-admx-pushtoinstall
+https://support.microsoft.com/en-us/accounts-billing/trouble-pushing-an-app-or-game-to-a-device
+https://learn.microsoft.com/en-us/defender-endpoint/prevent-changes-to-security-settings-with-tamper-protection
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/security-malware-windows-defender-disableantispyware
+https://techcommunity.microsoft.com/discussions/windowsserver/turning-off-tamper-protection-on-workstations/4480979
+https://schneegans.de/windows/unattend-generator/
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oeminformation
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oeminformation-logo
+https://winaero.com/how-to-add-oem-info-in-windows-11
+https://learn.microsoft.com/en-us/answers/questions/2225531/adding-support-column-in-windows-system-about-sect
+https://learn.microsoft.com/en-gb/answers/questions/2223729/default-user-ntuser-dat-not-retaining-modified-reg
+https://techcommunity.microsoft.com/discussions/windowsserver/default-profile-not-setting-backgroud/4454539
+https://learn.microsoft.com/en-us/windows/client-management/mdm/personalization-csp
+https://ntlite.com/community/goto/post?id=46508
+https://learn.microsoft.com/en-us/answers/questions/1390256/manage-custom-lockscreen-in-windows-professional-s
+https://learn.microsoft.com/en-us/uwp/api/windows.system.userprofile.lockscreen.setimagefileasync
+https://learn.microsoft.com/en-us/answers/questions/2045412/change-accent-color-for-taskbar-on-windows-11-via
+https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmgetcolorizationcolor
+https://ntlite.com/community/threads/change-the-accent-color-of-the-start-menu-icon-and-applications.4256/latest
+https://blogs.windows.com/windows-insider/2023/06/14/announcing-windows-11-insider-preview-build-23481/
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/features-on-demand-non-language-fod
+https://ntlite.com/community/threads/what-is-missing-for-windows-hello-camera-to-work.5811/latest
+https://ntlite.com/community/goto/post?id=35111
+https://walbourn.github.io/who-moved-my-windows-media-cheese
+https://github.com/microsoft/PowerToys/issues/33242
+https://learn.microsoft.com/en-us/windows/powertoys/text-extractor
+https://learn.microsoft.com/en-us/windows/client-management/manage-recall
+https://www.notebookcheck.net/Removing-Windows-Recall-breaks-File-Explorer-in-latest-24H2-update.899991.0.html
+https://itsfoss.com/news/microsoft-windows-recall/
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/windows-setup-edition-configuration-and-product-id-files--eicfg-and-pidtxt
+https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-windowsexplorer
+https://woshub.com/hide-first-run-experience-edge/
+https://learn.microsoft.com/en-us/answers/questions/5863774/how-to-remove-managed-by-your-organisation-in-micr
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-firstlogoncommands
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-useraccounts-localaccounts
+https://github.com/pbatard/rufus/blob/master/src/wue.c  (raw fetched: BypassNRO, ProtectYourPC, LocalAccounts, logonpasswordchg, DisableFileSyncNGSC, PreventDeviceEncryption)
+https://github.com/meetrevision/playbook  (local clone in regaudit/dl; read src/Configuration/Tasks/registry/explorer/search.yml, system/oobe.yml, updates/updates.yml)
+https://github.com/Atlas-OS/Atlas  (local clone in regaudit/dl, HEAD a78dd07 2026-11-28; read package/Executables/AtlasModules/Toggles/General/PhoneLink.ps1, Widgets.ps1 grep, tests/Atlas.SearchPrivacy.Tests.ps1 grep)
+https://techcommunity.microsoft.com/blog/windows-itpro-blog/an-it-pro%e2%80%99s-guide-to-windows-11-version-26h2/4559760
+https://www.windowslatest.com/2018/08/01/microsoft-launches-push-to-install-apps-and-games-feature-for-windows-10-app-store/
+https://ntlite.com/community/threads/no-images-are-available-w11-25h2.5764/latest
+https://ntlite.com/community/threads/the-dialog-box-says-no-images-are-available.534/latest
+https://ntlite.com/community/threads/solved-ntlited-win-10-images-wont-install-on-older-lenovo-laptops.2328/latest
+
+# Notes
+# - https://learn.microsoft.com/en-us/sharepoint/use-group-policy was opened but does NOT document DisableFileSyncNGSC (it covers OneDrive-app policies); the Windows policy was confirmed via the CIS/Tenable page instead.
+# - Local clones under regaudit/dl were created by another agent in this session; only the files named above were read by this audit.
+# Attempted but blocked or empty (NOT counted): elevenforum.com (403), malwaretips.com (403), pureinfotech.com (403 x2), windowsreport.com (403), techspot.com (403), ghacks.net (403), h30434.www3.hp.com (403), windowscentral.com (body not returned x2), sysadmindoc.github.io (404), learn.microsoft.com policy-csp-admx-winmail (404), learn.microsoft.com dism-reserved-storage page (404), tenable CIS Intune PushToInstall item (404), raw tiny11 main branch (404), raw schneegans files (404, repo cloned instead).

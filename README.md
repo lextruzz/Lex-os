@@ -70,14 +70,14 @@ Disk selection in setup stays manual, so it never wipes a drive by itself.
 
 | Preset | What's in it | Anti-cheat games |
 |---|---|---|
-| **EXTREME** (default) | Basic + Performance + timer resolution service (0.507 ms) with global timer requests, NVIDIA low-latency profile, core unparking, MSI mode, fewer svchost processes, hard service cuts, SysMain off (16 GB+ RAM), unused devices off, Defender real-time off (if Tamper Protection is off) | All work |
-| **Performance** | Basic + Defender game/shader-cache exclusions, network card latency tuning, game traffic QoS, Discord/browser overlay stutter fix, Fault Tolerant Heap off, windowed-game flip model, device power saving off, power throttling off, telemetry tasks off, debloat, games at High priority | All work |
-| **Basic** | Clean Windows: gaming power plan, Game Mode, hardware GPU scheduling, no background recording, telemetry/ads/widgets off, no peer-to-peer uploads, Edge not in background, network settings repaired, Sticky Keys popup off | All work |
-| **EXPERIMENTAL** (menu X) | Extreme + unproven tweaks that can help on some PCs (GPU interrupt pinning, fullscreen optimizations off). Verify per PC with **LexTune** | All work |
+| **EXTREME** (default) | Basic + Performance + NVIDIA low-latency profile (Low Latency Mode, unlimited shader cache, highest refresh), core unparking, upgrade-compatibility scan off, kernel-debug adapter and PC speaker off | All work |
+| **Performance** | Basic + Defender shader-cache exclusions, network card latency tuning (desktops), game traffic QoS, Fault Tolerant Heap off, windowed-game flip model, device power saving off, telemetry tasks off, compatibility assistant/inventory off, sleep diagnostics off, firmware vendor-app installs blocked, unneeded auto-start services on demand, Windows Update keeps your drivers, debloat | All work |
+| **Basic** | Clean Windows: gaming power plan, Game Mode, hardware GPU scheduling, no background recording, game audio not ducked during voice chat, telemetry/ads/widgets off, no peer-to-peer uploads, Edge not in background, network settings repaired, Sticky Keys popup off, snappy menus/animations | All work |
+| **EXPERIMENTAL** (menu X) | Extreme + tweaks with no measured gain or a known side effect, to verify per PC with **LexTune**: 0.507 ms system timer, MSI mode, GPU interrupt pinning, CPU idle states off (AMD non-X3D, SMT off), power throttling off, games at High priority, search indexing and printing off, SysMain off, Store apps not in background, no 8.3 names, overlay stutter fix, Defender real-time off, svchost grouping (12 GB RAM or less) | All work |
 | **MAX** (menu 8) | Experimental + Memory Integrity off, hypervisor/VBS off, Spectre/Meltdown mitigations off (Intel). Not for sale builds | FACEIT blocked, Valorant may refuse |
 
 Every tweak was checked against the research in [docs/research](docs/research) (735 sources over two
-rounds). Tweaks that turned out to be placebo or harmful were removed or fixed: Win32PrioritySeparation
+rounds, plus a round-3 value-by-value audit in [docs/REGISTRY-AUDIT.md](docs/REGISTRY-AUDIT.md)). Tweaks that turned out to be placebo or harmful were removed or fixed: Win32PrioritySeparation
 (it's the Windows default), tiny mouse/keyboard buffers, dynamic tick, NetworkThrottlingIndex (raises
 network latency), interrupt moderation off, CPU idle-disable with SMT on or on X3D, Spectre-off on AMD,
 locking NVIDIA GPU clocks, forcing V-Sync off. See

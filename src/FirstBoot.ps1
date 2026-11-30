@@ -82,11 +82,20 @@ if (Test-Path $wall) {
     } catch { }
 }
 if (Test-Path $lock) {
-    # Honoured on Enterprise/Education and many Pro builds; harmless where it isn't.
-    $csp = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\PersonalizationCSP'
-    Set-Reg $csp 'LockScreenImagePath' $lock 'String'
-    Set-Reg $csp 'LockScreenImageUrl' $lock 'String'
-    Set-Reg $csp 'LockScreenImageStatus' 1
+    # Set it the way Settings does (Windows.System.UserProfile.LockScreen), so the user can still change it later.
+    # The PersonalizationCSP keys other tools use only work on Enterprise/Education and lock the setting.
+    try {
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime
+        $ext = [System.WindowsRuntimeSystemExtensions].GetMethods()
+        $asTaskOp = @($ext | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+        $asTaskAct = @($ext | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' })[0]
+        [void][Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
+        [void][Windows.System.UserProfile.LockScreen,Windows.System.UserProfile,ContentType=WindowsRuntime]
+        $t = $asTaskOp.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null, @([Windows.Storage.StorageFile]::GetFileFromPathAsync($lock)))
+        [void]$t.Wait(15000)
+        $a = $asTaskAct.Invoke($null, @([Windows.System.UserProfile.LockScreen]::SetImageFileAsync($t.Result)))
+        [void]$a.Wait(15000)
+    } catch { Write-Host '    (lock screen image not set; choose it in Settings > Personalization > Lock screen)' -ForegroundColor DarkGray }
 }
 
 # Dark mode + accent colour
@@ -96,16 +105,14 @@ Set-Reg $pers 'SystemUsesLightTheme' 0
 Set-Reg $pers 'ColorPrevalence' 0
 $abgr = [BitConverter]::ToInt32([byte[]]@($AccentRgb[0], $AccentRgb[1], $AccentRgb[2], 0xFF), 0)   # stored as 0xAABBGGRR
 Set-Reg 'HKCU:\Software\Microsoft\Windows\DWM' 'AccentColor' $abgr
-Set-Reg 'HKCU:\Software\Microsoft\Windows\DWM' 'ColorizationAfterglow' $abgr
 Set-Reg 'HKCU:\Software\Microsoft\Windows\DWM' 'ColorPrevalence' 0
 Set-Reg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent' 'AccentColorMenu' $abgr
 Set-Reg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent' 'StartColorMenu' $abgr
 
-# Clean taskbar: no search box, no Task View button, no Chat; file extensions visible
+# Clean taskbar: no search box, no Task View button; file extensions visible
 $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
 Set-Reg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' 'SearchboxTaskbarMode' 0
 Set-Reg $adv 'ShowTaskViewButton' 0
-Set-Reg $adv 'TaskbarMn' 0
 Set-Reg $adv 'HideFileExt' 0
 Set-Reg $adv 'LaunchTo' 1   # File Explorer opens "This PC"
 

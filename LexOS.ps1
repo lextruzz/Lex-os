@@ -50,6 +50,9 @@ Import-Module (Join-Path $PSScriptRoot 'src\LexOS.Core.psm1') -Force
 # Group the catalog by category for display. Order inside a category is kept (undo relies on it).
 $CategoryOrder = @('Gaming', 'Power', 'CPU & GPU', 'Network', 'Input', 'Background', 'Storage', 'Visual', 'Security trade-offs')
 $catalog = @(Get-LexTweaks)
+# Retired tweaks are kept only so an older install can still undo them; they are never listed or applied.
+$RetiredTweaks = @($catalog | Where-Object { $_.Level -eq 'Retired' })
+$catalog = @($catalog | Where-Object { $_.Level -ne 'Retired' })
 $AllTweaks = @()
 foreach ($c in $CategoryOrder) { $AllTweaks += @($catalog | Where-Object { $_.Category -eq $c }) }
 $AllTweaks += @($catalog | Where-Object { $CategoryOrder -notcontains $_.Category })
@@ -59,7 +62,7 @@ $LevelsByPreset = @{ Basic = @('Basic'); Performance = @('Basic', 'Performance')
 
 # ---------------------------------------------------------------- helpers
 
-function Get-TweakById([string]$Id) { return $AllTweaks | Where-Object { $_.Id -eq $Id } | Select-Object -First 1 }
+function Get-TweakById([string]$Id) { return @($AllTweaks) + @($RetiredTweaks) | Where-Object { $_.Id -eq $Id } | Select-Object -First 1 }
 
 function Get-PresetTweaks([string]$Name) {
     $levels = $LevelsByPreset[$Name]
@@ -160,7 +163,7 @@ function Undo-All {
     $ids = @(Get-LexAppliedIds)
     if ($ids.Count -eq 0) { Write-LexLog 'Nothing to undo; Lex OS has not changed anything.'; return }
     # Undo in reverse catalog order.
-    $ordered = @($AllTweaks | Where-Object { $ids -contains $_.Id })
+    $ordered = @(@($AllTweaks) + @($RetiredTweaks) | Where-Object { $ids -contains $_.Id })
     [array]::Reverse($ordered)
     $failed = 0
     foreach ($t in $ordered) { if (-not (Undo-LexTweak -Id $t.Id -Tweak $t)) { $failed++ } }

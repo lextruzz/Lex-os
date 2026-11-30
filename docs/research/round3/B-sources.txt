@@ -1,0 +1,98 @@
+# Audit B sources: every URL actually opened in this pass (fetched with curl+pandoc or WebFetch; HTTP 200 with real content).
+# Numbers match the [n] references in B-audit.md. Pages that returned 403/404/bot walls were NOT counted (e.g. tenforums, elevenforum, thewindowsclub, pureinfotech, HP/Dell community, TechPowerUp, Phoronix, Cisco, hothardware).
+# Builds on docs/research/ round 1 and round 2 (cited in B-audit.md as R1-n / R2-X).
+ 1. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-system
+ 2. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience
+ 3. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-privacy
+ 4. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-windowsai
+ 5. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-update
+ 6. https://learn.microsoft.com/en-us/windows/deployment/do/waas-delivery-optimization-reference
+ 7. https://learn.microsoft.com/en-us/windows/privacy/configure-windows-diagnostic-data-in-your-organization
+ 8. https://learn.microsoft.com/en-us/windows/win32/taskschd/task-maintenence
+ 9. https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/startupboostenabled
+10. https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/backgroundmodeenabled
+11. https://learn.microsoft.com/en-us/defender-endpoint/common-exclusion-mistakes-microsoft-defender-antivirus
+12. https://learn.microsoft.com/en-us/windows-hardware/drivers/network/standardized-inf-keywords-for-ndis-selective-suspend
+13. https://learn.microsoft.com/en-us/windows-hardware/drivers/network/standardized-inf-keywords-for-power-management
+14. https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior
+15. https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity
+16. https://support.microsoft.com/en-us/topic/kb4073119-windows-client-guidance-for-it-pros-to-protect-against-silicon-based-microarchitectural-and-speculative-execution-side-channel-vulnerabilities-35820a8a-ae13-1299-88cc-357f104f5b11
+17. https://learn.microsoft.com/en-us/defender-endpoint/prevent-changes-to-security-settings-with-tamper-protection
+18. https://learn.microsoft.com/en-us/powershell/module/netqos/new-netqospolicy
+19. https://learn.microsoft.com/en-us/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server
+20. https://raw.githubusercontent.com/ChrisTitusTech/winutil/main/config/tweaks.json
+21. https://raw.githubusercontent.com/Raphire/Win11Debloat/master/README.md
+22. https://raw.githubusercontent.com/valleyofdoom/PC-Tuning/main/README.md
+23. https://raw.githubusercontent.com/farag2/Sophia-Script-for-Windows/master/README.md
+24. https://raw.githubusercontent.com/undergroundwires/privacy.sexy/master/src/application/collections/windows.yaml
+25. https://winaero.com/disable-ntfs-last-access-time-updates-in-windows-10
+26. https://learn.microsoft.com/en-us/answers/questions/792218/windows-11-disable-web-search-results-from-start-m
+27. https://learn.microsoft.com/en-us/openspecs/windows_protocols/MS-FSA/4e3695bd-7574-4f24-a223-b4679c065b63
+28. https://support.citrix.com/external/article/CTX338425/pvs-and-mcs-devices-cache-disk-quickly-c.html
+29. https://learn.microsoft.com/en-us/windows/iot/iot-enterprise/soft-real-time/soft-real-time-device
+30. https://learn.microsoft.com/en-us/windows/application-management/per-user-services-in-windows
+31. https://learn.microsoft.com/en-us/troubleshoot/windows-client/shell-experience/cannot-set-timezone-automatically
+32. https://learn.microsoft.com/en-us/windows/iot/iot-enterprise/optimize/services
+33. https://learn.microsoft.com/en-us/answers/questions/621284/windows-imaging-acquistion
+34. https://docs.atlasos.net/post-install/atlas-folder/configuration/
+35. https://www.smartpcutilities.com/windows-11-default-services-configuration.html
+36. https://github.com/ChrisTitusTech/winutil/issues/2027
+37. https://github.com/undergroundwires/privacy.sexy/issues/54
+38. https://learn.microsoft.com/en-us/answers/questions/2258983/inventory-and-compatibility-appraisal-service-in-m
+39. https://www.windowslatest.com/2026/10/26/everyone-says-disabling-sysmain-speeds-up-windows-11-so-i-benchmarked-it-on-two-pcs-k4l9/
+40. https://geekrewind.com/what-breaks-when-you-disable-the-windows-search-index/
+41. https://support.seaofthieves.com/articles/14827176719762
+42. https://admx-offsec-nl.pages.dev/policy/windows/windows-components/app-privacy/let-windows-apps-run-in-the-background/
+43. https://learn.microsoft.com/en-us/windows/application-management/enterprise-background-activity-controls
+44. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-devicesetup
+45. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-newsandinterests
+46. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-deviceinstallation
+47. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-msched
+48. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-deliveryoptimization
+49. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-search
+50. https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-defender
+51. https://admx-offsec-nl.pages.dev/policy/windows/windows-components/maintenance-scheduler/automatic-maintenance-wakeup-policy/
+52. https://learn.microsoft.com/en-us/answers/a/2584143
+53. https://learn.microsoft.com/en-us/windows/deployment/do/waas-delivery-optimization
+54. https://forums.flightsimulator.com/t/windows-defender-users-feels-better-with-process-exception/266791
+55. https://evezone.evetech.co.za/quick-bytes/antivirus-slowing-gaming-performance-exclude-game
+56. https://tomsguide.com/computing/windows-is-using-your-internet-to-update-other-peoples-pcs-disable-this-hidden-setting-to-speed-up-your-connection
+57. https://learn.microsoft.com/en-us/answers/a/7562785
+58. https://github.com/Raphire/Win11Debloat/wiki/App-Removal
+59. https://github.com/Raphire/Win11Debloat/wiki/Default-Settings
+60. https://raw.githubusercontent.com/Raphire/Win11Debloat/master/Config/Apps.json
+61. https://edc.intel.com/content/www/us/en/design/products/ethernet/adapters-and-devices-user-guide/flow-control/
+62. https://update.shared.it/SUPERMICRO/X9SCM-F/LAN_DRIVER/PRO1000/DOCS/SERVER/dmacoal.htm
+63. https://ftp.uni-ruse.bg/drivers/mother_boards/ASrock%20FM2A75/LAN/REALTEK/%288002%29/FAQ/Realtek_Windows_Vista_Driver_Adv_Properties.htm
+64. https://support.microsoft.com/en-us/help/4074629/understanding-the-output-of-get-speculationcontrolsettings-powershell
+65. https://forums.grc.com/threads/inspectre-not-working-correctly-on-intel-ultra-9.2228/
+66. https://www.tomshardware.com/reviews/gaming-performance-meltdown-spectre-intel-amd,5457-3.html
+67. https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--set
+68. https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-vbs
+69. https://support.riotgames.com/en-us/riot/performance/vanguard-security-requirements
+70. https://www.tomshardware.com/news/windows-11-gaming-benchmarks-performance-vbs-hvci-security
+71. https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-R2-and-2008/cc727805(v=ws.10)
+72. https://learn.microsoft.com/en-us/gaming/gdk/_content/gc/networking/overviews/qos-packet-tagging
+73. https://speedguide.net/read_articles.php?id=3477
+74. https://raw.githubusercontent.com/Raphire/Win11Debloat/master/Regfiles/Disable_Bing_Cortana_In_Search.reg
+75. https://raw.githubusercontent.com/Raphire/Win11Debloat/master/Regfiles/Disable_Telemetry.reg
+76. https://raw.githubusercontent.com/Raphire/Win11Debloat/master/Regfiles/Disable_Windows_Suggestions.reg
+77. https://www.dedoimedo.com/computers/windows-11-cloud-content.html
+78. https://learn.microsoft.com/en-us/answers/a/959455
+79. https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-R2-and-2008/ff633453(v=ws.10)
+80. https://knowledge.broadcom.com/external/article/410127/error-short-file-name-support-required.html
+81. https://bugzilla.mozilla.org/show_bug.cgi?id=1323381
+82. https://www.tomsguide.com/computing/antivirus/does-antivirus-slow-down-your-pc
+83. https://www.kaspersky.com/blog/tests-gamers-antiviruses/
+84. https://learn.microsoft.com/en-us/windows-hardware/drivers/network/introduction-to-receive-side-scaling
+85. https://learn.microsoft.com/en-us/windows-hardware/drivers/network/enumeration-keywords
+86. https://learn.microsoft.com/en-us/windows-server/networking/technologies/network-subsystem/net-sub-performance-tuning-nics
+87. https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/tcpip-performance-known-issues
+88. https://learn.microsoft.com/en-us/archive/blogs/netgeeks/a-word-about-autotuninglevel-tcp-receive-auto-tuning-level-explained
+89. https://support.microsoft.com/en-us/windows/windows-activity-history-and-your-privacy-2b279964-44ec-8c2f-e0c2-6779b07d2cbd
+90. https://learn.microsoft.com/en-us/windows/win32/wer/wer-settings
+91. https://learn.microsoft.com/en-us/troubleshoot/windows-client/shell-experience/fix-problems-in-windows-search
+92. https://learn.microsoft.com/en-us/windows/deployment/do/waas-delivery-optimization-faq
+93. https://techcommunity.microsoft.com/blog/windows-itpro-blog/evolving-copilot-in-windows-for-your-workforce/4141999
+
+# Total unique sources opened: 93

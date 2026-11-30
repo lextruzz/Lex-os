@@ -1,0 +1,113 @@
+Lex OS registry audit D: popular-pack registry values Lex OS lacks
+Date: 2026-11-30. Format: URL | what was taken from it.
+GitHub repos were read by shallow git clone (whole tree grepped with ripgrep for ~150 value names); file-level GitHub URLs below are the files actually read inside those clones.
+
+== OPENED AND USED (78) ==
+01. https://raw.githubusercontent.com/ChrisTitusTech/winutil/main/config/tweaks.json | winutil current tweaks.json (2026): gaming values removed; only MenuShowDelay=200 in Visual Effects, svchost split, GameMode toggle
+02. https://raw.githubusercontent.com/ChrisTitusTech/winutil/24.06.11/config/tweaks.json | winutil 24.06.11 "Telemetry" tweak: SystemResponsiveness=0, NetworkThrottlingIndex=0xFFFFFFFF, MenuShowDelay=1, AutoEndTasks=1, ClearPageFileAtShutdown=0, MouseHoverTime=400, IRPStackSize=30, Ndu Start=2; GameDVR AllowGameDVR=0
+03. https://github.com/ChrisTitusTech/winutil (git ls-remote tags) | tag list used to pick the 24.06 snapshot
+04. https://raw.githubusercontent.com/hellzerg/optimizer/master/Optimizer/OptimizeHelper.cs | optimizer: AutoEndTasks=1, HungAppTimeout=1000, WaitToKillAppTimeout=2000, LowLevelHooksTimeout=1000, WaitToKillServiceTimeout=2000, SystemResponsiveness=1, NoLazyMode=1, AlwaysOn=1, Games GPU Priority 8/Priority 6/High/High, NTI ffffffff, NonBestEffortLimit 0, MenuShowDelay=0, MouseHoverTime=0, EnablePrefetcher/Superfetch 0, HwSchMode, AllowGameDVR=0
+05. https://learn.microsoft.com/en-us/windows-hardware/drivers/display/tdr-registry-keys | MS: TdrDelay default 2 s, TdrLevel default 3, "End users shouldn't manipulate these registry keys"; TdrLevel 0 = detection disabled
+06. https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfoa | MS: MenuShowDelay = submenu delay; MouseHoverTime = TrackMouseEvent HOVER_DEFAULT; ForegroundLockTimeout = foreground-steal lock after input; WaitToKill/HungApp timeouts
+07. https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelmouseproc | MS: LowLevelHooksTimeout; hook silently removed on timeout (Win7+); max 1000 ms since 1709
+08. https://github.com/Atlas-OS/Atlas | git clone --depth 1 (full tree grepped for the candidate values)
+09. https://github.com/meetrevision/playbook | git clone --depth 1 (full tree grepped for the candidate values)
+10. https://github.com/farag2/Sophia-Script-for-Windows | git clone --depth 1 (full tree grepped for the candidate values)
+11. https://github.com/Raphire/Win11Debloat | git clone --depth 1 (full tree grepped for the candidate values)
+12. https://github.com/valleyofdoom/PC-Tuning | git clone --depth 1 (full tree grepped for the candidate values)
+13. https://github.com/djdallmann/GamingPCSetup | git clone --depth 1 (full tree grepped for the candidate values)
+14. https://github.com/Duckleeng/TweakCollection | git clone --depth 1 (full tree grepped for the candidate values)
+15. https://github.com/auraside/HoneCtrl | git clone --depth 1 (full tree grepped for the candidate values)
+16. https://github.com/Couwthy/Ultimate-Windows-Optimization-Guide | git clone --depth 1 (full tree grepped for the candidate values)
+17. https://github.com/QuakedK/Oneclick | git clone --depth 1 (full tree grepped for the candidate values)
+18. https://github.com/ancel1x/Ancels-Performance-Batch | git clone --depth 1 (full tree grepped for the candidate values)
+19. https://github.com/LeDragoX/Win-Debloat-Tools | git clone --depth 1 (full tree grepped for the candidate values)
+20. https://github.com/AlchemyTweaks/Verified-Tweaks | git clone --depth 1 (full tree grepped for the candidate values)
+21. https://github.com/BoringBoredom/PC-Optimization-Hub | git clone --depth 1 (full tree grepped for the candidate values)
+22. https://github.com/SanGraphic/QuickBoost | git clone --depth 1 (full tree grepped for the candidate values)
+23. https://github.com/hellzerg/optimizer | git clone --depth 1 (full tree grepped for the candidate values)
+24. https://raw.githubusercontent.com/undergroundwires/privacy.sexy/master/src/application/collections/windows.yaml | privacy.sexy Windows collection (grepped)
+25. https://techradar.com/news/software/operating-systems/10-windows-speed-tips-that-don-t-work-686087/2 | TechRadar: IRQ8Priority Passmark 756.0 -> 748.1 (no gain); LargeSystemCache "not designed for everyday desktop use" (MS); DisableTaskOffload=0 already default
+26. https://learn.microsoft.com/en-us/archive/blogs/irenak/sysk-318-registry-key-that-controls-device-driver-and-system-code-pagination-to-disk | MS blog: DisablePagingExecutive 0 default; 1 pins kernel/drivers; used for driver debugging; "depends on applications"
+27. https://learn.microsoft.com/en-us/archive/blogs/embedded/master-your-quantum | MS: W32PS quantum table: 0x28-0x2A 18/18 fixed, 0x24 6/6, 0x26 18/6, 0x16 36/6, 0x18-0x1A 36/36; default 2 = 0x26 behaviour
+28. https://learn.microsoft.com/en-us/windows-server/networking/technologies/network-subsystem/net-sub-performance-tuning-nics | MS: offloads "usually beneficial"; TcpWindowSize/NumTcbTablePartitions/MaxHashTableSize ignored; registry RWIN not configurable since WS2019
+29. https://learn.microsoft.com/en-us/windows-server/administration/performance-tuning/role/file-server/ | MS: DisableBandwidthThrottling (LanmanWorkstation) default 0, 1 = higher SMB throughput over high-latency links; file-share only
+30. https://raw.githubusercontent.com/Couwthy/Ultimate-Windows-Optimization-Guide/main/CONTENT/post-install.md | FR33THY guide successor: NTI=10, SR=10, W32PS=2 (defaults); nvidia doc EnablePreemption=0, DisableWriteCombining=1, DisableOverlays=1
+31. https://raw.githubusercontent.com/ancel1x/Ancels-Performance-Batch/main/AncelsPerformanceBatch.bat | Ancel batch: LargeSystemCache=1, DisablePagingExecutive=1, TdrLevel=0/TdrDelay=0, DistributeTimers=1, CoalescingTimerInterval=0 (x7 keys), EnergyEstimation/EventProcessor=0, ExitLatency, MonitorLatencyTolerance, TcpAckFrequency/TCPNoDelay on Interfaces root, MaxUserPort 65534, TcpTimedWaitDelay 30, DefaultTTL 64, HostsPriority 5, IRPStackSize 20, EnableCfg=0, MoveImages=0, MouseDataQueueSize=16
+32. https://github.com/SanGraphic/QuickBoost/blob/main/v2/ApplyAllTweaks.bat | QuickBoost: LargeSystemCache=1, DisablePagingExecutive=1, DisablePagingCombining=1, EnablePrefetcher/Superfetch=0, EnablePreemption=0, CoalescingTimerInterval=0, GPU Priority=18, NoLazyMode=1, MouseDataQueueSize=20, W32PS=38
+33. https://github.com/QuakedK/Oneclick/blob/main/Help/Priority%20Separation%20Options.md | Oneclick: W32PS 0x2A "FPS", 0x24 "Latency" (recommended), 0x1A "Balanced"; no data
+34. https://github.com/AlchemyTweaks/Verified-Tweaks/tree/main/Win32PrioritySeparation | AlchemyTweaks: W32PS 0x24 "recommended"
+35. https://github.com/Atlas-OS/Atlas/blob/main/package/Executables/AtlasModules/Scripts/Tweaks/tweaks.manifest.psd1 | Atlas 2026: performance set = MMCSS SR10, FTH, SleepStudy, NTFS, svchost split, W32PS; AutoEndTasks DISABLED ("can lose unsaved work"); no LargeSystemCache/DPE/NTI/TCP values
+36. https://github.com/Atlas-OS/Atlas/blob/main/package/Executables/AtlasModules/Scripts/Tweaks/qol/startup-shutdown/decrease-shutdown-time.psd1 | Atlas: HungAppTimeout=2000, WaitToKillAppTimeout=2000; WaitToKillServiceTimeout deliberately left 5000 (services killed mid-flush)
+37. https://github.com/Atlas-OS/Atlas/blob/main/package/Executables/AtlasModules/Scripts/Tweaks/networking/shares/disable-smb-bandwidth-throttling.psd1 | Atlas: DisableBandwidthThrottling=1 "little effect on a local network"
+38. https://github.com/Atlas-OS/Atlas/blob/main/package/Executables/AtlasModules/Scripts/Tweaks/qol/shell/disable-menu-delay.psd1 | Atlas: MenuShowDelay=0 (QoL)
+39. https://github.com/Atlas-OS/Atlas/blob/main/package/Executables/AtlasModules/Scripts/Tweaks/qol/explorer/minimize-mouse-hover-time.psd1 | Atlas: MouseHoverTime=20 (QoL)
+40. https://github.com/meetrevision/playbook/blob/main/src/Configuration/Tasks/registry/explorer/control-panel.yml | ReviOS: MenuShowDelay 0, AutoEndTasks 1, HungAppTimeout 2000, WaitToKillAppTimeout 2000, LowLevelHooksTimeout 1000, ActiveWndTrkTimeout 10
+41. https://github.com/meetrevision/playbook/blob/main/src/Configuration/Tasks/registry/explorer/explorer.yml | ReviOS: WaitToKillServiceTimeout=1500
+42. https://github.com/meetrevision/playbook/blob/main/src/Configuration/Tasks/revert.yml | ReviOS rollback: HeapDeCommitFreeBlockThreshold reverted to 0 (outdated change)
+43. https://github.com/valleyofdoom/PC-Tuning/blob/main/docs/registry-opts.md | PC-Tuning registry options: none of NTI/SR/LargeSystemCache/DPE/TCP/timeouts; only DVR, sticky keys, transparency, FTH, PresenceWriter etc.
+44. https://github.com/valleyofdoom/PC-Tuning/blob/main/docs/research.md | PC-Tuning: W32PS kernel-debugger quantum readout; table changed in 24H2; values >0x3F masked to 6 bits
+45. https://github.com/djdallmann/GamingPCSetup/blob/master/CONTENT/RESEARCH/FINDINGS/registrykeys_tcpip.txt | djdallmann procmon: tcpip.sys reads TcpAckFrequency (per-interface), MaxUserPort, TcpTimedWaitDelay, Tcp1323Opts, DisableTaskOffload, DefaultTTL; NOT TCPNoDelay
+46. https://github.com/djdallmann/GamingPCSetup/blob/master/CONTENT/RESEARCH/FINDINGS/registrykeys_graphicsdrivers.txt | djdallmann: dxgkrnl reads TdrLevel, TdrDelay, PlatformSupportMiracast, HwSchMode
+47. https://github.com/djdallmann/GamingPCSetup/blob/master/CONTENT/RESEARCH/WINSERVICES/README.md | djdallmann: NoLazyMode real but unmeasured; LazyModeTimeout; MMCSS Clock Rate change makes task stop working
+48. https://www.tweakhound.com/?p=3255 | TweakHound "bad tweaks": DisablePagingExecutive does nothing, LargeSystemCache causes driver/app problems (server setting), IRQ8Priority & IoPageLockLimit never accessed (procmon), Prefetch tweaks hurt, WaitToKillServiceTimeout already 5000 on Win8+, QoS 20% myth
+49. https://techcommunity.microsoft.com/blog/askperf/prf-memory-management-large-system-cache-issues/373756 | MS AskPerf: oversized system cache starves process working sets (hangs); fix via SetSystemFileCacheSize
+50. https://learn.microsoft.com/en-us/windows-server/administration/performance-tuning/subsystem/cache-memory-management/troubleshoot | MS: system cache growth issues and modern mitigations; no LargeSystemCache recommendation
+51. https://learn.microsoft.com/en-us/archive/blogs/sankim/largesystemcache | MS Korea blog: LargeSystemCache client default 0, server 1; GUI removed in Vista/2008
+52. https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2003/cc757875(v=ws.10) | MS WS2003 ref: DisablePagingExecutive default 0; useful when debugging drivers
+53. https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/shutdown-clear-virtual-memory-pagefile | MS: ClearPageFileAtShutdown default Disabled on clients; enabling adds minutes (30+ min example) to shutdown
+54. https://learn.microsoft.com/en-us/windows/win32/procthread/multimedia-class-scheduler-service | MS MMCSS: SystemResponsiveness <10 clamped to 20; GPU Priority not used; SFIO not used; Clock Rate guarantee removed in Win7; High category Priority treated as 2
+55. https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-2000-server/cc957208(v=technet.10) | MS: ForegroundLockTimeout default 200000 ms; time after input during which apps can't take foreground
+56. https://learn.microsoft.com/en-us/answers/a/690580 | MS Q&A: ForegroundLockTimeout 0 claims vs "doesn't work" on Win11 (focus stealing still an issue)
+57. https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setcoalescabletimer | MS: timer coalescing is per-timer (TIMERV_NO_COALESCING); no system registry switch documented
+58. https://techcommunity.microsoft.com/blog/askperf/windows-7--windows-server-2008-r2-core-parking--intelligent-timer-tick--timer-co/374196 | MS AskPerf: timer coalescing/intelligent timer tick are kernel features; no registry knob mentioned
+59. https://learn.microsoft.com/en-us/windows/win32/win7appqual/preventing-hangs-in-windows-applications | MS: window declared hung after 5 s without message pumping -> ghost "Not Responding" window
+60. https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/default-dynamic-port-range-tcpip-chang | MS KB929851: Vista+ dynamic ports 49152-65535 set with netsh (MaxUserPort is the 2003-era mechanism)
+61. https://learn.microsoft.com/en-us/archive/blogs/winsdk/how-to-disable-address-space-layout-randomization-aslr | MS: "no legitimate way to disable ASLR... no one should try" (MoveImages)
+62. https://learn.microsoft.com/previous-versions/windows/hardware/design/dn642116(v=vs.85) | MS: write-combining batches writes per cache line; "improved performance" for frame buffers
+63. https://learn.microsoft.com/fi-fi/archive/blogs/netro/tcpip-stack-hardening-in-operating-systems-starting-with-windows-vista | MS: SynAttackProtect/TcpMaxHalfOpen/TcpWindowSize invalid since Vista; AFD EnableDynamicBacklog etc. "removed"
+64. https://tier1settings.com/windows-gaming-tweaks-that-actually-work/ | Guide: SystemResponsiveness=0 no effect (clamped); Nagle only for TCP games; HAGS title-dependent
+65. https://maketecheasier.com/windows-registry-tweaks-for-competitive-gamers | Popular guide: DisablePagingExecutive=1 ("DPC latency"), W32PS 26/2A, SR 10/0, Games task 8/6/High/High, NTI ffffffff, TcpAckFrequency, core-parking Attributes=0
+66. https://www.makeuseof.com/windows-registry-hacks-gaming/ | Popular guide: PowerThrottlingOff, TcpNoDelay+TcpAckFrequency, NTI ffffffff, Games task 8/6/High
+67. https://learn.microsoft.com/en-us/windows/win32/coreaudio/stream-attenuation | MS: default ducking attenuates other streams 80% when a communications stream opens; user can choose "do nothing"
+68. https://github.com/Atlas-OS/Atlas/blob/main/package/Executables/AtlasModules/Scripts/Tweaks/qol/do-not-reduce-sounds.psd1 | Atlas: UserDuckingPreference=3
+69. https://github.com/Atlas-OS/Atlas/blob/main/package/Executables/AtlasModules/Scripts/Tweaks/performance/disable-sleep-study.psd1 | Atlas: SleepStudy via wevtutil log disable + AnalyzeSystem task
+70. https://github.com/Atlas-OS/Atlas/blob/main/package/Executables/AtlasModules/Scripts/Tweaks/privacy/disable-pca.psd1 | Atlas: AppCompat DisablePCA/Inventory/UAR, AITEnable=0 (DisableEngine with warning)
+71. https://github.com/Atlas-OS/Atlas/blob/main/docs/power-saving-policy.md | Atlas: leaves PowerThrottlingOff alone (rollback exactness); no per-device Enum values
+72. https://github.com/meetrevision/playbook/blob/main/src/Configuration/Tasks/registry/misc/fixes.yml | ReviOS: DisableWpbtExecution=1
+73. https://github.com/meetrevision/playbook/blob/main/src/Configuration/Tasks/registry/privacy/app-compat.yml | ReviOS: DisablePCA=1
+74. https://github.com/Raphire/Win11Debloat/blob/master/Regfiles/Disable_AI_Service_Auto_Start.reg | Win11Debloat: WSAIFabricSvc Start=3
+75. https://github.com/QuakedK/Oneclick/blob/main/Changelog.md | Oneclick removed PowerThrottlingOff in a later version
+76. https://github.com/Couwthy/Ultimate-Windows-Optimization-Guide/blob/main/CONTENT/configure%20nvidia.md | FR33THY copy: EnablePreemption=0 (Scheduler/Power), DisablePreemption, DisableWriteCombining, IOMMUFlags=0, DisableOverlays=1
+77. https://github.com/djdallmann/GamingPCSetup/blob/master/CONTENT/RESEARCH/WINDRIVERS/README.md | djdallmann: RMHdcpKeyglobZero disables HDCP; DisableDynamicPstate instability note
+78. https://github.com/AlchemyTweaks/Verified-Tweaks/tree/main/Max%20Pending%20Interrupts%20 | AlchemyTweaks own folder: "99% DOESN'T EXIST AT ALL"; DistributeTimers/ThreadDpcEnable/EventProcessorEnabled .reg files without data
+
+== OPENED BUT FAILED / NOT COUNTED (11) ==
+- https://windowsforum.kr/lecture/1605541 | (opened, 503 - not counted)
+- https://www.xbitlabs.com/?p=24756 | (opened; redirect to tools homepage, no W32PS content - not counted as evidence)
+- https://forums.blurbusters.com/viewtopic.php?p=95588 | (403 - not counted)
+- https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/configure-lsc-setting-high-file-sharing-demands | 404
+- https://learn.microsoft.com/windows-hardware/drivers/display/changing-the-behavior-of-the-gpu-scheduler-for-debugging | 404 (EnablePreemption doc; only the search snippet was seen: '0 disables preemption, 1 default', debugging aid)
+- https://www.elevenforum.com/t/gpu-preemption.38572/post-751106 | 403
+- https://raw.githubusercontent.com/MicrosoftDocs/windows-driver-docs/(staging|main)/.../changing-the-behavior-of-the-gpu-scheduler-for-debugging.md | 404
+- https://learn.microsoft.com/archive/blogs/nettracer/where-have-those-afd-driver-related-registry-dynamicbackloggrowthdelta-enabledynamicbacklog-keys-gone | redirect not followed (same content covered by the netro post)
+- https://learn.microsoft.com/en-us/windows/win32/coreaudio/default-ducking-experience | 404 (moved to stream-attenuation, which was opened)
+- https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options | opened, but has no -attributes text; not used as evidence
+- https://api.github.com/repos/Atlas-OS/Atlas/git/trees/main | 403 (session-scoped GitHub API); repos were git-cloned instead
+
+== SEARCH-ENGINE QUERIES (leads only, snippets not counted as sources) ==
+- DisablePagingExecutive registry Microsoft Memory Management
+- IRQ8Priority registry tweak myth
+- Win32PrioritySeparation 0x2A vs 0x26 vs 0x24 benchmark
+- TCP/IP registry values ignored Vista later
+- LargeSystemCache Microsoft learn
+- DisablePagingExecutive LargeSystemCache gaming tested
+- ForegroundLockTimeout default focus stealing
+- EnablePreemption GraphicsDrivers Scheduler
+- DistributeTimers / SerializeTimerExpiration
+- CoalescingTimerInterval registry
+- dynamic port range MaxUserPort
+- MoveImages ASLR
+- DisableWriteCombining nvlddmkm
+- EnableDynamicBacklog AFD
+- PerfEnhance/PerfEnhancement registry (no hits)

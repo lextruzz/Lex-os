@@ -258,6 +258,7 @@ try {
     )
     # Frameworks the Store, Xbox app and games depend on, and Windows shell packages (MicrosoftWindows.Client.*).
     $keepPrefixes = @('Microsoft.VCLibs', 'Microsoft.UI.Xaml', 'Microsoft.NET.Native', 'Microsoft.WindowsAppRuntime',
+                      'Microsoft.WinAppRuntime', 'MicrosoftCorporationII.WinAppRuntime',
                       'Microsoft.Services.Store', 'Microsoft.Winget', 'MicrosoftWindows.Client.')
     # Removed even though they match a keep prefix: Widgets.
     $forceRemove = @('MicrosoftWindows.Client.WebExperience')
@@ -277,9 +278,10 @@ try {
     Step 'Removing optional components'
     $capPrefixes = @('Browser.InternetExplorer', 'MathRecognizer', 'Microsoft.Windows.WordPad', 'App.StepsRecorder',
                      'Media.WindowsMediaPlayer', 'Microsoft.Windows.PowerShell.ISE', 'App.Support.QuickAssist',
-                     'Print.Fax.Scan', 'Language.Handwriting', 'Language.OCR', 'Hello.Face', 'Microsoft.Wallpapers.Extended')
-    if ($Experimental) { $capPrefixes += @('Language.Speech', 'Language.TextToSpeech', 'OpenSSH.Client', 'Print.Management.Console', 'Microsoft.Windows.MSPaint') }
-    # Never removed: DirectX.Configuration.Database (game GPU configs), OneCoreUAP.OneSync, Notepad, Wi-Fi/Ethernet drivers.
+                     'Print.Fax.Scan', 'Language.Handwriting')
+    if ($Experimental) { $capPrefixes += @('Language.Speech', 'Language.TextToSpeech', 'OpenSSH.Client', 'Print.Management.Console') }
+    # Never removed: DirectX.Configuration.Database (game GPU configs), OneCoreUAP.OneSync, Notepad, Wi-Fi/Ethernet drivers,
+    # Language.OCR (Snipping Tool / Photos text extraction) and Hello.Face (face sign-in on laptops with IR cameras).
     foreach ($c in @(Get-WindowsCapability -Path $MountDir | Where-Object { "$($_.State)" -eq 'Installed' })) {
         $base = $c.Name.Split('~')[0]
         $match = @($capPrefixes | Where-Object { $base -eq $_ -or $base -like "$_.*" }).Count -gt 0   # e.g. Hello.Face.20134
@@ -289,7 +291,7 @@ try {
         }
     }
     $features = @('Recall', 'MicrosoftWindowsPowerShellV2Root', 'MicrosoftWindowsPowerShellV2', 'WorkFolders-Client', 'Printing-XPSServices-Features')
-    if ($Experimental) { $features += @('Printing-PrintToPDFServices-Features', 'SmbDirect', 'MSRDC-Infrastructure') }
+    if ($Experimental) { $features += @('SmbDirect', 'MSRDC-Infrastructure') }   # Print to PDF is kept even here
     # Never disabled: Hyper-V / VirtualMachinePlatform / HypervisorPlatform / Containers (FACEIT and Vanguard need VBS).
     foreach ($f in $features) {
         $feat = Get-WindowsOptionalFeature -Path $MountDir -FeatureName $f -ErrorAction SilentlyContinue
@@ -315,27 +317,20 @@ try {
     # Local account in setup, no reserved storage, no surprise app installs
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE' 'BypassNRO' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Microsoft\Windows\CurrentVersion\ReserveManager' 'ShippedWithReserves' 'REG_DWORD' '0'
-    Set-OfflineRegSafe 'HKLM\LEX_SOFTWARE\Microsoft\Windows\CurrentVersion\Communications' 'ConfigureChatAutoInstall' 'REG_DWORD' '0'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsConsumerFeatures' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry' 'REG_DWORD' '0'
-    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\Windows Chat' 'ChatIcon' 'REG_DWORD' '3'
-    # Copilot, Recall and AI analysis off
-    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 'REG_DWORD' '1'
+    # Recall and AI analysis off (the Copilot app itself is removed above; its old policy is per-user, set further down)
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'AllowRecallEnablement' 'REG_DWORD' '0'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 'REG_DWORD' '1'
-    # Widgets (its app is removed), Store push-installs, Teams, old Mail, cloud content
+    # Widgets (its app is removed) and cloud content. Store "install on my PC from the phone/web" keeps working.
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' 'REG_DWORD' '0'
-    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\PushToInstall' 'DisablePushToInstall' 'REG_DWORD' '1'
-    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Teams' 'DisableInstallation' 'REG_DWORD' '1'
-    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\Windows Mail' 'PreventRun' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableConsumerAccountStateContent' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableCloudOptimizedContent' 'REG_DWORD' '1'
-    # Search stays local; no privacy-settings page after setup; Edge first-run off (Edge + WebView2 stay installed)
+    # Search stays local; no privacy-settings page after setup (Edge + WebView2 stay installed and unmanaged)
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'AllowCloudSearch' 'REG_DWORD' '0'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'EnableDynamicContentInWSB' 'REG_DWORD' '0'
     Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\OOBE' 'DisablePrivacyExperience' 'REG_DWORD' '1'
-    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Edge' 'HideFirstRunExperience' 'REG_DWORD' '1'
-    Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows\OneDrive' 'DisableFileSyncNGSC' 'REG_DWORD' '1'
+    # OneDrive setup is removed but not blocked: a customer can still install OneDrive from the Store or onedrive.com.
     # 24H2 auto-encrypts more PCs; with a local account the key isn't backed up anywhere and it costs disk speed.
     if (-not $AllowDeviceEncryption) {
         Set-OfflineReg 'HKLM\LEX_SYSTEM\ControlSet001\Control\BitLocker' 'PreventDeviceEncryption' 'REG_DWORD' '1'
@@ -355,7 +350,6 @@ try {
     }
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 'REG_DWORD' '1'
-    Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowCopilotButton' 'REG_DWORD' '0'
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsSpotlightFeatures' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\CloudContent' 'DisableTailoredExperiencesWithDiagnosticData' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions' 'REG_DWORD' '1'
@@ -370,22 +364,21 @@ try {
 
     # Lex OS branding: Settings > System > About, plus dark mode and wallpaper for every new profile
     $oem = 'HKLM\LEX_SOFTWARE\Microsoft\Windows\CurrentVersion\OEMInformation'
-    Set-OfflineReg $oem 'Manufacturer' 'REG_SZ' 'Lex OS'
-    Set-OfflineReg $oem 'Model' 'REG_SZ' 'Lex OS Gaming Edition'
-    Set-OfflineReg $oem 'Logo' 'REG_SZ' 'C:\Windows\Web\Wallpaper\LexOS\oemlogo.bmp'
-    if ($SupportUrl) { Set-OfflineReg $oem 'SupportURL' 'REG_SZ' $SupportUrl }
+    # The real PC model stays in Settings > About (writing 'Model' would replace it). The support box only shows
+    # when there is somewhere to send people, so Manufacturer is only written together with a support URL.
+    if ($SupportUrl) {
+        Set-OfflineReg $oem 'Manufacturer' 'REG_SZ' 'Lex OS'
+        Set-OfflineReg $oem 'SupportURL' 'REG_SZ' $SupportUrl
+    }
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme' 'REG_DWORD' '0'
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'SystemUsesLightTheme' 'REG_DWORD' '0'
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Control Panel\Desktop' 'Wallpaper' 'REG_SZ' 'C:\Windows\Web\Wallpaper\LexOS\wallpaper.jpg'
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Control Panel\Desktop' 'WallpaperStyle' 'REG_SZ' '10'
 
     if ($DisableDefender) {
-        # Experimental: offline edits happen before Tamper Protection is active, so they usually stick.
-        # Check Windows Security after installing.
-        Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows Defender' 'DisableAntiSpyware' 'REG_DWORD' '1'
-        Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection' 'DisableRealtimeMonitoring' 'REG_DWORD' '1'
-        Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows Defender\Spynet' 'SpynetReporting' 'REG_DWORD' '0'
-        Set-OfflineReg 'HKLM\LEX_SOFTWARE\Policies\Microsoft\Windows Defender\Spynet' 'SubmitSamplesConsent' 'REG_DWORD' '2'
+        # Experimental: the Defender services are set not to start, offline, before Tamper Protection exists.
+        # The policy values other tools use are left out: Windows ignores DisableAntiSpyware and Tamper Protection
+        # reverts the rest. Check Windows Security after installing. No antivirus is running on such a PC.
         foreach ($svc in @('WinDefend', 'WdNisSvc', 'WdNisDrv', 'WdFilter', 'WdBoot', 'Sense')) {
             $ErrorActionPreference = 'Continue'
             & reg.exe query "HKLM\LEX_SYSTEM\ControlSet001\Services\$svc" 2>$null | Out-Null

@@ -1,0 +1,71 @@
+# I: drivers / runtimes / unattend research - URLs actually opened (fetched and read), 2026-11-30
+# Format: URL | used for | result
+
+## Motherboard / chipset / devices
+https://download.gigabyte.com/FileList/Manual/mb_manual_b850m-gx-wf6e-ds3h_1004_e.pdf | Official GIGABYTE user's manual Rev.1004 (B850M GAMING X WIFI6E / DS3H ICE / DS3H): spec table, ch.4 drivers | 200, 17,195,909 bytes, read via pdftotext (byte-identical to dl_manual/manual_1004_e.pdf already in scratchpad)
+https://www.geeknetic.es/Review/3122/Gigabyte-B850M-GAMING-X-WIFI6E-Review.html | Third-party review: names Realtek ALC1220 (conflicts with manual's realtek897 link) | 200
+https://station-drivers.com/index.php/en/bios-news/13-gigabyte-bios-drivers/369-amd-b850-am5/4502-b850-gaming-x-wifi6e | Third-party page for the ATX B850 GAMING X WIFI6E (NOT the B850M): RTL8125BG, RTL8852CE, ALC1220A, driver versions | 200
+https://www.realtek.com/Download/List?cate_id=584 | Realtek 2.5G Ethernet (RTL8125 family) Windows driver list/versions | 200
+https://community.chocolatey.org/packages/amd-ryzen-chipset | AMD chipset 8.09.28.1124 URL, /S silent switch, /S /EXPRESSUNINSTALL=1 | 200
+https://apps.microsoft.com/detail/9p2b8mcsvpln | Microsoft Store ID of "Realtek Audio Control" | 200 (title only)
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/add-and-remove-drivers-to-an-offline-windows-image | DISM /Add-Driver /Recurse, /ForceUnsigned, driver store + PnP | 200
+https://learn.microsoft.com/en-us/windows-hardware/drivers/install/inf-addsoftware-directive | AddSoftware Type 1 (EXE/MSI) / Type 2 (Store PFN), "no guarantee when or if" | 200
+https://learn.microsoft.com/en-us/windows-hardware/drivers/devapps/hardware-support-app--hsa--steps-for-driver-developers | HSA = Store app paired with driver (DCH principle) | 200
+https://learn.microsoft.com/en-us/windows-hardware/drivers/install/catalog-files | Any change to INF/files invalidates driver signature | 200
+
+## NVIDIA
+https://docs.nvidia.com/datacenter/tesla/driver-installation-guide/windows.html | Official: setup.exe -s -n Display.Driver, -log/-loglevel, exit codes 0/1 | 200
+https://www.nvidia.com/Download/API/lookupValueSearch.aspx?TypeID=2 | NVIDIA lookup: GeForce RTX 50 Series psid=131 | 200 (XML)
+https://www.nvidia.com/Download/API/lookupValueSearch.aspx?TypeID=3 | NVIDIA lookup: GeForce RTX 5080 pfid=1065 | 200 (XML)
+https://www.nvidia.com/Download/API/lookupValueSearch.aspx?TypeID=4 | NVIDIA lookup: Windows 11 osID=135 | 200 (XML)
+https://gfwsl.geforce.com/services_toolkit/services/com/nvidia/services/AjaxDriverService.php?func=DriverManualLookup&psid=131&pfid=1065&osID=135&languageCode=1033&beta=0&isWHQL=1&dltype=-1&dch=1&upCRD=0&qnf=0&sort1=0&numberOfResults=1 | LIVE result: 621.40 Game Ready, 24 Nov 2026, us.download.nvidia.com/Windows/621.40/621.40-desktop-win10-win11-64bit-international-dch-whql.exe (1.04 GB) | 200 (JSON)
+https://raw.githubusercontent.com/valleyofdoom/PC-Tuning/main/docs/configure-nvidia.md | Driver-only method: keep Display.Driver, NVI2, EULA.txt, ListDevices.txt, setup.cfg, setup.exe; remove 3 setup.cfg lines | 200
+https://support.riotgames.com/riot/security/restore-windows-security-to-normal-state | Vanguard: Test Signing / Driver Signature Enforcement must be default | 200
+https://hardforum.com/threads/psa-use-nvcleanstall-to-debloat-geforce-drivers-and-remove-telemetry.2023879/ | NVCleanstall "Disable Driver Telemetry" = modified driver anti-cheats dislike | 200
+
+## Runtimes / winget
+https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist | VC++ v14 permalinks aka.ms/vc14/vc_redist.x64.exe / .x86.exe | 200
+https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files | /install /quiet /passive /norestart /log; newer-version-installed failure; registry check | 200
+https://www.microsoft.com/en-us/download/details.aspx?id=8109 | DirectX June 2010 redist 9.29.1974.1, direct URL, 95.6 MB | 200
+https://learn.microsoft.com/en-us/windows/win32/dxtecharts/directx-setup-for-game-developers | dxsetup.exe /silent (official) | 200
+https://silentinstallhq.com/microsoft-directx-end-user-runtime-silent-install/ | /Q /C /T: extraction, dxwebsetup.exe /Q (third-party) | 200
+https://learn.microsoft.com/en-us/dotnet/core/install/windows | .NET /install /quiet /norestart, exit 0/3010, winget IDs, supported versions (10, 11) | 200
+https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core | .NET 8 & 9 out of support 10 Nov 2026; .NET 10 LTS to 14 Nov 2028 | 200
+https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/VCRedist/2015%2B | winget folder arm64/x64/x86 | 200
+https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/VCRedist/2015%2B/x64 | latest 14.52.37029.0 | 200
+https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/m/Microsoft/VCRedist/2015%2B/x64/14.52.37029.0/Microsoft.VCRedist.2015%2B.x64.installer.yaml | burn installer, success code 3010, ReleaseDate 2026-11-06 | 200
+https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/DirectX | Microsoft.DirectX 9.29.1974.0 | 200
+https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/m/Microsoft/DirectX/9.29.1974.0/Microsoft.DirectX.installer.yaml | Microsoft.DirectX has BOTH msix (DirectXRuntime appx framework) and exe (dxwebsetup /Q) installers | 200
+https://learn.microsoft.com/en-us/windows/package-manager/winget/ | "WinGet will not be available until you have logged into Windows as a user for the first time" + RegisterByFamilyName fix | 200
+https://learn.microsoft.com/en-us/windows/package-manager/winget/install | --installer-type, --silent, --accept-*-agreements, -s msstore | 200
+
+## Unattend / locale / disk / scripts
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/default-input-locales-for-windows-language-packs | English (India) en-IN default input profile 4009:00004009 | 200
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-international-core-inputlocale | InputLocale format, passes oobeSystem/specialize | 200
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-international-core | component overview | 200
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-international-core-userlocale | UserLocale = formats; passes | 200
+https://learn.microsoft.com/en-us/windows/win32/intl/table-of-geographical-locations | India GeoID 113 (0x71) | 200
+https://learn.microsoft.com/en-us/powershell/module/international/set-winhomelocation | Set-WinHomeLocation -GeoId (current user) | 200
+https://learn.microsoft.com/en-us/powershell/module/international/copy-userinternationalsettingstosystem | Copies GeoID/locale/input to Welcome screen + new users (Win11, admin, restart) | 200
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/default-time-zones | India = "India Standard Time" (UTC+05:30); DISM /Set-TimeZone offline | 200
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-timezone | TimeZone passes, default from UserLocale | 200
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-setup-diskconfiguration | DiskConfiguration / WillShowUI | 200
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-setup-diskconfiguration-disk-willwipedisk | WillWipeDisk + DiskID 0 example | 200
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/configure-multiple-hard-drives?view=windows-11 | disk numbers unreliable; select by location path | 200
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/add-a-custom-script-to-windows-setup | SetupComplete.cmd: LocalSystem, disabled with OEM keys, no reboot | 200
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-firstlogoncommands | FirstLogonCommands: elevated for admin user, run once, now start concurrently | 200
+https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-firstlogoncommands-synchronouscommand-commandline | CommandLine max 1024 chars | 200
+
+# ATTEMPTED BUT BLOCKED / NOT READ (no content used except search-engine snippets, labelled UNVERIFIED in the .md):
+#   https://www.gigabyte.com/Motherboard/B850M-GAMING-X-WIFI6E-rev-10/sp            403 (Akamai)
+#   https://www.gigabyte.com/jo/Motherboard/B850M-GAMING-X-WIFI6E-rev-11/support     403
+#   https://www.gigabyte.com/in/Motherboard/B850M-GAMING-X-WIFI6E-rev-10/support     403
+#   https://www.gigabyte.com/Comparison/Consumer/Result/2?pids=9834                   403
+#   https://www.aorus.com/motherboards/b850m-gaming-x-wifi6e-rev-11/support/driver    403
+#   https://www.amd.com/en/support/downloads/drivers.html/chipsets/am5/b850.html      503
+#   https://www.amd.com/en/resources/support-articles/release-notes/RN-RYZEN-CHIPSET-8-09-28-1124.html  503 / connection reset
+#   https://www.techpowerup.com/nvcleanstall/                                         403
+#   https://techpowerup.com/forums/threads/can-we-get-true-silent-options-for-nvcleanstall.329731  403
+#   https://drivers.softpedia.com/... (B850M WLAN driver page)                       403
+#   https://web.archive.org/...                                                       tool refused
+#   download.gigabyte.com manual name guesses (mb_manual_b850m-gaming-x-wifi6e_1004_e.pdf etc.) 404

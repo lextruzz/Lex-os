@@ -20,6 +20,12 @@
 #   Condition: scriptblock, returns a reason string to SKIP, or nothing to proceed (optional)
 #   Security : $true if it turns off a Windows security feature (listed on the Extreme confirmation screen)
 #   UndoNote : shown on undo when undo can't fully restore (e.g. removed apps)
+#   Legacy   : @(@{ Path; Name }) values an OLDER Lex OS version of this tweak wrote but this version no longer
+#              does. Never applied; listed only so undo on a PC set up by the older version can still put them back.
+#              Level 'Retired' = a whole tweak that was dropped; kept only for undo, never listed or applied.
+#
+# Every value below was re-audited in round 3 (docs\REGISTRY-AUDIT.md): settings that do nothing on
+# Windows 11, or that have no measured benefit, were removed or moved to Experimental.
 #
 # Scriptblocks must be self-contained: they run later from the engine, not inside Get-LexTweaks.
 # Native tools (powercfg, bcdedit) run with ErrorActionPreference 'Continue' and check $LASTEXITCODE.
@@ -33,19 +39,23 @@ function Get-LexTweaks {
         @{
             Id = 'game-mode'; Name = 'Game Mode on'; Category = 'Gaming'; Level = 'Basic'; Reboot = $false
             Summary = 'Lets Windows prioritise the game and pause background work while you play.'
-            Notes = 'Small but consistent help on frame-time stability. On by default in most installs; this guarantees it.'
+            Notes = 'Small but consistent help on frame-time stability (2-week CapFrameX test: CS2 1% lows 142 -> 155 fps with Discord and a browser open). On by default in most installs; this guarantees it. AMD''s X3D game detection relies on it.'
             Registry = @(
                 @{ Path = 'HKCU:\Software\Microsoft\GameBar'; Name = 'AutoGameModeEnabled'; Type = 'DWord'; Value = 1 }
-                @{ Path = 'HKCU:\Software\Microsoft\GameBar'; Name = 'AllowAutoGameMode'; Type = 'DWord'; Value = 1 }
             )
+            Legacy = @( @{ Path = 'HKCU:\Software\Microsoft\GameBar'; Name = 'AllowAutoGameMode' } )   # legacy value current Windows ignores
         }
         @{
             Id = 'game-dvr-off'; Name = 'Background recording off'; Category = 'Gaming'; Level = 'Basic'; Reboot = $false
             Summary = 'Stops Xbox Game Bar from constantly recording gameplay in the background.'
-            Notes = 'Background capture costs GPU encoder time and can add stutter. Game Bar itself (Win+G, Xbox button) keeps working. Use NVIDIA ShadowPlay/OBS if you want clips.'
+            Notes = 'Background capture ("record what happened") keeps the GPU encoder busy all the time. Only that is turned off: Game Bar, Win+Alt+R recording, screenshots and Game Bar''s game detection (Game Mode, X3D) keep working.'
             Registry = @(
-                @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_Enabled'; Type = 'DWord'; Value = 0 }
-                @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR'; Name = 'AppCaptureEnabled'; Type = 'DWord'; Value = 0 }
+                @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR'; Name = 'HistoricalCaptureEnabled'; Type = 'DWord'; Value = 0 }
+            )
+            # Older versions wrote the two "Game Bar capture off" values; they also blocked manual recording.
+            Legacy = @(
+                @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_Enabled' }
+                @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR'; Name = 'AppCaptureEnabled' }
             )
         }
         @{
@@ -69,7 +79,7 @@ function Get-LexTweaks {
         @{
             Id = 'mmcss-games'; Name = 'Less CPU reserved for background media'; Category = 'Gaming'; Level = 'Performance'; Reboot = $true
             Summary = 'Lowers the share of CPU time Windows reserves for background multimedia tasks from 20% to 10%.'
-            Notes = 'Small effect. The popular NetworkThrottlingIndex=FFFFFFFF and "Games" task values are left out on purpose: measured to raise network DPC latency / not used by Windows.'
+            Notes = 'Small effect (no measured FPS change; it mainly matters when the CPU is fully loaded). The popular NetworkThrottlingIndex=FFFFFFFF and "Games" task values are left out on purpose: measured to raise network DPC latency / not used by Windows.'
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'; Name = 'SystemResponsiveness'; Type = 'DWord'; Value = 10 }
             )
@@ -110,10 +120,8 @@ function Get-LexTweaks {
                 # Optional extras (some don't exist on every CPU/build; failures are ignored):
                 $extras = @(
                     @('54533251-82be-4824-96c1-47b60b740d00', '36687f9e-e3a5-4dbf-b1dc-15eb381c6863', '0'),   # energy perf preference: max performance
-                    @('54533251-82be-4824-96c1-47b60b740d00', '36687f9e-e3a5-4dbf-b1dc-15eb381c6864', '0'),   # same, E-cores (hybrid CPUs)
                     @('54533251-82be-4824-96c1-47b60b740d00', '3b04d4fd-1cc7-4f23-ab1c-d1337819c4bb', '0'),   # allow throttle states: off
                     @('2a737441-1930-4402-8d77-b2bebba308a3', 'd4e98f31-5ffe-4ce1-be31-1b38b384c009', '0'),   # USB 3 link power management: off
-                    @('0012ee47-9041-4b5d-9b77-535fba8b1442', 'fc7372b6-ab2d-43ee-8797-15e9841f2cca', '0'),   # NVMe NOPPME: off
                     @('19cbb8fa-5279-450e-9fac-8a3d5fedd0c1', '12bbebe6-58d6-4636-95bb-3217ef867c1a', '0')    # Wi-Fi adapter: Maximum Performance
                 )
                 foreach ($e in $extras) { powercfg /setacvalueindex $created $e[0] $e[1] $e[2] 2>$null | Out-Null }
@@ -175,7 +183,8 @@ function Get-LexTweaks {
         @{
             Id = 'telemetry-min'; Name = 'Telemetry minimised'; Category = 'Background'; Level = 'Basic'; Reboot = $true
             Summary = 'Sets diagnostic data to the minimum and stops the telemetry service.'
-            Notes = 'Fewer background uploads and disk writes. On Home/Pro Windows keeps the "Required" level as its minimum. Windows Update and the Store keep working.'
+            Notes = 'Fewer background uploads and disk writes. On Home/Pro, 0 means "Required" (the lowest level those editions allow). Windows Update and the Store keep working.'
+            Legacy = @( @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Services\dmwappushservice'; Name = 'Start' } )   # already Manual by default
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection'; Name = 'AllowTelemetry'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection'; Name = 'DoNotShowFeedbackNotifications'; Type = 'DWord'; Value = 1 }
@@ -185,13 +194,13 @@ function Get-LexTweaks {
             )
             Services = @(
                 @{ Name = 'DiagTrack'; StartupType = 'Disabled' }
-                @{ Name = 'dmwappushservice'; StartupType = 'Manual' }
             )
         }
         @{
             Id = 'ads-off'; Name = 'Ads, tips and suggested apps off'; Category = 'Background'; Level = 'Basic'; Reboot = $false
             Summary = 'Stops Windows from silently installing promoted apps and showing ads/tips.'
-            Notes = 'Stops surprise app installs (promoted games and apps) that then run in the background.'
+            Notes = 'Stops surprise app installs (promoted games and apps) that then run in the background. Windows Spotlight keeps working. The consumer-features policy is only honoured by Enterprise/Education; the per-user switches do the job on Home/Pro.'
+            Legacy = @( @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'ContentDeliveryAllowed' } )   # turned off Spotlight too
             Registry = @(
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo'; Name = 'Enabled'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'SilentInstalledAppsEnabled'; Type = 'DWord'; Value = 0 }
@@ -201,7 +210,6 @@ function Get-LexTweaks {
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'SubscribedContent-338389Enabled'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'SubscribedContent-353694Enabled'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'SubscribedContent-353696Enabled'; Type = 'DWord'; Value = 0 }
-                @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'ContentDeliveryAllowed'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'OemPreInstalledAppsEnabled'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'; Name = 'PreInstalledAppsEnabled'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent'; Name = 'DisableWindowsConsumerFeatures'; Type = 'DWord'; Value = 1 }
@@ -210,7 +218,7 @@ function Get-LexTweaks {
         @{
             Id = 'widgets-copilot-off'; Name = 'Widgets and web search off'; Category = 'Background'; Level = 'Basic'; Reboot = $false
             Summary = 'Removes the Widgets board and Bing results in Start search.'
-            Notes = 'Widgets and web search keep background processes (WebView) running. Start search still finds your files and apps. Also sets the older Copilot policy; the newer Copilot app is removed by "Remove preinstalled bloat apps".'
+            Notes = 'Widgets and web search keep background processes (WebView) running. Start search still finds your files and apps (File Explorer search suggestions also go away). Also sets the older, deprecated Copilot policy; the current Copilot app is removed by "Remove preinstalled bloat apps".'
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'; Name = 'AllowNewsAndInterests'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot'; Name = 'TurnOffWindowsCopilot'; Type = 'DWord'; Value = 1 }
@@ -228,8 +236,10 @@ function Get-LexTweaks {
         }
         @{
             Id = 'wu-no-drivers'; Name = 'Windows Update doesn''t install drivers'; Category = 'Background'; Level = 'Performance'; Reboot = $false
-            Summary = 'Stops Windows Update from installing ANY driver, so it can''t replace the GPU driver you chose.'
-            Notes = 'Applies to all drivers (GPU, Wi-Fi, Bluetooth, chipset, new devices) and stops OEM companion apps (mouse/keyboard software) installing themselves when you plug a device in. Security updates still install. Waits until a real GPU driver is installed (skipped on a fresh install until then).'
+            Summary = 'Stops Windows Update replacing the drivers you installed (above all the GPU driver).'
+            Notes = 'Windows Update no longer pushes driver updates, and OEM companion apps (mouse/keyboard software) stop installing themselves. A brand-new device you plug in (controller, headset, Xbox wireless adapter) still gets its first driver. Security updates still install. Waits until a real GPU driver is installed (skipped on a fresh install until then).'
+            # Older versions also set SearchOrderConfig=0, which left newly plugged devices with no driver at all.
+            Legacy = @( @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching'; Name = 'SearchOrderConfig' } )
             Condition = {
                 if (@(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { "$($_.Name)" -match 'Basic Display|Basic Render' }).Count -gt 0) {
                     return 'no GPU driver installed yet: install it (NVIDIA app / AMD Software / Intel), then apply your preset again'
@@ -237,41 +247,45 @@ function Get-LexTweaks {
             }
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'; Name = 'ExcludeWUDriversInQualityUpdate'; Type = 'DWord'; Value = 1 }
-                @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching'; Name = 'SearchOrderConfig'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Device Metadata'; Name = 'PreventDeviceMetadataFromNetwork'; Type = 'DWord'; Value = 1 }
             )
         }
         @{
-            Id = 'background-apps-off'; Name = 'Store apps can''t run in the background'; Category = 'Background'; Level = 'Performance'; Reboot = $false
+            Id = 'background-apps-off'; Name = 'Store apps can''t run in the background'; Category = 'Background'; Level = 'Experimental'; Reboot = $false
             Summary = 'Stops Microsoft Store apps from running when they are closed.'
-            Notes = 'Xbox app, Game Bar, Xbox sign-in and the Microsoft Store are exempt and keep working. Other Store apps (Phone Link, chat apps) only update when open.'
+            Notes = 'Experimental: Store/Game Pass GAMES are Store apps too, and some (e.g. Sea of Thieves) disconnect when you alt-tab with this on. Xbox app, Game Bar, Xbox sign-in, Store, Phone Link and Windows Security are exempt. Other Store apps only update when open. No measured FPS gain.'
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsRunInBackground'; Type = 'DWord'; Value = 2 }
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsRunInBackground_ForceAllowTheseApps'; Type = 'MultiString'; Value = @(
                     'Microsoft.GamingApp_8wekyb3d8bbwe', 'Microsoft.XboxGamingOverlay_8wekyb3d8bbwe', 'Microsoft.XboxIdentityProvider_8wekyb3d8bbwe',
                     'Microsoft.Xbox.TCUI_8wekyb3d8bbwe', 'Microsoft.WindowsStore_8wekyb3d8bbwe', 'Microsoft.StorePurchaseApp_8wekyb3d8bbwe',
                     'Microsoft.GamingServices_8wekyb3d8bbwe', 'Microsoft.XboxGameOverlay_8wekyb3d8bbwe', 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe',
-                    'Microsoft.XboxSpeechToTextOverlay_8wekyb3d8bbwe') }
+                    'Microsoft.XboxSpeechToTextOverlay_8wekyb3d8bbwe', 'Microsoft.YourPhone_8wekyb3d8bbwe', 'Microsoft.SecHealthUI_8wekyb3d8bbwe') }
             )
         }
         @{
             Id = 'services-trim'; Name = 'Unneeded services set to manual'; Category = 'Background'; Level = 'Performance'; Reboot = $true
-            Summary = 'Services nobody gaming needs (maps, retail demo, fax, error reporting) only start on demand.'
-            Notes = 'Manual, not disabled: if anything needs one of these, Windows still starts it.'
+            Summary = 'Services that start with Windows but a gaming PC rarely needs (offline maps, link tracking, compatibility assistant, connected devices, AI Fabric) only start on demand.'
+            Notes = 'Manual, not disabled: if anything needs one of these, Windows still starts it (Phone Link, Nearby Share and Night Light keep working). Only services that actually auto-start are listed; ones already on Manual by default are left alone.'
             Services = @(
                 @{ Name = 'MapsBroker'; StartupType = 'Manual' }
                 @{ Name = 'RetailDemo'; StartupType = 'Disabled' }
-                @{ Name = 'Fax'; StartupType = 'Manual' }
-                @{ Name = 'WerSvc'; StartupType = 'Manual' }
-                @{ Name = 'WMPNetworkSvc'; StartupType = 'Manual' }
-                @{ Name = 'diagnosticshub.standardcollector.service'; StartupType = 'Manual' }
                 @{ Name = 'PcaSvc'; StartupType = 'Manual' }
+                @{ Name = 'TrkWks'; StartupType = 'Manual' }
+                @{ Name = 'CDPSvc'; StartupType = 'Manual' }
+                @{ Name = 'WSAIFabricSvc'; StartupType = 'Manual' }   # 24H2+ AI Fabric service; skipped where it doesn't exist
+            )
+            # Older versions also listed services that are already Manual by default (no effect).
+            Legacy = @(
+                foreach ($s in @('Fax', 'WerSvc', 'WMPNetworkSvc', 'diagnosticshub.standardcollector.service')) {
+                    @{ Path = "HKLM:\SYSTEM\CurrentControlSet\Services\$s"; Name = 'Start' }
+                }
             )
         }
         @{
             Id = 'debloat'; Name = 'Remove preinstalled bloat apps'; Category = 'Background'; Level = 'Performance'; Reboot = $false
             Summary = 'Uninstalls News, Weather, Solitaire, Clipchamp, Copilot, consumer Teams chat and similar apps (for all accounts).'
-            Notes = 'Keeps Xbox, Game Bar, Gaming Services, Store, Photos, Calculator, Notepad, Terminal, Phone Link, Sticky Notes, Outlook, work Teams, Family Safety. Undo can''t reinstall apps; use the Store.'
+            Notes = 'Keeps Xbox, Game Bar, Gaming Services, Store, Photos, Calculator, Notepad, Terminal, Phone Link, Sticky Notes, Outlook, work Teams, Family Safety and Get Help (Windows troubleshooters need it). Undo can''t reinstall apps; use the Store.'
             UndoNote = 'removed apps are NOT reinstalled automatically. Reinstall any you want from the Microsoft Store.'
             Apply = {
                 # Kept on purpose: Xbox app, Xbox Game Bar, Gaming Services (Game Pass games and some overlays need them),
@@ -279,7 +293,7 @@ function Get-LexTweaks {
                 # Also kept because removing them can lose data or break work/family setups:
                 # Sticky Notes (local notes), new Outlook (mail), MSTeams (work/school Teams), Microsoft Family (parental controls).
                 $bloat = @(
-                    'Microsoft.BingNews', 'Microsoft.BingWeather', 'Microsoft.BingSearch', 'Microsoft.GetHelp', 'Microsoft.Getstarted',
+                    'Microsoft.BingNews', 'Microsoft.BingWeather', 'Microsoft.BingSearch', 'Microsoft.Getstarted',
                     'Microsoft.MicrosoftSolitaireCollection', 'Microsoft.MicrosoftOfficeHub', 'Microsoft.People',
                     'Microsoft.PowerAutomateDesktop', 'Microsoft.Todos', 'Microsoft.WindowsFeedbackHub', 'Microsoft.WindowsMaps',
                     'Microsoft.ZuneVideo', 'Microsoft.549981C3F5F10', 'Microsoft.WindowsAlarms',
@@ -311,9 +325,10 @@ function Get-LexTweaks {
         # ------------------------------------------------------------ VISUAL
         @{
             Id = 'visual-snappy'; Name = 'Animations and transparency off'; Category = 'Visual'; Level = 'Basic'; Reboot = $false
-            Summary = 'Windows open and minimise instantly; no see-through taskbar.'
+            Summary = 'Windows open and minimise instantly, submenus open without the 0.4 s delay, no see-through taskbar.'
             Notes = 'Makes the desktop feel faster. No effect on in-game FPS. Takes effect after sign-out.'
             Registry = @(
+                @{ Path = 'HKCU:\Control Panel\Desktop'; Name = 'MenuShowDelay'; Type = 'String'; Value = '0' }
                 @{ Path = 'HKCU:\Control Panel\Desktop\WindowMetrics'; Name = 'MinAnimate'; Type = 'String'; Value = '0' }
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'; Name = 'EnableTransparency'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'; Name = 'TaskbarAnimations'; Type = 'DWord'; Value = 0 }
@@ -322,9 +337,9 @@ function Get-LexTweaks {
 
         # ------------------------------------------------------------ POWER (performance / extreme)
         @{
-            Id = 'power-throttling-off'; Name = 'Power throttling off'; Category = 'Power'; Level = 'Performance'; Reboot = $true
+            Id = 'power-throttling-off'; Name = 'Power throttling off'; Category = 'Power'; Level = 'Experimental'; Reboot = $true
             Summary = 'Stops Windows from slowing down apps it thinks are in the background.'
-            Notes = 'Mostly matters for apps running beside the game (OBS, Discord); on a desktop on mains power Windows rarely throttles the focused game anyway. Skipped on laptops (battery life).'
+            Notes = 'Experimental: on a desktop on mains power only apps that mark themselves as "efficiency mode" are throttled, so the game is not affected; it can help apps beside the game (OBS). No measured FPS gain; AtlasOS dropped it. Skipped on laptops.'
             Condition = {
                 $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
                 $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
@@ -335,9 +350,9 @@ function Get-LexTweaks {
             )
         }
         @{
-            Id = 'cpu-idle-off'; Name = 'CPU cores unparked (C-states off when SMT is off)'; Category = 'Power'; Level = 'Extreme'; Reboot = $false
-            Summary = 'Keeps every CPU core available (no core parking). If SMT/Hyper-Threading is off in BIOS, also stops cores from entering idle states.'
-            Notes = 'Lower wake-up latency. Idle states are only disabled with SMT off: with SMT on it lowers single-thread boost (PC-Tuning, AtlasOS). The CPU runs hotter; benchmark it.'
+            Id = 'cpu-idle-off'; Name = 'CPU cores unparked'; Category = 'Power'; Level = 'Extreme'; Reboot = $false
+            Summary = 'Keeps every CPU core available (no core parking), so a game thread never waits for a parked core to wake.'
+            Notes = 'Lower wake-up latency, slightly higher idle power. Idle states (C-states) are left on here; turning those off is the separate Experimental tweak "CPU idle states off".'
             Condition = {
                 $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
                 if ($cpu -match '(7900X3D|7950X3D|9900X3D|9950X3D)') {
@@ -356,16 +371,6 @@ function Get-LexTweaks {
                 $settings = @(
                     @{ Id = '0cc5b647-c1df-4637-891a-dec35c318583'; Value = 100; Default = $null } # core parking: min cores 100%
                 )
-                $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-                if ("$($cpu.Name)" -match 'X3D') {
-                    Write-LexLog '    X3D CPU: keeping idle states (these chips boost lower when they run hotter)'
-                } elseif ("$($cpu.Manufacturer)" -notmatch 'AMD') {
-                    Write-LexLog '    Intel CPU: keeping idle states (hybrid and no-Hyper-Threading chips run hot and lose boost without them)'
-                } elseif ([int]$cpu.NumberOfLogicalProcessors -le [int]$cpu.NumberOfCores) {
-                    $settings += @{ Id = '5d76a2ca-e8c0-402f-a133-2158492d58ad'; Value = 1; Default = 0 }   # processor idle disable
-                } else {
-                    Write-LexLog '    SMT/Hyper-Threading is on: keeping idle states (disabling them would lower boost clocks)'
-                }
                 $old = @()
                 foreach ($s in $settings) {
                     # The last two hex numbers in the output are the current AC and DC values (works in any language).
@@ -388,12 +393,49 @@ function Get-LexTweaks {
                 powercfg /setactive $data.Scheme 2>$null | Out-Null
             }
         }
+        @{
+            Id = 'cpu-idle-states-off'; Name = 'CPU idle states off (AMD, SMT off only)'; Category = 'Power'; Level = 'Experimental'; Reboot = $false
+            Summary = 'Stops CPU cores entering idle (C-) states, for the lowest wake-up latency. Only on AMD CPUs without 3D V-Cache that have SMT turned off in BIOS.'
+            Notes = 'Experimental: the CPU runs hotter and uses much more power at idle. With SMT on it lowers single-thread boost (PC-Tuning, AtlasOS); X3D chips boost lower when hotter; Intel chips lose boost. Benchmark it with LexTune.'
+            Condition = {
+                $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+                if ("$($cpu.Manufacturer)" -notmatch 'AMD') { return 'not an AMD CPU: Intel chips lose boost without idle states' }
+                if ("$($cpu.Name)" -match 'X3D') { return 'X3D CPU: these chips boost lower when they run hotter' }
+                if ([int]$cpu.NumberOfLogicalProcessors -gt [int]$cpu.NumberOfCores) { return 'SMT is on: disabling idle states would lower boost clocks' }
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
+            }
+            Apply = {
+                $ErrorActionPreference = 'Continue'
+                $guidRx = '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'
+                $scheme = [regex]::Match((powercfg /getactivescheme | Out-String), $guidRx).Value
+                if (-not $scheme) { throw 'could not read the active power plan' }
+                $sub = '54533251-82be-4824-96c1-47b60b740d00'
+                $id = '5d76a2ca-e8c0-402f-a133-2158492d58ad'   # processor idle disable
+                $hex = [regex]::Matches((powercfg /query $scheme $sub $id 2>$null | Out-String), '0x([0-9a-fA-F]{8})')
+                $prev = 0
+                if ($hex.Count -ge 2) { $prev = [Convert]::ToInt32($hex[$hex.Count - 2].Groups[1].Value, 16) }
+                powercfg /setacvalueindex $scheme $sub $id 1 2>$null | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw 'powercfg could not turn idle states off' }
+                powercfg /setactive $scheme 2>$null | Out-Null
+                return @{ Scheme = $scheme; Sub = $sub; Old = @(@{ Id = $id; Value = $prev }) }
+            }
+            Revert = {
+                param($data)
+                $ErrorActionPreference = 'Continue'
+                foreach ($o in @($data.Old)) {
+                    if ($o -and $null -ne $o.Value) { powercfg /setacvalueindex $data.Scheme $data.Sub $o.Id $o.Value 2>$null | Out-Null }
+                }
+                powercfg /setactive $data.Scheme 2>$null | Out-Null
+            }
+        }
 
         # ------------------------------------------------------------ CPU & GPU (extreme latency)
         @{
-            Id = 'msi-mode'; Name = 'MSI mode for GPU and network card'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
+            Id = 'msi-mode'; Name = 'MSI mode for GPU and network card'; Category = 'CPU & GPU'; Level = 'Experimental'; Reboot = $true
             Summary = 'Makes sure the GPU and network card use message-signaled interrupts.'
-            Notes = 'Avoids shared interrupt lines (lower DPC latency) on devices still using line-based interrupts; devices already on MSI are unchanged. NVMe drives (already MSI-X) are left alone.'
+            Notes = 'Experimental: it only changes a device whose driver left MSI off, and a driver may do that on purpose (a few devices then reset or show Code 10; undo fixes it). Modern NVIDIA and Intel/Realtek NICs already use MSI, so on most PCs nothing changes. NVMe drives are left alone. A driver reinstall resets it.'
             Registry = {
                 $out = @()
                 $devs = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object {
@@ -436,25 +478,24 @@ function Get-LexTweaks {
             }
         }
         @{
-            Id = 'timer-global'; Name = 'Global timer resolution requests'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Restores the old behaviour where one app asking for a fast system timer speeds it up for everything.'
-            Notes = 'Windows 11 made timer requests per-app. This brings back system-wide 0.5-1 ms timing, which some players feel as smoother input. Slightly higher power use.'
-            Condition = {
-                if ([Environment]::OSVersion.Version.Build -lt 22000) { return 'only exists on Windows 11' }
-                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
-                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
-                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
-            }
-            Registry = @(
-                @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\kernel'; Name = 'GlobalTimerResolutionRequests'; Type = 'DWord'; Value = 1 }
-            )
+            # RETIRED in round 3: merged into 'timer-service' (the setting does nothing without a program requesting the timer).
+            Id = 'timer-global'; Name = 'Global timer resolution requests (retired)'; Category = 'CPU & GPU'; Level = 'Retired'; Reboot = $true
+            Summary = 'Retired: now part of "System timer held at 0.507 ms".'
+            Notes = 'Retired: see docs\REGISTRY-AUDIT.md.'
+            Condition = { return 'retired: use "System timer held at 0.507 ms" (timer-service)' }
+            Legacy = @( @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\kernel'; Name = 'GlobalTimerResolutionRequests' } )
         }
 
         # ------------------------------------------------------------ NETWORK
         @{
             Id = 'nic-latency'; Name = 'Network card tuned for latency'; Category = 'Network'; Level = 'Performance'; Reboot = $false
             Summary = 'Turns off Energy Efficient Ethernet, Green Ethernet, flow control, DMA coalescing, selective suspend and link power-down; raises receive buffers; repairs RSS if another tool disabled it.'
-            Notes = 'No power-saving wake-up delays on packets. Interrupt moderation is left ON on purpose: measured off it floods the CPU with interrupts, Medium/adaptive gives the best gaming latency. Connection drops for a few seconds while the adapter restarts.'
+            Notes = 'No power-saving wake-up delays on packets. Interrupt moderation is left ON on purpose: measured off it floods the CPU with interrupts, Medium/adaptive gives the best gaming latency. Connection drops for a few seconds while the adapter restarts. Skipped on laptops (battery life).'
+            Condition = {
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
+            }
             Apply = {
                 $wanted = [ordered]@{
                     '*EEE' = '0'; '*FlowControl' = '0'; 'EnableGreenEthernet' = '0'; 'GigaLite' = '0'; 'PowerSavingMode' = '0'
@@ -516,31 +557,35 @@ function Get-LexTweaks {
 
         # ------------------------------------------------------------ INPUT
         @{
-            Id = 'fso-off'; Name = 'Fullscreen optimizations off'; Category = 'Gaming'; Level = 'Experimental'; Reboot = $false
-            Summary = 'Makes exclusive-fullscreen games run in true exclusive fullscreen instead of Windows'' hybrid mode.'
-            Notes = 'Experimental: can lower input lag in older DX9/DX11 exclusive-fullscreen games; no gain in flip-model/DX12 games. Breaks Game Bar overlays in exclusive fullscreen (dual-CCD X3D chips rely on Game Bar to detect games).'
-            Registry = @(
-                @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_FSEBehaviorMode'; Type = 'DWord'; Value = 2 }
-                @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_HonorUserFSEBehaviorMode'; Type = 'DWord'; Value = 1 }
-                @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_FSEBehavior'; Type = 'DWord'; Value = 2 }
-                @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_DXGIHonorFSEWindowsCompatible'; Type = 'DWord'; Value = 1 }
+            # RETIRED in round 3: forcing exclusive fullscreen for every game broke Game Bar, X3D game detection and
+            # alt-tab, with no measured gain (winutil removed the same change). Kept only so older installs can undo it.
+            # Per game instead: right-click the game .exe > Properties > Compatibility > "Disable fullscreen optimizations".
+            Id = 'fso-off'; Name = 'Fullscreen optimizations off (retired)'; Category = 'Gaming'; Level = 'Retired'; Reboot = $false
+            Summary = 'Retired. Set it per game in the .exe''s Properties > Compatibility instead.'
+            Notes = 'Retired: see docs\REGISTRY-AUDIT.md.'
+            Condition = { return 'retired: set "Disable fullscreen optimizations" per game in its Properties > Compatibility' }
+            Legacy = @(
+                @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_FSEBehaviorMode' }
+                @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_HonorUserFSEBehaviorMode' }
+                @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_FSEBehavior' }
+                @{ Path = 'HKCU:\System\GameConfigStore'; Name = 'GameDVR_DXGIHonorFSEWindowsCompatible' }
             )
         }
 
         # ------------------------------------------------------------ STORAGE
         @{
-            Id = 'ntfs-lean'; Name = 'Leaner file system'; Category = 'Storage'; Level = 'Performance'; Reboot = $true
-            Summary = 'Stops NTFS updating "last opened" timestamps and creating old 8.3 short file names.'
-            Notes = 'Fewer disk writes on every file read; helps game loading and shader-cache heavy games a little.'
+            Id = 'ntfs-lean'; Name = 'No 8.3 short file names'; Category = 'Storage'; Level = 'Experimental'; Reboot = $true
+            Summary = 'Stops NTFS creating old-style 8.3 short names (PROGRA~1) for every new file.'
+            Notes = 'Experimental: slightly less work when creating files in big folders (shader caches), but a few very old installers and 16-bit-era tools rely on short names. "Last access" timestamps are left alone: Windows 11 already turns them off on the system drive.'
             Registry = @(
-                @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'; Name = 'NtfsDisableLastAccessUpdate'; Type = 'DWord'; Value = 2147483649 }
                 @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'; Name = 'NtfsDisable8dot3NameCreation'; Type = 'DWord'; Value = 1 }
             )
+            Legacy = @( @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'; Name = 'NtfsDisableLastAccessUpdate' } )
         }
         @{
-            Id = 'defender-game-exclusions'; Name = 'Defender skips your game folders'; Category = 'Storage'; Level = 'Performance'; Reboot = $false
-            Summary = 'Adds Steam, Epic, Riot, Battle.net and EA game folders and the GPU shader caches to Microsoft Defender exclusions.'
-            Notes = 'Defender stops scanning game files as they load, which helps load times and stutter during shader compilation. Defender keeps protecting everything else. Trade-off: files placed in those folders are not scanned, so only install games from trusted stores.'
+            Id = 'defender-game-exclusions'; Name = 'Defender skips GPU shader caches'; Category = 'Storage'; Level = 'Performance'; Reboot = $false
+            Summary = 'Stops Microsoft Defender scanning the NVIDIA, AMD and DirectX shader-cache folders while games compile shaders.'
+            Notes = 'Helps hitching during shader compilation. Game install folders are NOT excluded: Microsoft advises against excluding program folders, and malware hides in them. Defender keeps protecting everything else.'
             Condition = {
                 if (-not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) { return 'Microsoft Defender is not available' }
                 try { if (-not (Get-MpComputerStatus).AMServiceEnabled) { return 'Microsoft Defender is not the active antivirus' } }
@@ -548,30 +593,10 @@ function Get-LexTweaks {
             }
             Apply = {
                 $paths = New-Object System.Collections.Generic.List[string]
-                $steam = Get-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam' -ErrorAction SilentlyContinue
-                if ($steam -and ($steam.PSObject.Properties.Name -contains 'InstallPath')) {
-                    $vdf = [IO.Path]::Combine([string]$steam.InstallPath, 'steamapps', 'libraryfolders.vdf')
-                    if (Test-Path -LiteralPath $vdf) {
-                        foreach ($m in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw), '"path"\s+"([^"]+)"')) {
-                            # IO.Path doesn't throw for libraries on drives that are currently unplugged.
-                            $paths.Add([IO.Path]::Combine(($m.Groups[1].Value -replace '\\\\', '\'), 'steamapps', 'common'))
-                        }
-                    }
-                }
-                $manifests = Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data\Manifests'
-                if (Test-Path -LiteralPath $manifests) {
-                    foreach ($f in @(Get-ChildItem -LiteralPath $manifests -Filter '*.item' -ErrorAction SilentlyContinue)) {
-                        try {
-                            $j = Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json
-                            if ($j.InstallLocation) { $paths.Add([string]$j.InstallLocation) }
-                        } catch { }
-                    }
-                }
-                foreach ($d in @("$env:SystemDrive\Riot Games", "$env:ProgramFiles\Epic Games", "${env:ProgramFiles(x86)}\Battle.net",
-                                 "$env:ProgramFiles\EA Games", "${env:ProgramFiles(x86)}\Steam\steamapps\common",
-                                 # GPU shader caches: scanning these causes hitches while shaders compile
-                                 "$env:LOCALAPPDATA\NVIDIA\DXCache", "$env:LOCALAPPDATA\NVIDIA\GLCache", "$env:LOCALAPPDATA\AMD\DxCache",
-                                 "$env:LOCALAPPDATA\AMD\DxcCache", "$env:LOCALAPPDATA\D3DSCache", "$env:ProgramData\NVIDIA Corporation\NV_Cache")) { $paths.Add($d) }
+                # GPU shader caches only: scanning these causes hitches while shaders compile.
+                foreach ($d in @("$env:LOCALAPPDATA\NVIDIA\DXCache", "$env:LOCALAPPDATA\NVIDIA\GLCache", "$env:LOCALAPPDATA\AMD\DxCache",
+                                 "$env:LOCALAPPDATA\AMD\DxcCache", "$env:LOCALAPPDATA\AMD\VkCache", "$env:LOCALAPPDATA\D3DSCache",
+                                 "$env:ProgramData\NVIDIA Corporation\NV_Cache")) { $paths.Add($d) }
                 $existing = @((Get-MpPreference).ExclusionPath | Where-Object { $_ })
                 $added = @()
                 foreach ($p in @($paths | Select-Object -Unique)) {
@@ -580,7 +605,7 @@ function Get-LexTweaks {
                         catch { Write-LexLog "    could not exclude $p ($($_.Exception.Message))" 'Warn' }
                     }
                 }
-                Write-LexLog "    excluded $($added.Count) game folder(s) from scanning"
+                Write-LexLog "    excluded $($added.Count) shader-cache folder(s) from scanning"
                 return @{ Added = $added }
             }
             Revert = {
@@ -589,31 +614,23 @@ function Get-LexTweaks {
             }
         }
         @{
-            Id = 'services-extreme'; Name = 'Background services cut hard'; Category = 'Background'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Disables search indexing, printing, scanning, link tracking, location and more. Store, Xbox, Windows Update and anti-cheat services are never touched.'
-            Notes = 'Lowest background CPU, disk and process count. File search in Start/Explorer gets slow, printing and scanning stop until undone, apps launch slightly slower the first time.'
+            Id = 'services-extreme'; Name = 'Search indexing and printing off'; Category = 'Background'; Level = 'Experimental'; Reboot = $true
+            Summary = 'Disables the Windows Search indexer and the print spooler. For PCs that never print and don''t search file contents.'
+            Notes = 'Experimental: removes the indexer''s background disk/CPU bursts. Start still finds apps and settings, but searching files in Start/Explorer gets slow, and printing (including Print to PDF) stops until undone. Store, Xbox, Windows Update and anti-cheat services are never touched.'
             Services = @(
                 @{ Name = 'WSearch'; StartupType = 'Disabled' }
                 @{ Name = 'Spooler'; StartupType = 'Disabled' }
                 @{ Name = 'PrintNotify'; StartupType = 'Disabled' }
-                @{ Name = 'StiSvc'; StartupType = 'Disabled' }
-                @{ Name = 'TrkWks'; StartupType = 'Disabled' }
-                @{ Name = 'lfsvc'; StartupType = 'Disabled' }
-                @{ Name = 'wisvc'; StartupType = 'Disabled' }
-                @{ Name = 'SEMgrSvc'; StartupType = 'Manual' }
-                @{ Name = 'WalletService'; StartupType = 'Manual' }
-                @{ Name = 'PhoneSvc'; StartupType = 'Manual' }
-                @{ Name = 'MessagingService'; StartupType = 'Manual' }
-                @{ Name = 'CDPSvc'; StartupType = 'Manual' }
-                @{ Name = 'DPS'; StartupType = 'Manual' }
-                @{ Name = 'WdiServiceHost'; StartupType = 'Manual' }
-                @{ Name = 'WdiSystemHost'; StartupType = 'Manual' }
-                @{ Name = 'diagsvc'; StartupType = 'Manual' }
-                @{ Name = 'TroubleshootingSvc'; StartupType = 'Manual' }
-                @{ Name = 'InventorySvc'; StartupType = 'Manual' }
-                @{ Name = 'edgeupdate'; StartupType = 'Manual' }
-                @{ Name = 'edgeupdatem'; StartupType = 'Manual' }
-                @{ Name = 'MicrosoftEdgeElevationService'; StartupType = 'Manual' }
+            )
+            # Older versions also disabled or changed these. Most were already Manual (no effect); StiSvc, lfsvc and wisvc
+            # only start when needed, so disabling them just broke scanners, automatic time zone and Find My Device;
+            # Microsoft says not to disable DPS and Edge Update (it also updates WebView2, which the Xbox app needs).
+            Legacy = @(
+                foreach ($s in @('StiSvc', 'TrkWks', 'lfsvc', 'wisvc', 'SEMgrSvc', 'WalletService', 'PhoneSvc', 'MessagingService', 'CDPSvc',
+                                 'DPS', 'WdiServiceHost', 'WdiSystemHost', 'diagsvc', 'TroubleshootingSvc', 'InventorySvc', 'edgeupdate',
+                                 'edgeupdatem', 'MicrosoftEdgeElevationService')) {
+                    @{ Path = "HKLM:\SYSTEM\CurrentControlSet\Services\$s"; Name = 'Start' }
+                }
             )
         }
 
@@ -679,9 +696,9 @@ function Get-LexTweaks {
             )
         }
         @{
-            Id = 'defender-realtime-off'; Name = 'Defender real-time protection off'; Category = 'Security trade-offs'; Level = 'Extreme'; Reboot = $true; Security = $true
+            Id = 'defender-realtime-off'; Name = 'Defender real-time protection off'; Category = 'Security trade-offs'; Level = 'Experimental'; Reboot = $true; Security = $true
             Summary = 'Stops Microsoft Defender scanning files as they open. Manual scans still work.'
-            Notes = 'No live antivirus protection. Gains are mostly in loading and background spikes. Windows only allows this when Tamper Protection is off.'
+            Notes = 'Experimental: no live antivirus protection, and no measured in-game FPS gain (gains are in loading and background spikes). The shader-cache exclusions in Performance cover the main stutter cause. Windows only allows this when Tamper Protection is off.'
             Condition = {
                 if (-not (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue)) { return 'Microsoft Defender is not available' }
                 try {
@@ -702,9 +719,9 @@ function Get-LexTweaks {
 
         # ------------------------------------------------------------ DEEP RUNTIME (v0.3)
         @{
-            Id = 'game-priority'; Name = 'Games always launch at High CPU priority'; Category = 'Gaming'; Level = 'Performance'; Reboot = $false
+            Id = 'game-priority'; Name = 'Games always launch at High CPU priority'; Category = 'Gaming'; Level = 'Experimental'; Reboot = $false
             Summary = 'Fortnite, CS2, Apex, CoD, R6, PUBG, Overwatch, Marvel Rivals, Deadlock, Rocket League, Battlefield 6 and more start at High priority.'
-            Notes = 'Uses Windows'' built-in per-program performance options (no injection, nothing anti-cheat sees as tampering). High, not Realtime, so the system stays responsive.'
+            Notes = 'Experimental: no benchmark shows a gain (the foreground game already gets a priority boost), and High priority can starve the game''s own audio/streaming threads in rare cases. Uses Windows'' built-in per-program options (no injection). Riot games are left out (VAN 9002).'
             Registry = {
                 # Riot games (VALORANT, League) are left out on purpose: Riot's VAN 9002 fix says to keep their IFEO keys clean.
                 $games = @('FortniteClient-Win64-Shipping.exe', 'cs2.exe', 'r5apex.exe', 'r5apex_dx12.exe',
@@ -718,9 +735,13 @@ function Get-LexTweaks {
             }
         }
         @{
-            Id = 'svchost-grouping'; Name = 'Fewer service host processes'; Category = 'Background'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Groups Windows services into shared svchost processes instead of one process each. Roughly halves the idle process count. Xbox and Gaming Services stay separate.'
-            Notes = 'Less memory and fewer processes. Uses the per-service method (like AtlasOS) so Xbox, Game Bar and Gaming Services keep their own processes; grouping them can break Game Bar.'
+            Id = 'svchost-grouping'; Name = 'Fewer service host processes (12 GB RAM or less)'; Category = 'Background'; Level = 'Experimental'; Reboot = $true
+            Summary = 'Groups Windows services into shared svchost processes instead of one process each, saving memory on low-RAM PCs. Xbox and Gaming Services stay separate.'
+            Notes = 'Experimental: memory saving only, no FPS gain, and one crashing service then takes its whole group down. winutil limits the same change to 12 GB of RAM or less after Xbox controller and party-invite breakage, so it is skipped above 12 GB.'
+            Condition = {
+                $gb = [Math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+                if ($gb -gt 12) { return "$gb GB of RAM: the memory saving doesn't matter and grouping costs reliability" }
+            }
             Registry = {
                 $out = @()
                 foreach ($k in @(Get-ChildItem -Path 'HKLM:\SYSTEM\CurrentControlSet\Services' -ErrorAction SilentlyContinue)) {
@@ -735,10 +756,10 @@ function Get-LexTweaks {
         }
         @{
             Id = 'devices-off'; Name = 'Unused system devices disabled'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $true
-            Summary = 'Disables the kernel debug network adapter, Remote Desktop device redirector, NDIS virtual network enumerator and the PC speaker.'
-            Notes = 'Fewer drivers loaded and fewer interrupts. Remote Desktop device redirection and some VPNs that use virtual adapters stop working until undone.'
+            Summary = 'Disables the kernel debug network adapter and the PC speaker (system beep).'
+            Notes = 'Two fewer drivers loaded. The Remote Desktop and NDIS virtual-adapter devices are left alone: VPNs and remote tools need them.'
             Apply = {
-                $targets = @('ROOT\KDNIC', 'ROOT\RDPBUS', 'ROOT\NDISVIRTUALBUS', 'ACPI\PNP0800')
+                $targets = @('ROOT\KDNIC', 'ACPI\PNP0800')
                 $disabled = @()
                 foreach ($d in @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue)) {
                     $ids = @($d.HardwareID | ForEach-Object { "$_".ToUpperInvariant() })
@@ -764,10 +785,15 @@ function Get-LexTweaks {
             }
         }
         @{
-            Id = 'timer-service'; Name = 'Timer resolution service (0.507 ms)'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $false
-            Summary = 'A tiny background program that holds the Windows timer at 0.507 ms from boot, for tighter frame pacing and input timing.'
-            Notes = 'Works together with "Global timer resolution requests" (both are in Extreme). Costs a little idle power. Compiled on your PC from source in Tweaks.ps1; about 1 MB of RAM.'
+            Id = 'timer-service'; Name = 'System timer held at 0.507 ms'; Category = 'CPU & GPU'; Level = 'Experimental'; Reboot = $true
+            Summary = 'Makes timer requests system-wide again (as before Windows 10 2004) and runs a tiny program that holds the timer at 0.507 ms from boot.'
+            Notes = 'Experimental: only microbenchmarks (Sleep accuracy 1.5 ms -> 1.0 ms) exist, no game frame-time data, and Microsoft''s Bruce Dawson calls the global setting test-only. Higher idle power. The program is compiled on your PC from source in Tweaks.ps1 (about 1 MB of RAM). Benchmark it with LexTune.'
+            Registry = @(
+                # Without this, Windows 11 applies the program's request to that program only, so games would not benefit.
+                @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\kernel'; Name = 'GlobalTimerResolutionRequests'; Type = 'DWord'; Value = 1 }
+            )
             Condition = {
+                if ([Environment]::OSVersion.Version.Build -lt 22000) { return 'only for Windows 11' }
                 $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
                 $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
                 if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
@@ -836,15 +862,12 @@ public static class LexTimer {
         }
         @{
             Id = 'tasks-trim'; Name = 'Telemetry and diagnostic scheduled tasks off'; Category = 'Background'; Level = 'Performance'; Reboot = $false
-            Summary = 'Disables the compatibility appraiser, CEIP, feedback, error-report upload and maps tasks that wake the PC up in the background.'
-            Notes = 'These tasks cause the random CPU and disk spikes people notice mid-game. Disk optimization (TRIM) and Windows Update tasks are kept.'
+            Summary = 'Disables the CEIP, feedback, error-report upload, inventory and maps tasks that run in the background.'
+            Notes = 'Less background CPU and disk work. Disk optimization (TRIM), Windows Update and the game-compatibility fix tasks are kept; the upgrade appraiser is a separate Extreme tweak.'
             Apply = {
                 $tasks = @(
-                    '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser',
-                    '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser Exp',
                     '\Microsoft\Windows\Application Experience\ProgramDataUpdater',
                     '\Microsoft\Windows\Application Experience\MareBackup',
-                    '\Microsoft\Windows\Application Experience\PcaPatchDbTask',
                     '\Microsoft\Windows\Customer Experience Improvement Program\Consolidator',
                     '\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip',
                     '\Microsoft\Windows\Autochk\Proxy',
@@ -855,7 +878,6 @@ public static class LexTimer {
                     '\Microsoft\Windows\Maps\MapsUpdateTask',
                     '\Microsoft\Windows\Maps\MapsToastTask',
                     '\Microsoft\Windows\Application Experience\StartupAppTask',
-                    '\Microsoft\Windows\Application Experience\SdbinstMergeDbTask',
                     '\Microsoft\Windows\Flighting\FeatureConfig\UsageDataReporting',
                     '\Microsoft\Windows\Power Efficiency Diagnostics\AnalyzeSystem'
                 )
@@ -874,6 +896,38 @@ public static class LexTimer {
                     }
                 }
                 Write-LexLog "    disabled $($disabled.Count) scheduled task(s)"
+                return @{ Disabled = $disabled }
+            }
+            Revert = {
+                param($data)
+                foreach ($full in @($data.Disabled)) {
+                    if (-not $full) { continue }
+                    $i = $full.LastIndexOf('\')
+                    $path = $full.Substring(0, $i + 1); $name = $full.Substring($i + 1)
+                    if (Get-ScheduledTask -TaskPath $path -TaskName $name -ErrorAction SilentlyContinue) {
+                        Enable-ScheduledTask -TaskPath $path -TaskName $name -ErrorAction Stop | Out-Null
+                    }
+                }
+            }
+        }
+
+        @{
+            Id = 'tasks-appraiser'; Name = 'Upgrade compatibility scan off'; Category = 'Background'; Level = 'Extreme'; Reboot = $false
+            Summary = 'Disables the Microsoft Compatibility Appraiser (CompatTelRunner), the scan known for long bursts of high CPU and disk use.'
+            Notes = 'Windows Update uses this scan before a yearly feature update (e.g. 25H2 -> 26H2): one user''s upgrade was held back for months while it was off. Undo it (or re-enable the two tasks in Task Scheduler) before upgrading Windows.'
+            Apply = {
+                $tasks = @('\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser',
+                           '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser Exp')
+                $disabled = @()
+                foreach ($full in $tasks) {
+                    $i = $full.LastIndexOf('\')
+                    $path = $full.Substring(0, $i + 1); $name = $full.Substring($i + 1)
+                    $t = Get-ScheduledTask -TaskPath $path -TaskName $name -ErrorAction SilentlyContinue
+                    if ($t -and "$($t.State)" -ne 'Disabled') {
+                        try { Disable-ScheduledTask -TaskPath $path -TaskName $name -ErrorAction Stop | Out-Null; $disabled += $full }
+                        catch { Write-LexLog "    could not disable task $name ($($_.Exception.Message))" 'Warn' }
+                    }
+                }
                 return @{ Disabled = $disabled }
             }
             Revert = {
@@ -937,7 +991,7 @@ public static class LexTimer {
         @{
             Id = 'edge-background-off'; Name = 'Edge doesn''t run in the background'; Category = 'Background'; Level = 'Basic'; Reboot = $false
             Summary = 'Stops Edge pre-loading at sign-in and staying open after you close it.'
-            Notes = 'Edge and WebView2 stay installed (the Xbox app and Store need WebView2); this only removes idle Edge processes.'
+            Notes = 'Edge and WebView2 stay installed (the Xbox app and Store need WebView2); this only removes idle Edge processes. Edge will show "Managed by your organization" because these are policies.'
             Registry = @(
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'StartupBoostEnabled'; Type = 'DWord'; Value = 0 }
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; Name = 'BackgroundModeEnabled'; Type = 'DWord'; Value = 0 }
@@ -945,15 +999,17 @@ public static class LexTimer {
         }
         @{
             Id = 'no-p2p-updates'; Name = 'No peer-to-peer update uploads'; Category = 'Background'; Level = 'Basic'; Reboot = $false
-            Summary = 'Stops your PC uploading Windows and Store updates to other PCs on the internet in the background.'
-            Notes = 'Downloads still work normally from Microsoft (mode 0, HTTP only). Mode 100 is avoided on purpose: it breaks Store downloads.'
+            Summary = 'Stops your PC sharing Windows and Store update pieces with other PCs in the background.'
+            Notes = 'Windows already limits sharing to your local network by default; this turns it off completely, so no upload traffic competes with a game. Downloads still work normally from Microsoft (mode 0, HTTP only). Mode 100 is avoided on purpose: it breaks Store downloads.'
             Registry = @( @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'; Name = 'DODownloadMode'; Type = 'DWord'; Value = 0 } )
         }
         @{
             Id = 'maintenance-no-wake'; Name = 'Maintenance can''t wake the PC'; Category = 'Background'; Level = 'Basic'; Reboot = $false
             Summary = 'Windows maintenance no longer wakes the PC or kicks in at random; it still runs (SSD TRIM included).'
-            Notes = 'Automatic maintenance itself is kept on purpose: disabling it stops SSD optimization.'
-            Registry = @( @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Task Scheduler\Maintenance'; Name = 'WakeUp'; Type = 'DWord'; Value = 0 } )
+            Notes = 'Same as unticking "Allow scheduled maintenance to wake up my computer" in Control Panel > Security and Maintenance. Automatic maintenance itself is kept on purpose: disabling it stops SSD optimization.'
+            Registry = @( @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance'; Name = 'WakeUp'; Type = 'DWord'; Value = 0 } )
+            # Older versions wrote the policy value instead; WakeUp=0 there means "use the Control Panel setting", so it did nothing.
+            Legacy = @( @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Task Scheduler\Maintenance'; Name = 'WakeUp' } )
         }
         @{
             Id = 'device-power-saving-off'; Name = 'Devices never power down'; Category = 'Power'; Level = 'Performance'; Reboot = $false
@@ -989,8 +1045,8 @@ public static class LexTimer {
 
         @{
             Id = 'nvidia-profile'; Name = 'NVIDIA driver tuned for low latency'; Category = 'CPU & GPU'; Level = 'Extreme'; Reboot = $false
-            Summary = 'Low Latency Mode On, power "Prefer maximum performance", texture filtering High performance, unlimited shader cache, highest refresh rate.'
-            Notes = 'Applied to the NVIDIA global profile with NVIDIA Profile Inspector in merge mode (your other driver settings are kept); the old profile is backed up for undo. Put nvidiaProfileInspector.exe (3.0.2.1 or newer) in tools\ (on an installed Lex OS, C:\LexOS\tools is admin-only: click Continue when Windows asks). V-Sync is left to the game on purpose: with G-SYNC, NVIDIA recommends V-Sync on + Reflex for the lowest latency.'
+            Summary = 'Low Latency Mode On, unlimited shader cache (fewer shader-compile stutters) and highest refresh rate in the NVIDIA global profile.'
+            Notes = 'Applied to the NVIDIA global profile with NVIDIA Profile Inspector in merge mode (your other driver settings are kept); the old profile is backed up for undo. Put nvidiaProfileInspector.exe (3.0.2.1 or newer) in tools\ (on an installed Lex OS, C:\LexOS\tools is admin-only: click Continue when Windows asks). V-Sync is left to the game on purpose: with G-SYNC, NVIDIA recommends V-Sync on + Reflex for the lowest latency. Power mode stays at the driver default (tests: FPS within noise, much higher idle power) and texture filtering stays at Quality (the speed-up only showed on 2003-era GPUs).'
             Condition = {
                 if (@(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -like '*NVIDIA*' }).Count -eq 0) { return 'no NVIDIA GPU found' }
                 $npi = Join-Path $env:LEXOS_ROOT 'tools\nvidiaProfileInspector.exe'
@@ -1017,12 +1073,9 @@ public static class LexTimer {
 
                 # 2. Lex OS global settings (decimal IDs and values from NPI's CustomSettingNames.xml).
                 $settings = @(
-                    @('Power Management - Mode', 274197361, 1),                  # Prefer maximum performance
-                    @('Maximum Pre-Rendered Frames', 8102046, 1),                # Low Latency Mode = On (Reflex overrides it in-game)
-                    @('Texture Filtering - Quality', 13510289, 20),              # High performance
+                    @('Maximum Pre-Rendered Frames', 8102046, 1),                # Low Latency Mode = On (DX9/DX11; Reflex overrides it in-game)
                     @('Shader Cache - Cache Size', 11306135, 4294967295),        # Unlimited
-                    @('Prefered Refreshrate', 6600001, 1),                       # Highest available
-                    @('CUDA - Force P2 State', 1343646814, 0)                    # No memory downclock under CUDA
+                    @('Prefered Refreshrate', 6600001, 1)                        # Highest available
                 )
                 $xml = New-Object System.Text.StringBuilder
                 [void]$xml.AppendLine('<?xml version="1.0" encoding="utf-16"?>')
@@ -1071,9 +1124,9 @@ public static class LexTimer {
 
         # ------------------------------------------------------------ RESEARCH ROUND 2 (forums)
         @{
-            Id = 'sysmain-off'; Name = 'Superfetch (SysMain) off'; Category = 'Background'; Level = 'Extreme'; Reboot = $true
+            Id = 'sysmain-off'; Name = 'Superfetch (SysMain) off'; Category = 'Background'; Level = 'Experimental'; Reboot = $true
             Summary = 'Stops SysMain preloading apps into memory in the background (only on PCs with 16 GB of RAM or more).'
-            Notes = 'Less background disk and memory churn. Skipped below 16 GB: a test showed app launch going from 3 s to 8.5 s on a low-RAM PC with SysMain off.'
+            Notes = 'Experimental: no FPS change measured on a 16 GB PC, and apps/games load a bit slower the first time. Skipped below 16 GB: a test showed app launch going from 3 s to 8.5 s on a low-RAM PC with SysMain off.'
             Condition = {
                 $gb = [Math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
                 if ($gb -lt 16) { return "only $gb GB of RAM; SysMain helps app launch times on PCs under 16 GB" }
@@ -1081,9 +1134,9 @@ public static class LexTimer {
             Services = @( @{ Name = 'SysMain'; StartupType = 'Disabled' } )
         }
         @{
-            Id = 'dwm-overlay-fix'; Name = 'Fix overlay stutter from Discord and browsers'; Category = 'Gaming'; Level = 'Performance'; Reboot = $true
-            Summary = 'Stops a Windows 11 24H2+ bug where Discord, Edge and other Chromium apps keep switching display modes, causing short freezes and overlay stutter.'
-            Notes = 'A stutter fix, not an FPS boost: keeps multi-plane overlay (MPO) on and only removes the minimum-FPS rule that triggers the mode switching. No effect on anti-cheat, Store or Xbox.'
+            Id = 'dwm-overlay-fix'; Name = 'Overlay stutter fix (Discord and browsers)'; Category = 'Gaming'; Level = 'Experimental'; Reboot = $true
+            Summary = 'For PCs that see short freezes while Discord, Edge or another Chromium app is open beside a game on Windows 11 24H2+.'
+            Notes = 'Experimental symptom fix: an undocumented DWM value that, per community reports, stops low-FPS overlay windows switching display modes. No measurements exist; try it only if you see that stutter, and undo it if you get flicker. Not an FPS boost. No effect on anti-cheat, Store or Xbox.'
             Registry = @( @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm'; Name = 'OverlayMinFPS'; Type = 'DWord'; Value = 0 } )
         }
 
@@ -1139,6 +1192,61 @@ public static class LexTimer {
                 param($data)
                 foreach ($n in @($data.Added)) { if ($n) { Remove-NetQosPolicy -Name $n -Confirm:$false -ErrorAction SilentlyContinue } }
             }
+        }
+
+        # ------------------------------------------------------------ RESEARCH ROUND 3 (registry audit)
+        @{
+            Id = 'audio-ducking-off'; Name = 'Game audio not lowered during voice chat'; Category = 'Gaming'; Level = 'Basic'; Reboot = $false
+            Summary = 'Stops Windows turning game sound down by 80% whenever Discord, party chat or a call opens a voice channel.'
+            Notes = 'Same as Sound settings > Communications > "Do nothing". Footsteps stay at full volume while you talk. Not an FPS tweak.'
+            Registry = @( @{ Path = 'HKCU:\Software\Microsoft\Multimedia\Audio'; Name = 'UserDuckingPreference'; Type = 'DWord'; Value = 3 } )
+        }
+        @{
+            Id = 'sleepstudy-off'; Name = 'Sleep diagnostics logging off'; Category = 'Background'; Level = 'Performance'; Reboot = $false
+            Summary = 'Turns off the SleepStudy diagnostic event log, which records power activity in the background for battery reports.'
+            Notes = 'Only useful on laptops (battery reports); desktops just get fewer background log writes. The same method AtlasOS uses (event log off; its AnalyzeSystem task is handled by "Telemetry and diagnostic scheduled tasks off"). Skipped on laptops.'
+            Condition = {
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: battery reports need it' }
+            }
+            Apply = {
+                $ErrorActionPreference = 'Continue'
+                $log = 'Microsoft-Windows-SleepStudy/Diagnostic'
+                $info = wevtutil gl $log 2>$null | Out-String
+                if ($LASTEXITCODE -ne 0) { Write-LexLog '    SleepStudy log not found on this PC, nothing to do'; return @{ WasEnabled = $false } }
+                $wasEnabled = ($info -match '(?m)^enabled:\s*true')
+                if ($wasEnabled) {
+                    wevtutil sl $log /e:false 2>$null | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw 'wevtutil could not turn the SleepStudy log off' }
+                }
+                return @{ WasEnabled = $wasEnabled }
+            }
+            Revert = {
+                param($data)
+                $ErrorActionPreference = 'Continue'
+                if ($data.WasEnabled) {
+                    wevtutil sl 'Microsoft-Windows-SleepStudy/Diagnostic' /e:true 2>$null | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw 'wevtutil could not turn the SleepStudy log back on' }
+                }
+            }
+        }
+        @{
+            Id = 'wpbt-off'; Name = 'Firmware can''t install vendor apps'; Category = 'Background'; Level = 'Performance'; Reboot = $true
+            Summary = 'Stops the motherboard firmware from making Windows install the vendor''s control-center app (Armoury Crate, GIGABYTE Control Center and similar) at boot.'
+            Notes = 'Blocks the Windows Platform Binary Table, a BIOS feature that runs a vendor installer on every boot and re-adds background apps you removed. Also a security plus. Also turn the matching option off in BIOS (GIGABYTE: Settings > IO Ports > Gigabyte Utilities Downloader). Vendor apps you install yourself still work.'
+            Registry = @( @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'; Name = 'DisableWpbtExecution'; Type = 'DWord'; Value = 1 } )
+        }
+        @{
+            Id = 'appcompat-lean'; Name = 'Compatibility assistant and inventory off'; Category = 'Background'; Level = 'Performance'; Reboot = $false
+            Summary = 'Turns off the Program Compatibility Assistant pop-ups, the app inventory collector and app telemetry.'
+            Notes = 'Fewer background scans of installed programs. The compatibility engine itself stays on, so old games and installers still get their built-in fixes.'
+            Registry = @(
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisablePCA'; Type = 'DWord'; Value = 1 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisableInventory'; Type = 'DWord'; Value = 1 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'AITEnable'; Type = 'DWord'; Value = 0 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisableUAR'; Type = 'DWord'; Value = 1 }
+            )
         }
     )
 }

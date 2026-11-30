@@ -283,7 +283,13 @@ function Undo-LexTweak {
 
     # Only restore values this tweak is allowed to touch. Checked first, so a failure changes nothing.
     $allowed = @{}
-    try { foreach ($p in (Get-LexTweakRegistryPlan -Tweak $Tweak)) { $allowed["$($p.Path)|$($p.Name)"] = $true } }
+    try {
+        foreach ($p in (Get-LexTweakRegistryPlan -Tweak $Tweak)) { $allowed["$($p.Path)|$($p.Name)"] = $true }
+        # Values an older Lex OS version of this tweak wrote (since removed from it) can still be put back.
+        if ($Tweak.ContainsKey('Legacy') -and $Tweak.Legacy) {
+            foreach ($l in @($Tweak.Legacy)) { if ($l) { $allowed["$($l.Path)|$($l.Name)"] = $true } }
+        }
+    }
     catch {
         # Can't verify which values belong to this tweak right now: keep the record so undo can be retried.
         Write-LexLog "${name}: could not check this PC ($($_.Exception.Message)); nothing was undone. Try again later." 'Error'

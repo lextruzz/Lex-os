@@ -1,0 +1,83 @@
+H-sources.txt  -  Research pass H (hardware playbook: 9850X3D / B850M GAMING X WIFI6E / RTX 5080 SOLID CORE OC / v-color XFinity)
+Date: 2026-11-30. Tag [H#] is used in H-hardware.md.
+"OPENED" = content actually retrieved and read (WebFetch or curl+text extraction). Status notes say what was usable.
+
+=== OPENED (57) ===
+GIGABYTE (official)
+[H1]  https://download.gigabyte.com/FileList/Manual/mb_manual_b850m-gx-wf6e-ds3h_1004_e.pdf  - B850M GAMING X WIFI6E / B850M DS3H user manual rev 1004 (PDF, created 2025-03-10). Specs, Q-Flash/Q-Flash Plus, F12/End keys, "Settings\IO Ports\..." path; BIOS chapter defers to gigabyte.com/WebPage/1081/amd800-bios.html
+[H2]  https://download.gigabyte.com/FileList/Manual/mb_manual_amd600series-bios_e_261019.pdf  - GIGABYTE "BIOS Setup (AMD X670/B650 Series)" 25 pp, PDF dated 2026-10-19. Full AM5 menu tree (Tweaker/Settings/Boot/Smart Fan 6). Sibling-platform source.
+[H3]  https://download.gigabyte.com/FileList/Manual/mb_manual_x870e-aorus-xtreme-x3d-ai-top_101_e.pdf  - 2026 X870E manual; confirms 800-series manuals also defer BIOS detail to WebPage/1081 (no menu data)
+[H4]  https://download.gigabyte.com/FileList/Manual/mb_manual_x870-eagle-wf7-gaming-wf6_1004_e.pdf  - same (no BIOS menu data)
+BIOS release lists (third-party mirrors of GIGABYTE's list)
+[H5]  https://flashmyboard.com/mb/Gigabyte_B850M_Gaming_X_Wifi6E_(rev._1.1)  - F1..F11e, F11e = AGESA 1.3.0.1d, 2026-10-19
+[H6]  https://flashmyboard.com/mb/Gigabyte_B850M_GAMING_X_WIFI6E_(rev._1.0)  - same list for rev 1.0; F3a/F3b labelled beta
+[H7]  https://station-drivers.com/index.php/en/bios-news/13-gigabyte-bios-drivers/369-amd-b850-am5/4502-b850-gaming-x-wifi6e  - sibling ATX B850 GAMING X WIFI6E full dated list F2e..F11e with release-note text
+AGESA / 9850X3D BIOS
+[H8]  https://www.pcgameshardware.de/Mainboard-Hardware-154107/News/Neue-AGESA-Firmware-von-Asus-1489006/  - ComboAM5PI 1.2.7.1 (Dec 2025) tied to 9850X3D
+[H9]  https://www.gdm.or.jp/pressrelease/2026/0130/621318  - GIGABYTE 9850X3D BIOS press release copy: AGESA 1.2.8.0, X3D Turbo Mode 2
+[H10] https://pcper.com/2024/11/gigabyte-adds-x3d-turbo-mode-to-their-am5-motherboards/  - X3D Turbo Mode gen 1
+[H11] https://www.pcgameshardware.de/CPU-CPU-154106/News/Ryzen-7-9800X3D-mit-X3D-Turbo-Mode-1458661/  - Turbo Mode = SMT off etc.; AMD equivalent in "AMD Overclocking" menu (AGESA 1.2.0.2+)
+[H12] https://lanoc.org/review/motherboards/gigabyte-x870-aorus-elite-wifi7?start=3  - GIGABYTE 800 BIOS: Tweaker consolidates OC; AMD CBS under Settings
+[H13] https://www.funkykit.com/reviews/motherboards/gigabyte-b850-aorus-elite-wifi7-motherboard-review/4/  - little menu data
+[H14] https://www.pcgamer.com/hardware/motherboards/gigabyte-unveils-its-second-generation-of-x3d-turbo-mode-for-squeezing-up-to-15-percent-more-performance-from-ryzen-x3d-cpus  - opened, body not delivered (headline only)
+[H15] https://www.tomshardware.com/pc-components/motherboards/gigabyte-b850-aorus-elite-wifi-7-review/2  - opened, body not delivered
+RAM
+[H16] https://v-color.net/search?q=TMXFL1660830  - v-color site search (lists Manta XFinity product URLs)
+[H17] https://v-color.net/products/ddr5-manta-xfinity-rgb-gaming-memory-copy  - OFFICIAL Manta XFinity RGB page: SKUs TMXFL1660830KWK/WWK, CL30-38-38-76 1.35 V, SK hynix ICs + PMIC, 133x43x7.7 mm
+[H18] https://vishalperipherals.com/collections/ddr5-ram/products/v-color-manta-xfinity-rgb-64gb-ddr5-6000mhz-gaming-memory-32gb-x2-cl30-intel-xmp-amd-expo-white  - 64 GB sibling SKU TMXFL3260830WWK CL30-38-38-76 1.35 V
+[H19] https://www.overclockers.co.uk/MEM-VCR-07233.html  - XFinity+ CL28 sibling (title only usable)
+GPU
+[H20] https://www.zotac.com/download/mediadrivers/External/GraphicsCard/5080/Brochure/ZT-B50800J2-10A-brochure.pdf  - OFFICIAL ZOTAC brochure RTX 5080 SOLID CORE OC
+[H21] https://gamersnexus.net/gpus/zotac-rtx-5080-solid-overclocking-thermals-noise-gaming-vs-founders-edition-review  - review of the different SOLID OC (dual VBIOS, 360 W)
+[H22] https://splintersfury.github.io/KernelSight/case-studies/CVE-2019-16098  - RTCore64.sys (MSI Afterburner) on Microsoft vulnerable-driver blocklist
+Riot / Vanguard (official, support.riotgames.com; old support-valorant URLs 301 here)
+[H23] https://support.riotgames.com/valorant/support-tools/troubleshooting-the-van-9001-van-9003-or-van-9090-error-on-windows-11-valorant  - index (2026-05-22)
+[H24] https://support.riotgames.com/riot/client/error-van-9001  (2026-02-04)
+[H25] https://support.riotgames.com/riot/client/error-van-9002  (2026-02-03)
+[H26] https://support.riotgames.com/riot/client/error-van-9003  (2026-05-11)
+[H27] https://support.riotgames.com/riot/client/error-van-9004  (2026-07-16)
+[H28] https://support.riotgames.com/riot/client/error-van-9005  (2026-01-15)
+[H29] https://support.riotgames.com/riot/client/error-van-9006  (2026-07-17)
+[H30] https://support.riotgames.com/riot/penalties/error-van-restriction  (2026-05-29)
+[H31] https://support.riotgames.com/riot/penalties/error-van-restriction-5  (2026-03-13)
+[H32] https://support.riotgames.com/riot/performance/error-van-1067  (2026-07-17)
+[H33] https://support.riotgames.com/riot/performance/error-van-57  (2026-07-08)
+[H34] https://support.riotgames.com/riot/support-tools/vanguard-pre-check  (2026-06-24)
+[H35] https://support.riotgames.com/riot/support-tools/enabling-iommu  (2026-06-24) - includes "Gigabyte: Settings > Miscellaneous > IOMMU > Enabled"
+[H36] https://support.riotgames.com/riot/support-tools/enabling-memory-integrity  (2026-06-24)
+[H37] https://support.riotgames.com/riot/client/secure-boot-guide  (2026-05-30)
+[H38] https://support.riotgames.com/riot/client/tpm-20-guide  (2026-05-14) - includes "Gigabyte: Settings > Miscellaneous > AMD CPU fTPM > Enabled"
+[H39] https://support.riotgames.com/riot/client/error-van-9101  (2026-07-20)
+[H40] https://support.riotgames.com/en-us/riot/performance/error-van-incompatible-software  (2026-01-27)
+[H41] https://support.riotgames.com/en-us/riot/performance/what-is-vanguard  (2026-06-02)
+[H42] https://support.riotgames.com/valorant/support-tools/minimum-recommended-pc-specs  (2026-05-21)
+[H43] https://finalboss.io/valorant-s-anti-cheat-finally-chills-out-but  - 25H2 is for Pre-Check only (2026-06-25)
+Microsoft (official)
+[H44] https://learn.microsoft.com/en-us/windows/whats-new/ltsc/overview  (2026-07-14)
+[H45] https://learn.microsoft.com/windows/iot/iot-enterprise/whats-new/windows-11-iot-enterprise-ltsc-2024  (2026-02-26)
+[H46] https://learn.microsoft.com/en-us/windows/whats-new/ltsc/whats-new-windows-11-2024  (2026-07-15)
+[H47] https://learn.microsoft.com/en-us/windows/deployment/update/waas-configure-wufb
+[H48] https://support.microsoft.com/help/5121794  - 26H2 enablement package (24H2/25H2/26H2 share identical system files)
+[H49] https://techcommunity.microsoft.com/blog/windows-itpro-blog/an-it-pro’s-guide-to-windows-11-version-26h2/4559760  - 26H2 GA (post 2026-09-29), eKB
+AMD (official; WebFetch got 503, curl worked)
+[H50] https://www.amd.com/en/resources/support-articles/release-notes/RN-RYZEN-CHIPSET-8-09-28-1124.html  - chipset 8.09.28.1124 component table
+[H51] https://www.amd.com/en/resources/support-articles/release-notes/RN-RYZEN-CHIPSET-8-07-16-1035.html
+[H52] https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-7-9850x3d.html  - 9850X3D spec page
+[H53] https://www.edtittel.com/blog/new-amd-chipset-drivers-arrive-cleanly-8-09-28-1124.html  - 8.09.28.1124 released 2026-10-21
+[H54] https://changelog.gg/drivers/amd-ryzen-chipset-driver  - chipset version history 2026
+CPU tuning
+[H55] https://skatterbencher.com/2026/01/28/skatterbencher-97-ryzen-7-9850x3d-overclocked-to-5860-mhz/  - 9850X3D OC features, CO -25, FCLK 2167, temps
+[H56] https://www.pcgameshardware.de/Ryzen-7-9850X3D-CPU-281833/Specials/Tuning-RAM-Benchmark-Vergleich-Takt-1521384/  - PCGH-Plus paywall; intro only (no data used)
+AMD CBS menu reference (other vendor, same AGESA CBS code)
+[H57] https://dlcdnets.asus.com/pub/ASUS/mb/13MANUAL/E25269_AMD_800_Series_BIOS_manual_EM_WEB.pdf  - ASUS AMD 800 BIOS manual: AMD CBS tree (CPU/DF/UMC/NBIO/SMU Common Options)
+
+=== ATTEMPTED, BLOCKED OR EMPTY (not counted) ===
+gigabyte.com (ALL paths 403 to WebFetch and curl): /Motherboard/B850M-GAMING-X-WIFI6E-rev-11/support, /us/.../rev-11/support, /WebPage/1081/amd800-bios.html, /FileUpload/Global/WebPage/954/images/B550_A520 BIOS_e_Web.pdf and 1081 guesses
+download.gigabyte.com: mb_manual_amd800-bios_e.pdf / _e_0822.pdf / _j / _k (404 after 302; removed); mb_manual_b850-eagle-wf6e-gaming-wf6_1003_e.pdf (empty); many guessed X870/B650 manual names (302 -> not found)
+web.archive.org (blocked by session policy; not retried) ; archive.org/wayback/available (429)
+manuals.plus (403) ; tweaktown.com X3D Turbo article (403) ; vortez.net (403) ; noticias3d.com (503)
+pccasegear.com (403) ; newegg.ca / neweggbusiness.com (403) ; v-color.net/products/manta-xfinity-rgb-ddr5-amd-expo (404)
+zotac.com product page and /files/download/graphics_cards (403)
+techpowerup.com forum thread 317035 (403) ; msi.com 9850X3D CO blog (403) ; hothardware 9850X3D review (403) ; corsair.com Gigabyte BIOS how-to (403)
+amd.com via WebFetch (503) - re-fetched successfully with curl ([H50]-[H52])
+Search-snippet-only facts (never sole basis; labelled "(snippet)" in H-hardware.md): GIGABYTE AM5 page "rename to gigabyte.bin"; GIGABYTE X3D Turbo Mode 2.0 article "exclusive to GIGABYTE X3D-series motherboards"; TPU X870 AORUS ELITE review "PBO in Tweaker and Settings"; TPU forum title "Low Latency Support / XMP/EXPO High Bandwidth Support"; MSI 9850X3D CO -20/-30 temps; HotHardware 9850X3D temps; ZOTAC download list FireStorm_V5.0.0.015E; PT-SWARM Afterburner 4.6.6 Beta 3 RTCore64 advisory; Newegg MPNs ZT-B50800J-10P / ZT-B50800J2-10P.
