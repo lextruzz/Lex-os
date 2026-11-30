@@ -1,0 +1,85 @@
+OS-teardown sources (round 4). Date: 2026-11-30.
+Key: [read] = file or page opened and read in full or in large part; [clone] = public git repo cloned and its config files read;
+[dl] = file downloaded into scratchpad/round4/dl/<folder> and its text config read (nothing executed); [partial] = page opened, body truncated or JS-only;
+[snippet] = search-result text only (not opened). Numbers in OS-teardown.md like [S12] refer to this list.
+
+Gaming OS sources: configuration and docs
+[S1]  [clone] https://github.com/HickerDicker/SapphireOS  (src/Modules/Script.bat, src/PreInstall/PreinstallScript.bat, disable-process-mitigations.bat, src/Regs/SapphireOS.reg, SapphireOS.pow parsed, PostInstall/*, NIP/Settings.nip; git history incl. deleted src/PostScript/25H2/Script.bat at commit 9c5a929)
+[S2]  [clone] https://github.com/HickerDicker/SapphireOS-Playbook  (playbook.conf, Configuration/SapphireOS/tweaks/commands.yml, Executables/powerplan.bat, svchost.ps1, filters.bat)
+[S3]  [clone] https://github.com/HickerDicker/SapphireOS-Postinstaller  (Form1.cs: same actions as the batch scripts, ported to C#)
+[S4]  [clone] https://github.com/Raymond-Kenny/FoxOS-v3  ("FoxOS v3.bat", the FoxOS W11 post-install script by CatGamerOP, 2024)
+[S5]  [read]  https://docs.google.com/document/d/1d2pkrOhoqkvWGceQyF1jOZgYI4pudwDspdR-lGTCfac  (FoxOS Post Installation Guide by CatGamerOP; exported as text)
+[S6]  [clone] https://github.com/custom-win/FoxOS-Archive  (release dates only: v1 2023-01-11 ... v6)
+[S7]  [clone] https://github.com/HerXayah/FoxOS-is-trash  (community/moderation complaint, no technical content)
+[S8]  [snippet] https://archive.org/details/foxos-23h2-v6.2.2 and https://archive.org/details/foxos-23h2-v4.4.2  (ISO listings: v6 = Win11 Pro 23H2 22631.5116; NOT downloaded: modified Windows ISO)
+[S9]  [read]  https://kernelos.org/
+[S10] [read]  https://kernelos.org/changelogs/
+[S11] [read]  https://kernelos.org/docs/en/faq/general-faq/kernelos-versions/
+[S12] [read]  https://kernelos.org/docs/en/faq/general-faq/faceit-support/
+[S13] [read]  https://kernelos.org/docs/en/faq/install-faq/removed-features/
+[S14] [read]  https://kernelos.org/docs/en/faq/general-faq/valorant-fix/
+[S15] [read]  https://kernelos.org/toolbox/
+[S16] [read]  https://kernelos.org/docs/en/post-install/krnlgame/krnlgame_info/
+[S17] [read]  https://kernelos.org/docs/en/post-install/tweaking/introduction/
+[S18] [read]  https://kernelos.org/docs/en/post-install/tweaking/registry_tweaks/tweaking_registry/
+[S19] [read]  https://kernelos.org/docs/en/post-install/tweaking/registry_tweaks/tweaking_win32/
+[S20] [read]  https://kernelos.org/docs/en/post-install/tweaking/network/tweaking_network/
+[S21] [read]  https://kernelos.org/docs/en/post-install/tweaking/nvidia/tweaking_nvidia/
+[S22] [read]  https://kernelos.org/docs/en/post-install/krnlgame/frame_latency/
+[S23] [read]  https://fsosx.com/  (FrameSync Labs FSOS-X page: download box, "playbook viewable with password malte")
+[S24] [dl]    https://fsosx.com/FSOS-XR11H2.apbx  (436,280,934 bytes; SHA-256 75d0e6a716f722d452d7ed9b9d403c9b9ef20207f35a84ada4213e043fc62741 = the value published on the page; 7z/AES, password malte; read Configuration/Tasks/phase1..7, playbook.conf, Executables/*.ps1, power-amd.pow parsed)
+[S25] [snippet] https://archive.org/details/framesync-os  ("discontinued, no longer does iso releases, switched to AME playbook releases"; ISOs based on 24H2)
+[S26] [snippet] https://framesynclabs.com/
+[S27] [read]  https://xilly.net/
+[S28] [read]  https://xilly.net/xillyos  (XillyOS: paid, session-only install, not a public download)
+[S29] [read]  https://exmtweaks.com/en-us/free-tweaks/exm-os
+[S30] [read]  https://support.exmtweaks.com/en/exm-vs-competitors
+[S31] [partial] https://hegxib.me/blog/whats-inside-a-commercial-windows-optimizer-exm-tweaks-deep-dive  (JS-rendered; article body not retrievable)
+[S32] [clone] https://github.com/imribiy/xos-playbook  (XOS V0.819: Configuration/custom.yml, Executables/ApplyPowerPlan.bat, laptop-desktop.bat, network.bat, playbook.conf)
+[S33] [clone] https://github.com/Atlas-OS/Atlas  (docs/power-saving-policy.md, docs/catalog/tweaks.md, docs/catalog/toggles.md, git log)
+[S34] [clone] https://github.com/meetrevision/playbook  (FINALIZE.cmd, final.yml, registry/misc/fixes.yml, win32ps.yml, git log)
+[S35] [clone] https://github.com/UltraOS-Project/playbook  (tweaks/performance/extras.yml, system.yml, power.yml, security/vbs.yml)
+[S36] [clone] https://github.com/q777k-offical/DomainOS  (README.md incl. Win32PrioritySeparation A/B note; toolbox/src/DomainScheduler.Lib/IrqAuto.cs RawMouseThrottleDuration removal)
+[S37] [clone] https://github.com/ChamberTechFPS/Chamber-Playbook  (CHANGELOG.md removals, docs/BENCHMARKING.md, Configuration/Tasks/4-registry.yml, 7-security.yml)
+[S38] [clone] https://github.com/AtmosphereTeam/AtmosphereOS  (grep only: PageCombining, Win32PS, power plan values)
+[S39] [read]  https://raw.githubusercontent.com/Goku-py/NEXTRIX/HEAD/research/sources/r3-sapphire-vain.md  (third-party read-only review of SapphireOS; issue #10 trojan claim unverified)
+[S40] [snippet] https://www.youtube.com/watch?v=WnCLyMHo694  (G-Lite Playbook, Russian-language video; no repo or release found; page blocked to scripted fetch)
+[S41] [snippet] https://iboysoft.com/howto/ghost-spectre-windows-11.html , https://www.digitbin.com/install-ghost-spectre-windows-11-superlite/  (Ghost Spectre: closed ISO, Defender/no-Defender variants; no public config)
+[S42] [snippet] https://github.com/zykmm/meridian-26h2 , https://github.com/Goku-py/GGOS , https://github.com/osama5alifa/AtomPlaybook , https://github.com/flashhez/Vain-Playbook  (other 2026 AME playbooks; not analysed)
+
+Microsoft and anti-cheat
+[S43] [read]  https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity  (MBEC/GMET = AvailableSecurityProperties 7; "older processors rely on ... Restricted User Mode ... bigger impact on performance")
+[S44] [read]  https://techcommunity.microsoft.com/blog/windows-itpro-blog/expanding-memory-integrity-protection-across-windows-devices/4551984  (Oct 2026 auto-enable of memory integrity on eligible devices; explicit off is respected)
+[S45] [read]  https://learn.microsoft.com/en-us/powershell/module/mmagent/disable-mmagent
+[S46] [snippet] https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/options-for-perf-state-engine-idlepromotethreshold , .../options-for-perf-state-engine-idledemotethreshold  (IDLEPROMOTE/IDLEDEMOTE aliases, hidden, 0-100%)
+[S47] [snippet] https://learn.microsoft.com/en-us/windows/win32/inputdev/using-raw-input
+[S48] [snippet] https://support.riotgames.com/en-us/riot/performance/vanguard-security-requirements , https://support.riotgames.com/riot/support-tools/enabling-iommu , https://support.riotgames.com/riot/penalties/error-van-restriction-5  (HVCI for some accounts; IOMMU checked in BIOS; "Kernel DMA Protection requirements are not Vanguard requirements"; NX off causes VAN RESTRICTION)
+[S49] [snippet] https://support.faceit.com/hc/en-us/articles/23117181142556  ("We require VBS to support IOMMU reliably"; TPM/Secure Boot measured)
+
+Measurements and reporting
+[S50] [read]  https://www.xda-developers.com/my-games-were-losing-frames-to-a-hidden-windows-security-feature-and-i-only-found-it-by-accident/  (R5 7600X + 4070 Ti Super, Memory Integrity on/off)
+[S51] [partial] https://www.tomshardware.com/news/windows-vbs-harms-performance-rtx-4090  (headline + search snippet: avg ~10%, 1% lows up to 15%)
+[S52] [read]  https://www.thefpsreview.com/2023/07/14/windows-11-update-reduces-game-stutter-with-high-report-rate-mice/  (Microsoft: "throttling and coalescing background raw mouse listeners and capping their message rate")
+[S53] [partial] https://www.windowscentral.com/gaming/pc-gaming/the-latest-windows-11-cumulative-update-has-a-hidden-change-beneficial-for-gamers
+[S54] [snippet] https://hothardware.com/news/win11-update-fixes-game-stutters , https://www.pcgamer.com/julys-windows-11-update-could-be-the-solution-to-your-game-stuttering-woes
+[S55] [snippet] https://www.tiktok.com/@qwiktwik.com/video/7680667318640282900  (RawMouseThrottleDuration=20: MouseTester background interval 7-8 ms -> 19-21 ms)
+[S56] [snippet] https://github.com/randomdukfuk/Tun-er-Up  (RawMouseThrottleDuration default 8, min 0x3, max 0x14; unofficial)
+[S57] [snippet] https://x.com/ThourCS2/status/1948700373125828953  (CS2 disabledynamictick: avg 825.4 vs 831, 1% low 307.9 vs 310.6)
+[S58] [snippet] https://timerresolution.com/  (vendor claim "20-30% better 1%/0.1% lows" from dynamic tick off, no data)
+[S59] [snippet] https://www.tweaktown.com/guides/11644/i-turned-off-memory-compression-on-my-pc-and-the-numbers-told-a-different-story/index.html  (one laptop; no frametime data in snippet)
+[S60] [snippet] https://www.xda-developers.com/tried-kinder-windows-experience-atlasos-how-should-be/ , https://github.com/orgs/Atlas-OS/discussions/1699  (no independent 1% low data for Atlas/Revi)
+
+Lex OS files read (local)
+[L1] /home/user/Lex-os/docs/research/round3/SYNEZ-DATA-ANALYSIS.md and synez-capframex-analysis.jsonl (re-tabulated per game)
+[L2] /home/user/Lex-os/src/Tweaks.ps1
+[L3] /home/user/Lex-os/src/Compat.ps1
+[L4] /home/user/Lex-os/builder/Build-LexISO.ps1
+[L5] /home/user/Lex-os/docs/REGISTRY-AUDIT.md, docs/research/round3/D-audit.md, F-github-fps.md, 1-gaming-os-playbooks.md, 5-latency-evidence-bios.md (grep), round2/A-latency.md (grep)
+
+Not obtained (and why)
+- FoxOS 25H2 (the build SYNEZ tested, Win11 Pro 26200): Discord-only; the only public copies are modified Windows ISOs on archive.org, which were not downloaded.
+- XillyOS: sold as a live install session; no public image or config.
+- KernelOS ISO: Discord/VIP distribution; only its public docs and changelog were used.
+- EXM OS: Discord-only; EXM Tweaks is a closed commercial app; the one reverse-engineering article is JS-only.
+- G-Lite playbook: only a YouTube video; no GitHub repo or .apbx release found by GitHub search.
+- Ghost Spectre: closed ISOs; no public config or changelog found.

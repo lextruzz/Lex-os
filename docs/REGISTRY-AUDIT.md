@@ -17,6 +17,9 @@ source are in [research/round3](research/round3):
 | `H-hardware.md` | 9850X3D + B850M GAMING X WIFI6E BIOS, RAM kit, edition choice (57 sources) |
 | `I-drivers-runtimes.md` | Drivers, VC++/DirectX/.NET, NVIDIA silent install, India locale (45 sources) |
 | `SYNEZ-DATA-ANALYSIS.md` | Frame-by-frame analysis of SYNEZ's own published CapFrameX files (10 OSes, 4 games): his runs had a GPU overclock, a CPU base-clock overclock and a newer driver |
+| `OS-teardown.md` | What 10+ gaming OSes (Sapphire, Fox, FrameSync, Kernel, Atlas, Revi, XOS, Chamber, DomainOS...) change, and what they later took back |
+| `AC-audit.md` | Riot Vanguard + FACEIT 2026 requirements, checked against every Lex OS setting (75 sources) |
+| `DEEP-forums.md` | Round 4: tuning forums and non-English communities, measured gains for this PC (105 sources) |
 | `SKILL-SWEEP.md` | Claude skills/MCP servers for PC optimization: what's worth adopting, what's unsafe (150 sources) |
 | `F-github-fps.md` | GitHub sweep for FPS methods not yet covered, with measurements (44 sources) |
 

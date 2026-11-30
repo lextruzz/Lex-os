@@ -48,7 +48,8 @@ function Get-LexCompatibility {
     foreach ($el in @('useplatformclock', 'useplatformtick', 'disabledynamictick')) {
         if ($bcd -match "(?m)^$el\s+Yes") { Add-Row 'Performance' "Boot timer: $el" 'WARN' "Set by a tweak tool. Remove it: bcdedit /deletevalue $el (then restart)." }
     }
-    if ($bcd -match '(?m)^tscsyncpolicy\s') { Add-Row 'Performance' 'Boot timer: tscsyncpolicy' 'WARN' 'Set by a tweak tool. Remove it: bcdedit /deletevalue tscsyncpolicy (then restart).' }
+    # tscsyncpolicy Enhanced is the Windows default; Legacy is what tweak packs set (and makes mouse polling worse).
+    if ($bcd -match '(?m)^tscsyncpolicy\s+Legacy') { Add-Row 'Performance' 'Boot timer: tscsyncpolicy' 'WARN' 'Set to Legacy by a tweak tool. Remove it: bcdedit /deletevalue tscsyncpolicy (then restart).' }
     # Boot settings that stop VBS or break boot attestation (Vanguard / FACEIT)
     if ($bcd -match '(?m)^vsmlaunchtype\s+Off') { Add-Row 'Anti-cheat' 'VBS launch' 'FAIL' 'Turned off at boot (vsmlaunchtype Off). Fix: bcdedit /deletevalue vsmlaunchtype, or menu 7 > F.' }
     if ($bcd -match '(?m)^hypervisoriommupolicy\s+disable') { Add-Row 'Anti-cheat' 'Hypervisor IOMMU' 'WARN' 'IOMMU not used by the hypervisor. Fix: bcdedit /deletevalue hypervisoriommupolicy, or menu 7 > F.' }
@@ -200,6 +201,29 @@ function Get-LexCompatibility {
             }
         } catch { }
     }
+    # Leftovers from other "gaming OS" installs and tweak packs that break games, anti-cheat or Windows
+    # (from those projects' own changelogs; docs/research/round3/OS-teardown.md).
+    $ciCfg = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Config' -ErrorAction SilentlyContinue
+    if ($ciCfg -and ($ciCfg.PSObject.Properties.Name -contains 'VulnerableDriverBlocklistEnable') -and $ciCfg.VulnerableDriverBlocklistEnable -eq 0) {
+        Add-Row 'Anti-cheat' 'Vulnerable driver blocklist' 'WARN' 'Turned off by a tweak tool (it broke The Finals for one gaming OS). Turn it back on: Windows Security > Device security > Core isolation.'
+    }
+    $cpuMaker = "$((Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1).Manufacturer)"
+    $mc = if ($cpuMaker -match 'AMD') { 'mcupdate_AuthenticAMD.dll' } else { 'mcupdate_GenuineIntel.dll' }
+    if (-not (Test-Path (Join-Path $env:WINDIR "System32\$mc"))) {
+        Add-Row 'Anti-cheat' 'CPU microcode updates' 'WARN' "$mc is missing (removed by a debloat tool): Windows no longer loads CPU security fixes, and anti-cheats ask for an unmodified Windows. Run: sfc /scannow."
+    }
+    $timerDevs = @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object {
+        $ids = @($_.HardwareID | ForEach-Object { "$_".ToUpperInvariant() })
+        ($ids -contains 'ACPI\PNP0103' -or $ids -contains 'ACPI\PNP0100' -or $ids -contains 'ACPI\PNP0000' -or "$($_.FriendlyName)" -match 'AMD PSP') -and "$($_.Status)" -eq 'Error' -and "$($_.Problem)" -match 'DISABLED|22'
+    } | ForEach-Object { $_.FriendlyName })
+    if ($timerDevs.Count -gt 0) { Add-Row 'Performance' 'Core system devices disabled' 'WARN' (($timerDevs -join ', ') + ': disabled by a tweak tool. Re-enable in Device Manager (System devices); fTPM needs AMD PSP.') }
+    $sysIfeo = @()
+    foreach ($sp in @('csrss.exe', 'lsass.exe', 'sihost.exe', 'RuntimeBroker.exe', 'fontdrvhost.exe', 'sppsvc.exe', 'dwm.exe', 'svchost.exe')) {
+        if (Test-Path -LiteralPath "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$sp\PerfOptions") { $sysIfeo += $sp }
+    }
+    if ($sysIfeo.Count -gt 0) { Add-Row 'Performance' 'System process priority overrides' 'WARN' (($sysIfeo -join ', ') + ' have forced priorities from a tweak tool. Delete their PerfOptions keys under Image File Execution Options.') }
+    if ((Get-SvcStart 'wuauserv') -eq 4) { Add-Row 'Store/Xbox' 'Windows Update' 'WARN' 'Disabled (Lex OS Overkill does this on purpose). Store downloads, Defender updates and Riot/FACEIT security-update checks stop: menu 9 or undo.' }
+
     # GPU interrupt pin silently reset by a GPU driver reinstall
     $lexState = Join-Path $env:ProgramData 'LexOS\state.json'
     if (Test-Path $lexState) {
