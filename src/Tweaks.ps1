@@ -1257,5 +1257,82 @@ public static class LexTimer {
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppCompat'; Name = 'DisableUAR'; Type = 'DWord'; Value = 1 }
             )
         }
+
+        # ------------------------------------------------------------ OVERKILL (only Valorant + Fortnite are kept working)
+        # Level 'Overkill' = the Overkill preset only (menu O). On top of Max it switches off whole Windows subsystems
+        # nobody gaming-only needs. Valorant (Vanguard) and Fortnite (Easy Anti-Cheat) keep working: Secure Boot, TPM,
+        # Exploit Protection, code signing, the vgc/vgk and EasyAntiCheat services and CryptSvc are never touched.
+        # Breaks: Windows Update, Microsoft Store, Xbox app and Game Pass, Defender, troubleshooters, error reports.
+        # Honest note: these remove background work (fewer processes, no update or scan spikes mid-game); the measured
+        # FPS gains of the whole preset come mostly from Max (Memory Integrity / hypervisor off), not from these.
+        @{
+            Id = 'updates-off'; Name = 'Windows Update off'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
+            Summary = 'Stops Windows Update and update delivery entirely: no downloads, installs or restarts in the background.'
+            Notes = 'Overkill: no security updates either. Store downloads and Defender definition updates stop too. Valorant and Fortnite update through their own launchers and keep working. Undo before installing a Windows update.'
+            Registry = @(
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'; Name = 'NoAutoUpdate'; Type = 'DWord'; Value = 1 }
+            )
+            Services = @(
+                @{ Name = 'wuauserv'; StartupType = 'Disabled' }
+                @{ Name = 'UsoSvc'; StartupType = 'Disabled' }
+                @{ Name = 'DoSvc'; StartupType = 'Disabled' }
+                @{ Name = 'WaaSMedicSvc'; StartupType = 'Disabled' }   # protected on most builds: skipped if Windows refuses
+            )
+        }
+        @{
+            Id = 'store-xbox-off'; Name = 'Microsoft Store and Xbox services off'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
+            Summary = 'Disables Xbox Live, Game Pass, Gaming Services and Store install/licensing services.'
+            Notes = 'Overkill: the Store, Xbox app, Game Pass games and Xbox party chat stop working. Xbox controllers keep working (XboxGipSvc is left alone). Menu 9 or undo brings them back.'
+            Services = @(
+                @{ Name = 'XblAuthManager'; StartupType = 'Disabled' }
+                @{ Name = 'XblGameSave'; StartupType = 'Disabled' }
+                @{ Name = 'XboxNetApiSvc'; StartupType = 'Disabled' }
+                @{ Name = 'GamingServices'; StartupType = 'Disabled' }
+                @{ Name = 'GamingServicesNet'; StartupType = 'Disabled' }
+                @{ Name = 'InstallService'; StartupType = 'Disabled' }
+                @{ Name = 'LicenseManager'; StartupType = 'Disabled' }
+            )
+        }
+        @{
+            Id = 'defender-off-full'; Name = 'Microsoft Defender off completely'; Category = 'Security trade-offs'; Level = 'Overkill'; Reboot = $true; Security = $true
+            Summary = 'Turns Defender off at the policy and service level, and SmartScreen off. No antivirus at all.'
+            Notes = 'Overkill: removes Defender''s background scans and file-open checks. Windows only allows it when Tamper Protection is off (Windows Security > Virus & threat protection > Manage settings). Vanguard and Easy Anti-Cheat do not need Defender. Only install software you trust.'
+            Condition = {
+                if (-not (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue)) { return 'Microsoft Defender is not available' }
+                try { if ((Get-MpComputerStatus).IsTamperProtected) { return 'Tamper Protection is on. Turn it off in Windows Security > Virus & threat protection > Manage settings, then apply again' } }
+                catch { return 'could not read Microsoft Defender status' }
+            }
+            Registry = @(
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection'; Name = 'DisableRealtimeMonitoring'; Type = 'DWord'; Value = 1 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection'; Name = 'DisableBehaviorMonitoring'; Type = 'DWord'; Value = 1 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection'; Name = 'DisableOnAccessProtection'; Type = 'DWord'; Value = 1 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Spynet'; Name = 'SpynetReporting'; Type = 'DWord'; Value = 0 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Spynet'; Name = 'SubmitSamplesConsent'; Type = 'DWord'; Value = 2 }
+                @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'EnableSmartScreen'; Type = 'DWord'; Value = 0 }
+            )
+            Services = @(
+                @{ Name = 'WinDefend'; StartupType = 'Disabled' }   # protected: skipped if Windows refuses
+                @{ Name = 'WdNisSvc'; StartupType = 'Disabled' }
+                @{ Name = 'Sense'; StartupType = 'Disabled' }
+            )
+            Apply = { Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue; return @{} }
+            Revert = { param($data) Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue }
+        }
+        @{
+            Id = 'diagnostics-off'; Name = 'Diagnostics and troubleshooting services off'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
+            Summary = 'Disables error reporting, the diagnostic policy services, compatibility assistant and push-message routing.'
+            Notes = 'Overkill: Windows troubleshooters, crash reports and "Windows found a problem" fixes stop working. Fewer background processes. Microsoft advises against disabling the Diagnostic Policy Service on normal PCs.'
+            Services = @(
+                @{ Name = 'WerSvc'; StartupType = 'Disabled' }
+                @{ Name = 'DPS'; StartupType = 'Disabled' }
+                @{ Name = 'WdiServiceHost'; StartupType = 'Disabled' }
+                @{ Name = 'WdiSystemHost'; StartupType = 'Disabled' }
+                @{ Name = 'diagsvc'; StartupType = 'Disabled' }
+                @{ Name = 'TroubleshootingSvc'; StartupType = 'Disabled' }
+                @{ Name = 'PcaSvc'; StartupType = 'Disabled' }
+                @{ Name = 'dmwappushservice'; StartupType = 'Disabled' }
+                @{ Name = 'InventorySvc'; StartupType = 'Disabled' }
+            )
+        }
     )
 }

@@ -13,7 +13,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Max')][string]$Preset = 'Extreme'
+    [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Max', 'Overkill')][string]$Preset = 'Extreme'
 )
 
 $ErrorActionPreference = 'Continue'

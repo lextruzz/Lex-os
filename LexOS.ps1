@@ -22,7 +22,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Menu', 'List', 'Apply', 'Revert', 'Check', 'FixAntiCheat', 'FixStore', 'ClearShaderCache')][string]$Action = 'Menu',
-    [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Max')][string]$Preset = 'Extreme',
+    [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Max', 'Overkill')][string]$Preset = 'Extreme',
     [string[]]$Ids,
     [switch]$DryRun,
     [switch]$NoRestorePoint,
@@ -58,7 +58,8 @@ foreach ($c in $CategoryOrder) { $AllTweaks += @($catalog | Where-Object { $_.Ca
 $AllTweaks += @($catalog | Where-Object { $CategoryOrder -notcontains $_.Category })
 $LevelsByPreset = @{ Basic = @('Basic'); Performance = @('Basic', 'Performance'); Extreme = @('Basic', 'Performance', 'Extreme')
                     Experimental = @('Basic', 'Performance', 'Extreme', 'Experimental')
-                    Max = @('Basic', 'Performance', 'Extreme', 'Experimental', 'Max') }
+                    Max = @('Basic', 'Performance', 'Extreme', 'Experimental', 'Max')
+                    Overkill = @('Basic', 'Performance', 'Extreme', 'Experimental', 'Max', 'Overkill') }
 
 # ---------------------------------------------------------------- helpers
 
@@ -94,7 +95,7 @@ function Show-Header {
 function Show-TweakList {
     $i = 0
     $category = ''
-    $levelColors = @{ Basic = 'DarkGreen'; Performance = 'DarkYellow'; Extreme = 'Red'; Experimental = 'Cyan'; Max = 'Magenta' }
+    $levelColors = @{ Basic = 'DarkGreen'; Performance = 'DarkYellow'; Extreme = 'Red'; Experimental = 'Cyan'; Max = 'Magenta'; Overkill = 'DarkMagenta' }
     foreach ($t in $AllTweaks) {
         $i++
         if ($t.Category -ne $category) {
@@ -303,7 +304,9 @@ function Show-Menu {
         Write-Host '  7  Game compatibility check (Valorant, FACEIT, Store, Xbox)'
         Write-Host '  X  EXPERIMENTAL Extreme + aggressive tweaks; Valorant/FACEIT still work. Verify with LexTune (T)' -ForegroundColor Cyan
         Write-Host '  T  LexTune      test experimental tweaks one by one, keep only the ones that win on this PC'
-        Write-Host '  8  MAX          Experimental + Memory Integrity/hypervisor/Spectre off. Breaks FACEIT, may break Valorant' -ForegroundColor Magenta
+        Write-Host '  8  MAX          Experimental + Memory Integrity/hypervisor off. Valorant, Fortnite, CS2 run; FACEIT breaks' -ForegroundColor Magenta
+        Write-Host '  O  OVERKILL     Max + Windows Update, Store/Xbox, Defender, diagnostics off. Only Valorant + Fortnite kept' -ForegroundColor DarkMagenta
+        Write-Host '  R  PC report    where your CPU, RAM, GPU and anti-cheat settings stand (changes nothing)'
         Write-Host '  9  Fix Microsoft Store and Xbox'
         Write-Host '  C  Clear GPU shader caches (do this after a GPU driver update)'
         Write-Host '  Q  Quit'
@@ -333,8 +336,23 @@ function Show-Menu {
             '8' {
                 Show-Header
                 Write-Host '  MAX turns off Memory Integrity, the Windows hypervisor and (Intel) Spectre/Meltdown mitigations.' -ForegroundColor Magenta
-                Write-Host '  FACEIT will not run, Valorant may show VAN:Restriction, WSL2/Docker/Android apps stop.' -ForegroundColor Magenta
-                if ((Read-Choice '  Only for PCs without those games. Continue? (y/n): ') -eq 'y') { Invoke-TweakSet (Get-PresetTweaks 'Max') }
+                Write-Host '  FACEIT will not run; WSL2/Docker/Android apps stop. Valorant, Fortnite and CS2 keep running. If Valorant ever' -ForegroundColor Magenta
+                Write-Host '  shows VAN:Restriction (Riot asks some accounts for Memory Integrity), use menu 7 > F to switch it back on.' -ForegroundColor Magenta
+                if ((Read-Choice '  Continue? (y/n): ') -eq 'y') { Invoke-TweakSet (Get-PresetTweaks 'Max') }
+                Wait-Enter
+            }
+            'O' {
+                Show-Header
+                Write-Host '  OVERKILL = MAX plus: Windows Update, Microsoft Store/Xbox/Game Pass, Defender (needs Tamper Protection off)' -ForegroundColor DarkMagenta
+                Write-Host '  and Windows diagnostics switched off. Kept working: Valorant (Vanguard) and Fortnite (Easy Anti-Cheat).' -ForegroundColor DarkMagenta
+                Write-Host '  Breaks: FACEIT, Store, Xbox app, Game Pass, security updates, antivirus. Most of the FPS comes from MAX;' -ForegroundColor DarkMagenta
+                Write-Host '  OVERKILL mainly removes background work. Undo everything (6), menu 9 or F in menu 7 bring things back.' -ForegroundColor DarkMagenta
+                if ((Read-Choice '  Type OVERKILL to continue: ') -eq 'OVERKILL') { Invoke-TweakSet (Get-PresetTweaks 'Overkill') }
+                Wait-Enter
+            }
+            'R' {
+                try { & (Join-Path $PSScriptRoot 'bench\Get-PcReport.ps1') }
+                catch { Write-LexLog "PC report stopped: $($_.Exception.Message)" 'Error' }
                 Wait-Enter
             }
             '9' { Show-Header; Repair-StoreXbox; Wait-Enter }

@@ -47,7 +47,7 @@ param(
     [string]$Edition = 'Windows 11 Pro',
     [string]$OutputIso = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'LexOS.iso'),
     [string]$WorkDir = "$env:SystemDrive\LexBuild",
-    [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Max')][string]$FirstBootPreset = 'Extreme',
+    [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Max', 'Overkill')][string]$FirstBootPreset = 'Extreme',
     [switch]$Experimental,
     [string]$LocalUser,
     [string]$SupportUrl,      # shown in Settings > System > About (e.g. your store or Discord link)
@@ -213,7 +213,7 @@ if ($TimeZone) {
     try { [void][TimeZoneInfo]::FindSystemTimeZoneById($TimeZone); $tzOk = $true } catch { }
     if (-not $tzOk) { throw "Unknown time zone id '$TimeZone' (see: tzutil /l)" }
 }
-if ($FirstBootPreset -eq 'Max') {
+if (@('Max', 'Overkill') -contains $FirstBootPreset) {
     Write-Host '  MAX also turns OFF Memory Integrity, the hypervisor and (Intel) Spectre/Meltdown mitigations:' -ForegroundColor Magenta
     Write-Host '  FACEIT will not run and Valorant may refuse to start.' -ForegroundColor Magenta
 }

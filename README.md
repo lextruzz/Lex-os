@@ -68,6 +68,7 @@ Disk selection in setup stays manual, so it never wipes a drive by itself.
 | `docs/PLAYBOOK-9850X3D.md` | Complete plan for the 9850X3D + B850M GAMING X WIFI6E + RTX 5080 PC: BIOS order with GIGABYTE menu paths, every Windows change in one table, high-risk list, testing plan. |
 | `kit/9850X3D-B850M/` | Build kit for that PC (India): drivers + runtimes + NVIDIA driver at first sign-in, region/keyboard/time zone preset, answer file, SetupComplete, revert. Start with `BUILD-GUIDE.md`. |
 | `playbook/` | `Apply-Playbook.ps1` (restore point + registry backup + Extreme + compatibility check, logged) and `Revert-Playbook.ps1`. |
+| `bench/Get-PcReport.ps1` | Read-only "where do I stand" report (menu R): BIOS, RAM speed, GPU power limit/clocks/PCIe/ReBAR, anti-cheat state, what to push next. |
 | `docs/REGISTRY-AUDIT.md` | Round-3 audit: every value Lex OS sets, checked against Microsoft docs, tweak packs and measurements. |
 
 ## Presets
@@ -78,7 +79,8 @@ Disk selection in setup stays manual, so it never wipes a drive by itself.
 | **Performance** | Basic + Defender shader-cache exclusions, network card latency tuning (desktops), game traffic QoS, Fault Tolerant Heap off, windowed-game flip model, device power saving off, telemetry tasks off, compatibility assistant/inventory off, sleep diagnostics off, firmware vendor-app installs blocked, unneeded auto-start services on demand, Windows Update keeps your drivers, debloat | All work |
 | **Basic** | Clean Windows: gaming power plan, Game Mode, hardware GPU scheduling, no background recording, game audio not ducked during voice chat, telemetry/ads/widgets off, no peer-to-peer uploads, Edge not in background, network settings repaired, Sticky Keys popup off, snappy menus/animations | All work |
 | **EXPERIMENTAL** (menu X) | Extreme + tweaks with no measured gain or a known side effect, to verify per PC with **LexTune**: 0.507 ms system timer, MSI mode, GPU interrupt pinning, CPU idle states off (AMD non-X3D, SMT off), power throttling off, games at High priority, search indexing and printing off, SysMain off, Store apps not in background, no 8.3 names, overlay stutter fix, Defender real-time off, svchost grouping (12 GB RAM or less) | All work |
-| **MAX** (menu 8) | Experimental + Memory Integrity off, hypervisor/VBS off, Spectre/Meltdown mitigations off (Intel). Not for sale builds | FACEIT blocked, Valorant may refuse |
+| **MAX** (menu 8) | Experimental + Memory Integrity off, hypervisor/VBS off, Spectre/Meltdown mitigations off (Intel). For your own PC, not sale builds | Valorant, Fortnite, CS2 run (if Riot ever asks an account for Memory Integrity: menu 7 > F); FACEIT breaks |
+| **OVERKILL** (menu O) | Max + Windows Update, Microsoft Store/Xbox/Game Pass services, Defender (Tamper Protection off first) and diagnostics off. Mostly removes background work; the FPS comes from Max | Only Valorant and Fortnite kept working; everything else may break |
 
 Every tweak was checked against the research in [docs/research](docs/research) (735 sources over two
 rounds, plus a round-3 value-by-value audit in [docs/REGISTRY-AUDIT.md](docs/REGISTRY-AUDIT.md)). Tweaks that turned out to be placebo or harmful were removed or fixed: Win32PrioritySeparation
