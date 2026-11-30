@@ -198,6 +198,11 @@ function Get-SystemSnapshot {
     $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
     if ($smi) {
         try { $snap.NvidiaDriver = "$(& $smi.Source --query-gpu=driver_version --format=csv,noheader | Select-Object -First 1)".Trim() } catch { }
+        # Power limit and max clocks: a changed GPU overclock or power limit moves FPS more than most OS tweaks.
+        try {
+            $q = "$(& $smi.Source --query-gpu=power.limit,clocks.max.graphics,clocks.max.memory --format=csv,noheader,nounits | Select-Object -First 1)".Split(',')
+            if ($q.Count -ge 3) { $snap.GpuPowerLimitW = $q[0].Trim(); $snap.GpuMaxCoreMHz = $q[1].Trim(); $snap.GpuMaxMemMHz = $q[2].Trim() }
+        } catch { }
     }
     $snap.LexOSTweaks = 0
     $state = Join-Path $env:ProgramData 'LexOS\state.json'
@@ -301,6 +306,14 @@ function Compare-Results {
     }
     if ($a.System.Cpu -ne $b.System.Cpu -or $a.System.Gpu -ne $b.System.Gpu) {
         Write-Host '  Warning: these results come from different hardware.' -ForegroundColor Yellow
+    }
+    # Things that change FPS on their own (seen in published OS comparisons): keep them identical between runs.
+    $same = @{ 'NvidiaDriver' = 'NVIDIA driver'; 'RamSpeedMTs' = 'RAM speed'; 'GpuPowerLimitW' = 'GPU power limit'; 'GpuMaxCoreMHz' = 'GPU max core clock'; 'GpuMaxMemMHz' = 'GPU max memory clock' }   # (power plan left out: Lex OS sets it)
+    foreach ($k in $same.Keys) {
+        $va = $a.System.$k; $vb = $b.System.$k
+        if ($null -ne $va -and $null -ne $vb -and "$va" -ne "$vb") {
+            Write-Host ("  Warning: different {0} ({1} vs {2}); the difference may come from that, not from Lex OS." -f $same[$k], $va, $vb) -ForegroundColor Yellow
+        }
     }
     if ($a.PSObject.Properties.Name -contains 'FrameTimeColumn' -and $b.PSObject.Properties.Name -contains 'FrameTimeColumn' -and $a.FrameTimeColumn -ne $b.FrameTimeColumn) {
         Write-Host "  Warning: different PresentMon versions ($($a.FrameTimeColumn) vs $($b.FrameTimeColumn)); use the same PresentMon for both." -ForegroundColor Yellow

@@ -135,6 +135,23 @@ Change **one thing at a time**, test, then move on. Save a profile (F3) after ev
 | 20 | Fans | F6 Smart Fan 6 | AIO pump on FAN2_PUMP at full; radiator fans by CPU temp | Cooler = higher X3D boost | L |
 | — | Leave alone | CPPC Preferred Cores, Spread Spectrum, DF C-states, TSME, "X3D Turbo Mode", "High Bandwidth/Low Latency Support" | Auto / Off | No gain data, or unstable (X3D Turbo: +40% power, mixed games) | — |
 
+### 3b. GPU tuning (RTX 5080), the biggest gap to SYNEZ's numbers
+
+SYNEZ's own published CapFrameX data shows his OS runs with the GPU about +350 MHz (+12%) above every OS he
+compared against, and the CPU on a ~102 MHz base clock ([analysis](research/round3/SYNEZ-DATA-ANALYSIS.md)). In
+GPU-bound games that is worth more than any Windows tweak. Anti-cheat safe as long as the tool's driver is current.
+
+| # | Step | How | Keep it if |
+|---|---|---|---|
+| G1 | Current driver | 595.97 or newer (the kit installs it) | — |
+| G2 | Automatic tuning (easiest) | NVIDIA App > System > Performance > Automatic tuning (NVIDIA's own scanner, no third-party driver). Verify the menu on your app version | Games stay stable for a week of play |
+| G3 | Manual instead (more headroom) | MSI Afterburner (latest version only; older RTCore64.sys versions are blocked with Memory Integrity on): power limit to the card's maximum, core clock +150 MHz, then +25-50 MHz steps; memory +1000 MHz, then +250 MHz steps up to about +2000 | Each step passes 3DMark Steel Nomad stress test (20 loops, ≥97% frame-rate stability) and 30 min of your games. GDDR7 corrects its own errors: if FPS **drops** when memory goes up, step back |
+| G4 | Or undervolt (cooler, same FPS) | Afterburner curve editor: flatten the curve at about 2900-3050 MHz / 0.950-0.985 V (one RTX 5080 held 3068 MHz at 965 mV, -20 W) | Same FPS or better in LexBench, no crashes |
+| G5 | Check the gain | LexBench in a GPU-bound game (high settings, 1440p/4K) before and after | ≥3% average FPS, no new stutter |
+
+Base clock (BCLK) above 100 MHz: **Experimental, not in the plan.** On boards without an external clock
+generator it also overclocks PCIe (GPU, NVMe), which can corrupt data; GIGABYTE's B850M menu for it is unverified.
+
 After the last step: `msinfo32` must show **Secure Boot State On, BIOS Mode UEFI**, `tpm.msc` TPM 2.0 ready,
 and Windows Security > Device security > Core isolation **Memory Integrity On**.
 
