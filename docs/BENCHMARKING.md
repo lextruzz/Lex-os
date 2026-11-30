@@ -51,3 +51,30 @@ OS look better than it is, and that's the kind of claim that gets refund request
 
 Expect the biggest OS-level gains in the **lows**, not the average. SYNEZ's own OS-only table
 shows about +10% average FPS but about +114% on 0.1% lows versus stock Windows 11.
+
+## Experiment rules (round 3)
+
+Adapted in our own words from the experiment protocol in
+[jvickusa/tech-support-skills](https://github.com/jvickusa/tech-support-skills) (`game-optimizer/references/experiments.md`, MIT).
+
+1. **Write down the question first:** the metric you care about (1% low, average, frame-time p99), the size of change
+   that would matter, and what you won't trade for it (image quality, stability, power).
+2. **Measure the noise before the change.** Run the baseline 3+ times. The spread between those runs is your noise;
+   a result inside it is "no change", not a win. LexTune's floors (average ≥1.5%, 1% low ≥3%) come from this.
+3. **One variable per test.** Never bundle a preset, a frame cap and a power change in one run.
+4. **Same conditions every run:** game build, scene or replay, warm-up time, resolution, cap/V-Sync/VRR, upscaler and
+   frame generation, power plan, background apps, capture tool and version. A game patch, driver update or a changed
+   shader cache ends the comparison; start a new baseline.
+5. **Same maths every run.** Rendered frames and frame-generated/displayed frames are different streams; FPS is not
+   input latency. LexBench always uses the same columns and formulas, and says which latency column it used.
+6. **A/B/A when it's close:** baseline, change, baseline again. If the second baseline moved, the PC drifted
+   (heat, background work), not the tweak.
+7. **Report neutral results plainly.** "No measurable change" is a valid outcome, and it's most of what the
+   registry audit found.
+
+## Settings that quietly change back
+
+Windows feature updates and driver installs can reset tweaks. **Menu 7 (compatibility check)** now lists any applied
+Lex OS tweak whose value is no longer what Lex OS set ("Tweaks changed back"; idea from
+[rig-doctor](https://github.com/stitts-dev/rig-doctor)'s drift guard, MIT). Re-check after every Windows feature
+update before trusting a new benchmark.

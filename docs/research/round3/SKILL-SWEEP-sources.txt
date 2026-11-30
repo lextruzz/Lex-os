@@ -1,0 +1,206 @@
+# SKILL-SWEEP sources (opened/read, 2026-11-30). Nothing was installed or executed.
+# 1) URLs opened
+https://agent-skills.cc/?q=windows
+https://claudemarketplaces.com/?search=windows
+https://claudskills.com/search?q=windows
+https://github.com/AlexDo96/agentic-workstation-optimizer (git clone --depth 1, read-only)
+https://github.com/AviBackToBlack/windows-no-bullshit-audit (git clone --depth 1, read-only)
+https://github.com/Klotzi111/HwinfoMcp (git clone --depth 1, read-only)
+https://github.com/Leolebleis/claude-marketplace (git clone --depth 1, read-only)
+https://github.com/citizen204/windows-gaming-optimizer (git clone --depth 1, read-only)
+https://github.com/david-morgenstern/hwinfo-mcp (git clone --depth 1, read-only)
+https://github.com/emyk/windows-mcp (git clone --depth 1, read-only)
+https://github.com/guidowilliam11/windows-debloat (git clone --depth 1, read-only)
+https://github.com/han-tyumi/dotfiles (git clone --depth 1, read-only)
+https://github.com/jarrodcolburn/claude-plugins (git clone --depth 1, read-only)
+https://github.com/jidekaixin2dian/fps-tune (git clone --depth 1, read-only)
+https://github.com/josh-stephens/claude-skill-windows-diagnostics (git clone --depth 1, read-only)
+https://github.com/julianprincipe/windows-pc-optimizer (git clone --depth 1, read-only)
+https://github.com/jvickusa/tech-support-skills (git clone --depth 1, read-only)
+https://github.com/mckenna654/windows-maintenance (git clone --depth 1, read-only)
+https://github.com/sagihtt/WindowsOptimizer (git clone --depth 1, read-only)
+https://github.com/stitts-dev/rig-doctor (git clone --depth 1, read-only)
+https://github.com/templarfelix/hwinfo-mcp (git clone --depth 1, read-only)
+https://glama.ai/mcp/servers?query=windows%20performance
+https://mcp.so/search?q=windows
+https://mcpmarket.com/search?q=windows%20gaming
+https://mcpmarket.com/server/anabolic
+https://raw.githubusercontent.com/AlexDo96/agentic-workstation-optimizer/HEAD/README.md
+https://raw.githubusercontent.com/AlexDo96/agentic-workstation-optimizer/HEAD/SKILL.md
+https://raw.githubusercontent.com/AnonymousNomad/covert-coder/HEAD/skills/packs/PC%20management/SKILL.md
+https://raw.githubusercontent.com/ApoloxDragon/hwinfo-logs/HEAD/skill/hwinfo-logs/SKILL.md
+https://raw.githubusercontent.com/AviBackToBlack/windows-no-bullshit-audit/HEAD/skills/windows-no-bullshit-audit/SKILL.md
+https://raw.githubusercontent.com/BagelHole/DevOps-Security-Agent-Skills/HEAD/security/hardening/windows-hardening/SKILL.md
+https://raw.githubusercontent.com/CTOUT/ReFrame/HEAD/.github/skills/apply-changes/SKILL.md
+https://raw.githubusercontent.com/CTOUT/ReFrame/HEAD/.github/skills/registry-analysis/SKILL.md
+https://raw.githubusercontent.com/CTOUT/ReFrame/HEAD/.github/skills/system-scan/SKILL.md
+https://raw.githubusercontent.com/ComposioHQ/awesome-claude-skills/HEAD/README.md
+https://raw.githubusercontent.com/CursorTouch/Windows-MCP/HEAD/README.md
+https://raw.githubusercontent.com/D0shi-Eng/AI-Engineering-Skills/HEAD/skills/nvidia-hardware-optimization/SKILL.md
+https://raw.githubusercontent.com/D0shi-Eng/AI-Engineering-Skills/HEAD/skills/safe-hardware-optimization/SKILL.md
+https://raw.githubusercontent.com/DebonairSM/sunny-cowork/HEAD/skills/windows-performance-tuning/SKILL.md
+https://raw.githubusercontent.com/DenisSergeevitch/game-sensitivity-coach/HEAD/SKILL.md
+https://raw.githubusercontent.com/Dryader/agent-skills/HEAD/endpoint-engineering/windows-security-privacy-optimization/SKILL.md
+https://raw.githubusercontent.com/JerryLinLinLin/pwsh7-skills/HEAD/skills/pwsh7-windows/SKILL.md
+https://raw.githubusercontent.com/KillerPixelCrew/WSGM/HEAD/.agents/skills/wsgm/SKILL.md
+https://raw.githubusercontent.com/Klotzi111/HwinfoMcp/HEAD/README.md
+https://raw.githubusercontent.com/Leolebleis/claude-marketplace/HEAD/skills/game-tuning/SKILL.md
+https://raw.githubusercontent.com/Leolebleis/claude-marketplace/HEAD/skills/pc-performance-audit/SKILL.md
+https://raw.githubusercontent.com/Leolebleis/claude-marketplace/HEAD/skills/pc-performance-audit/references/known-issues.md
+https://raw.githubusercontent.com/Leonard8818/-Delta-Force-Graphics-Optimizer/HEAD/SKILL.md
+https://raw.githubusercontent.com/NVIDIA/SkillSpector/HEAD/README.md
+https://raw.githubusercontent.com/Otimiza-Oficial/Otimiza/HEAD/.claude/skills/medir-latencia/SKILL.md
+https://raw.githubusercontent.com/Otimiza-Oficial/Otimiza/HEAD/.claude/skills/onda-segura/SKILL.md
+https://raw.githubusercontent.com/Otimiza-Oficial/Otimiza/HEAD/.claude/skills/referencias-frame-boost/SKILL.md
+https://raw.githubusercontent.com/Rafaelrr5/agent-cortex/HEAD/skills/windows-performance-tuning/SKILL.md
+https://raw.githubusercontent.com/Rafaelrr5/agent-cortex/HEAD/skills/windows-performance-tuning/scripts/latency_audit.ps1
+https://raw.githubusercontent.com/Septa-Serpenta-Seraph/Vesper/HEAD/skills/.archive/windows-system-diagnostics/SKILL.md
+https://raw.githubusercontent.com/SufficientDaikon/archon/HEAD/skills/windows-network-optimizer/SKILL.md
+https://raw.githubusercontent.com/Swietlik3d/windows-pc-skills/HEAD/.agents/skills/windows-deployment-imaging/SKILL.md
+https://raw.githubusercontent.com/Swietlik3d/windows-pc-skills/HEAD/.agents/skills/windows-drivers-devices/SKILL.md
+https://raw.githubusercontent.com/Swietlik3d/windows-pc-skills/HEAD/.agents/skills/windows-master-router/SKILL.md
+https://raw.githubusercontent.com/Swietlik3d/windows-pc-skills/HEAD/.agents/skills/windows-performance-hangs/SKILL.md
+https://raw.githubusercontent.com/Ven0m0/Win/HEAD/.claude/agents/powershell-agent.md
+https://raw.githubusercontent.com/Ven0m0/Win/HEAD/.claude/agents/windows-optimizer.md
+https://raw.githubusercontent.com/Ven0m0/Win/HEAD/.claude/skills/validation/SKILL.md
+https://raw.githubusercontent.com/Ven0m0/winiso/HEAD/.claude/skills/add-debloat-pattern/SKILL.md
+https://raw.githubusercontent.com/Ven0m0/winiso/HEAD/.claude/skills/sync-unattend-mirrors/SKILL.md
+https://raw.githubusercontent.com/VoltAgent/awesome-agent-skills/HEAD/README.md
+https://raw.githubusercontent.com/VoltAgent/awesome-claude-code-subagents/HEAD/README.md
+https://raw.githubusercontent.com/VoltAgent/awesome-claude-code-subagents/HEAD/categories/02-language-specialists/powershell-5.1-expert.md
+https://raw.githubusercontent.com/VoltAgent/awesome-claude-code-subagents/HEAD/categories/04-quality-security/powershell-security-hardening.md
+https://raw.githubusercontent.com/VoltAgent/awesome-claude-code-subagents/HEAD/categories/06-developer-experience/powershell-module-architect.md
+https://raw.githubusercontent.com/WinRecoveryProject/PluginMarketplace/HEAD/plugins/windows-dism-update-docs/skills/windows-dism-update-docs/SKILL.md
+https://raw.githubusercontent.com/ZYY817/YuqiEngine/HEAD/source-v0.1.5/GameOptimizer.Shell/Assets/Ai/SKILL.md
+https://raw.githubusercontent.com/aetheris23/Gaming-Performance-Suite/HEAD/.claude/agents/windows-systems-engineer.md
+https://raw.githubusercontent.com/aicodedecode/awesome-muse-skills/HEAD/skills/windows-pro/SKILL.md
+https://raw.githubusercontent.com/alexandair/powershell-skills/HEAD/skills/powershell-pester-testing/SKILL.md
+https://raw.githubusercontent.com/amd/skills/HEAD/staging/apu-memory-tuner/SKILL.md
+https://raw.githubusercontent.com/anthropics/skills/HEAD/README.md
+https://raw.githubusercontent.com/bedkillerspacex-boop/codex-skill-library/HEAD/windows-etw-basics/SKILL.md
+https://raw.githubusercontent.com/cgfixit/sccm-veeam-proxy-patching/HEAD/.codex/skills/pester-validation/SKILL.md
+https://raw.githubusercontent.com/citizen204/windows-gaming-optimizer/HEAD/SKILL.md
+https://raw.githubusercontent.com/danielrosehill/BIOS-Tuning/HEAD/skills/bios-recommend/SKILL.md
+https://raw.githubusercontent.com/david-morgenstern/hwinfo-mcp/HEAD/README.md
+https://raw.githubusercontent.com/dfinke/powershell-ai-skills/HEAD/skills/powershell-maintainer/SKILL.md
+https://raw.githubusercontent.com/dougwithseismic/windows-perf/HEAD/.claude/skills/windows-perf/SKILL.md
+https://raw.githubusercontent.com/drsamonline/skills/HEAD/skills/ultimate-windows-optimizer/SKILL.md
+https://raw.githubusercontent.com/emyk/windows-mcp/HEAD/README.md
+https://raw.githubusercontent.com/fadwen/ai-powershell-standards/HEAD/.claude/skills/powershell-ci-pipeline/SKILL.md
+https://raw.githubusercontent.com/fesily/DontStarveLuaJIT2/HEAD/.agents/skills/wpa-etw-capture-with-custom-wprp/SKILL.md
+https://raw.githubusercontent.com/geadalfa/AllForOne/HEAD/skills/windows-gaming-optimizer/SKILL.md
+https://raw.githubusercontent.com/guidowilliam11/windows-debloat/HEAD/plugins/windows-debloat/skills/windows-debloat/SKILL.md
+https://raw.githubusercontent.com/han-tyumi/dotfiles/HEAD/dot_claude/skills/tune-game/SKILL.md
+https://raw.githubusercontent.com/hesreallyhim/awesome-claude-code/HEAD/README.md
+https://raw.githubusercontent.com/hmohamed01/powershell-expert/HEAD/powershell-expert/SKILL.md
+https://raw.githubusercontent.com/ivan-zdravkov/ivan-the-terminal/HEAD/plugins/homelab/skills/prep-windows11-installation-iso/SKILL.md
+https://raw.githubusercontent.com/jackalterman/windows-diagnostic-mcp-server/HEAD/README.md
+https://raw.githubusercontent.com/jarrodcolburn/claude-plugins/HEAD/plugins/autounattend/skills/autounattend/SKILL.md
+https://raw.githubusercontent.com/jidekaixin2dian/fps-tune/HEAD/SKILL.md
+https://raw.githubusercontent.com/jorgeasaurus/agent-skills/HEAD/powershell-expert/SKILL.md
+https://raw.githubusercontent.com/josemanosalvas/ctune/HEAD/.claude/skills/ctune-cpu/SKILL.md
+https://raw.githubusercontent.com/josh-stephens/claude-skill-windows-diagnostics/HEAD/README.md
+https://raw.githubusercontent.com/jottavia/powershell-syntax-skill/HEAD/powershell-syntax/SKILL.md
+https://raw.githubusercontent.com/julianprincipe/windows-pc-optimizer/HEAD/plugins/optimize/skills/optimize/SKILL.md
+https://raw.githubusercontent.com/jvickusa/tech-support-skills/HEAD/README.md
+https://raw.githubusercontent.com/jvickusa/tech-support-skills/HEAD/skills/game-diagnostic/SKILL.md
+https://raw.githubusercontent.com/jvickusa/tech-support-skills/HEAD/skills/game-optimizer/SKILL.md
+https://raw.githubusercontent.com/khomco/agent-skills/HEAD/skills/windows-vm-image-builder/SKILL.md
+https://raw.githubusercontent.com/kosherplay-betatester/GamerGod-Microsoft-Sucks-Edition/HEAD/.claude/agents/gamergod-perf-engineer.md
+https://raw.githubusercontent.com/majiayu000/claude-skill-registry-data/HEAD/data/windows-expert/SKILL.md
+https://raw.githubusercontent.com/majiayu000/claude-skill-registry-data/HEAD/other/device-maintenance/SKILL.md
+https://raw.githubusercontent.com/marshal-rizky/PC-OPTIMIZER/HEAD/skills/pc-optimize/SKILL.md
+https://raw.githubusercontent.com/mckenna654/windows-maintenance/HEAD/plugins/windows-maintenance/skills/windows-maintenance/SKILL.md
+https://raw.githubusercontent.com/melodic-software/claude-code-plugins/HEAD/plugins/gaming/skills/dlss5/SKILL.md
+https://raw.githubusercontent.com/mischa-thisness/game-mode-extreme/HEAD/README.md
+https://raw.githubusercontent.com/navig-run/core/HEAD/navig/builtin/skills/system/win-perf-tuner/SKILL.md
+https://raw.githubusercontent.com/nijosmsft/etw-mcp/HEAD/README.md
+https://raw.githubusercontent.com/oat431/hermes_config_backup/HEAD/workflow/devops/windows-pc-ops/SKILL.md
+https://raw.githubusercontent.com/raphaol/powershell-windows-best-skill/HEAD/SKILL.md
+https://raw.githubusercontent.com/sagihtt/WindowsOptimizer/HEAD/SKILL.md
+https://raw.githubusercontent.com/sandraschi/windows-operations-mcp/HEAD/README.md
+https://raw.githubusercontent.com/sbroenne/mcp-windows/HEAD/README.md
+https://raw.githubusercontent.com/sickn33/agentic-awesome-skills/HEAD/skills/windows-hardening/SKILL.md
+https://raw.githubusercontent.com/skillmatic-ai/awesome-agent-skills/HEAD/README.md
+https://raw.githubusercontent.com/stevenke1981/windows-agent-skill/HEAD/skills/registry-safe-edit/SKILL.md
+https://raw.githubusercontent.com/stitts-dev/rig-doctor/HEAD/skills/rig-doctor/SKILL.md
+https://raw.githubusercontent.com/taracodlabs/aiden/HEAD/skills/windows-registry/SKILL.md
+https://raw.githubusercontent.com/templarfelix/hwinfo-mcp/HEAD/README.md
+https://raw.githubusercontent.com/templarfelix/hwinfo-mcp/HEAD/plugin/skills/thermal-check/SKILL.md
+https://raw.githubusercontent.com/templarfelix/hwinfo-mcp/HEAD/plugin/skills/voltage-check/SKILL.md
+https://raw.githubusercontent.com/travisvn/awesome-claude-skills/HEAD/README.md
+https://raw.githubusercontent.com/wieslawsoltes/Performance-Skill/HEAD/SKILL.md
+https://raw.githubusercontent.com/xavicampa/dotfiles/HEAD/.agents/skills/overclocking/SKILL.md
+https://raw.githubusercontent.com/yotsuda/PowerShell.MCP/HEAD/README.md
+https://skills.sh/?q=windows
+https://skillselion.com/search?q=windows
+https://smithery.ai/search?q=windows%20performance
+https://techpp.com/2026/10/24/debloat-windows-11-claude-code/
+https://tessl.io/registry?q=windows
+https://windowsforum.com/news/claude-code-investigates-gaming-laptop-stutter-power-heat-and-windows-update.452051/
+https://www.claudepluginhub.com/search?q=windows
+https://www.mindstudio.ai/blog/claude-code-pc-optimization
+https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=IvgRC6JerBk&format=json
+https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=h8Od3pekvwM&format=json
+https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=l4scV0bY3Eg&format=json
+https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=nrRRhShPKtc&format=json
+https://www.youtube.com/watch?v=7choAjuJ2BA
+https://www.youtube.com/watch?v=IvgRC6JerBk
+https://www.youtube.com/watch?v=h8Od3pekvwM
+https://www.youtube.com/watch?v=l4scV0bY3Eg
+https://www.youtube.com/watch?v=nrRRhShPKtc
+https://www.youtube.com/watch?v=wXTXRWq5jaE
+
+# 2) GitHub REST searches run (gh api -X GET search/code|search/repositories)
+search/code q='filename:SKILL.md windows registry powershell'
+search q=filename:SKILL.md windows gaming
+search q=filename:SKILL.md fps latency windows
+search q=filename:SKILL.md presentmon
+search q=filename:SKILL.md dism unattend
+search q=filename:SKILL.md pester psscriptanalyzer
+search q=filename:SKILL.md debloat windows
+search q=filename:SKILL.md "curve optimizer"
+search q=filename:SKILL.md "profile inspector"
+search q=filename:SKILL.md latencymon OR xperf OR "DPC latency"
+search q=filename:SKILL.md bios overclock
+search q=filename:SKILL.md ntlite OR autounattend
+search q=filename:SKILL.md autounattend
+search q=filename:SKILL.md ntlite
+search q=filename:SKILL.md latencymon
+search q=filename:SKILL.md capframex
+search q=filename:SKILL.md anticheat windows
+search q=filename:SKILL.md HwSchMode
+search q=filename:SKILL.md Win32PrioritySeparation
+search q=filename:SKILL.md "MSISupported"
+search q=filename:SKILL.md wpr etw windows
+search q=filename:SKILL.md ddr5 timings
+search q=mcp windows powershell server in:name,description
+search q=presentmon mcp
+search q=hwinfo mcp
+search q=librehardwaremonitor mcp
+search q=nvidia-smi mcp
+search q=windows registry mcp
+search q=Windows-MCP in:name
+search q=mcp etw windows performance
+search q=mcp windows event log
+search q=game optimization claude plugin
+search q=claude skill windows gaming
+search q=path:.claude/agents windows gaming performance
+search q=path:.claude/agents powershell windows registry
+search q=filename:SKILL.md DDU driver nvidia clean install
+search q=filename:SKILL.md windows hardening CIS defender
+search q=filename:SKILL.md "Game Mode" HAGS X3D
+search/repositories q='user:memstechtips'
+search/code q='user:memstechtips filename:SKILL.md'
+search/code q='filename:CLAUDE.md autounattend windows'
+search/repositories repo:... metadata lookups for every shortlisted repo (stars, pushed_at, license)
+
+# 3) Web searches (WebSearch)
+YouTube Claude Code optimize Windows PC for gaming skill
+"Claude" skill Windows gaming optimization reddit OptimizedGaming
+r/ClaudeAI used Claude Code to optimize my gaming PC Windows registry tweaks
+youtube "Claude Code" Windows 11 debloat tweak video 2026
+youtube.com "Claude Code" gaming PC FPS boost AI agent fixed my PC
+[youtube.com only] Claude Code skills Windows PowerShell PC optimization
+[youtube.com only] Claude AI gaming PC optimization FPS Windows 11 tweaks agent
+[reddit.com only] Claude Code skill PC gaming optimization  -> blocked (reddit not reachable from this agent)

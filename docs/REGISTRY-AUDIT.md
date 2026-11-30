@@ -16,6 +16,7 @@ source are in [research/round3](research/round3):
 | `D-audit.md` | 68 popular settings Lex OS does NOT use, and why (78 sources) |
 | `H-hardware.md` | 9850X3D + B850M GAMING X WIFI6E BIOS, RAM kit, edition choice (57 sources) |
 | `I-drivers-runtimes.md` | Drivers, VC++/DirectX/.NET, NVIDIA silent install, India locale (45 sources) |
+| `SKILL-SWEEP.md` | Claude skills/MCP servers for PC optimization: what's worth adopting, what's unsafe (150 sources) |
 | `F-github-fps.md` | GitHub sweep for FPS methods not yet covered, with measurements (44 sources) |
 
 Rules used: no invented keys; a value is only kept in Basic/Performance/Extreme if Microsoft documents it

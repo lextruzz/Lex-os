@@ -144,6 +144,36 @@ function Get-LexCompatibility {
             if ($on) { Add-Row 'Performance' 'Steam background recording' 'WARN' 'On: Steam records gameplay all the time. Turn it off in Steam > Settings > Game Recording > "Do not record".' }
         }
     } catch { }
+    # Drift: values of applied Lex OS tweaks that something (a Windows feature update, a driver, another tool)
+    # has since changed back. Idea from rig-doctor's drift guard (github.com/stitts-dev/rig-doctor, MIT); own code.
+    $driftState = Join-Path $env:ProgramData 'LexOS\state.json'
+    if ((Test-Path $driftState) -and (Get-Command Get-LexTweaks -ErrorAction SilentlyContinue) -and (Get-Command Get-LexTweakRegistryPlan -ErrorAction SilentlyContinue)) {
+        try {
+            $ds = Get-Content $driftState -Raw | ConvertFrom-Json
+            $me = "$env:USERDOMAIN\$env:USERNAME"
+            $drifted = @()
+            foreach ($t in @(Get-LexTweaks)) {
+                if (-not ($ds.Applied -and ($ds.Applied.PSObject.Properties.Name -contains $t.Id))) { continue }
+                if ($t.ContainsKey('Registry') -and $t.Registry -is [scriptblock]) { continue }   # per-device lists: skipped
+                $rec = $ds.Applied.($t.Id)
+                $otherUser = ($rec.PSObject.Properties.Name -contains 'User') -and $rec.User -and $rec.User -ne $me
+                foreach ($p in @(Get-LexTweakRegistryPlan -Tweak $t)) {
+                    if ("$($p.Type)" -eq 'Binary') { continue }
+                    if ($otherUser -and "$($p.Path)" -like 'HKCU:*') { continue }   # another account's settings
+                    $cur = Get-ItemProperty -LiteralPath $p.Path -ErrorAction SilentlyContinue
+                    $now = $null
+                    if ($cur -and ($cur.PSObject.Properties.Name -contains $p.Name)) { $now = (@($cur.($p.Name)) -join '|') }
+                    if ($p.ContainsKey('Optional') -and $p.Optional -and $null -eq $now) { continue }
+                    if ("$now" -ne (@($p.Value) -join '|')) { $drifted += $t.Name; break }
+                }
+            }
+            if ($drifted.Count -gt 0) {
+                Add-Row 'Performance' 'Tweaks changed back' 'WARN' ((($drifted | Select-Object -Unique) -join ', ') + ': something reset them (often a Windows feature update). In menu 4, switch each off and on again.')
+            } elseif ($ds.Applied -and @($ds.Applied.PSObject.Properties).Count -gt 0) {
+                Add-Row 'Performance' 'Tweaks changed back' 'OK' 'all applied settings are still in place'
+            }
+        } catch { }
+    }
     # GPU interrupt pin silently reset by a GPU driver reinstall
     $lexState = Join-Path $env:ProgramData 'LexOS\state.json'
     if (Test-Path $lexState) {
