@@ -2,6 +2,13 @@
 
 From the Lex OS research round (71 sources). Citation tags like [S71] point to the source list in [research/5-latency-evidence-bios.md](research/5-latency-evidence-bios.md). Lex OS can't change BIOS settings from Windows; this is the hardware half of the tuning, and what a premium tier would do for customers.
 
+> **Round 3 updates (57 more sources; these override rounds 1-2):** for the GIGABYTE B850M GAMING X WIFI6E,
+> use BIOS **F11e (AGESA 1.3.0.1d)**, or F10 if F11e is marked beta (F8 / AGESA 1.2.8.0 is the minimum for the
+> 9850X3D), flashed with Q-Flash Plus. Step-by-step order with menu paths: [PLAYBOOK-9850X3D.md](PLAYBOOK-9850X3D.md).
+> MSI Afterburner: use the latest version; older ones ship RTCore64.sys, which Microsoft's vulnerable-driver
+> list blocks with Memory Integrity on (Vanguard shows "VAN: INCOMPATIBLE SOFTWARE"). Leave GIGABYTE "X3D Turbo
+> Mode" off (unstable, +40% gaming power, mixed results). Sources: [research/round3/H-hardware.md](research/round3/H-hardware.md).
+>
 > **Round 2 updates (research round 2, 60 more sources) - these override anything below:**
 > - **BIOS version:** update to the BIOS with **AGESA 1.2.7.1** (AMD's recommendation for the 9850X3D) before
 >   tuning; ASRock boards especially, given the voltage/PBO failures. Re-check Secure Boot and fTPM after flashing.
@@ -15,7 +22,7 @@ From the Lex OS research round (71 sources). Citation tags like [S71] point to t
 > - **EXPO "Ultra Low Latency" kits** measured only 1-3% over plain EXPO on X3D: not worth paying extra for.
 > - **Curve Shaper** (optional, after CO is stable): undervolt only the high band at the 50 and 90 C points.
 > - **RTX 5080 undervolt (optional):** one card held 3068 MHz at 965 mV (317 W, 74 C) vs 985 mV (337 W, 79 C).
->   Keep it only if real-game FPS holds. MSI Afterburner is fine with anti-cheat.
+>   Keep it only if real-game FPS holds. MSI Afterburner generally works with anti-cheat (use the latest version; see round 3).
 > - **Resizable BAR:** leave to the driver's per-game profiles; forcing it globally hurt some games' 1% lows.
 > - Sources: [research/round2/E-platform.md](research/round2/E-platform.md).
 

@@ -65,6 +65,9 @@ Disk selection in setup stays manual, so it never wipes a drive by itself.
 | `docs/research/` | The research behind every tweak: 5 reports and the list of every source opened. |
 | `tools/` | Optional: NVIDIA Profile Inspector for the NVIDIA tweak. |
 | `docs/BENCHMARKING.md` | How to get numbers that hold up when people re-test them. |
+| `docs/PLAYBOOK-9850X3D.md` | Complete plan for the 9850X3D + B850M GAMING X WIFI6E + RTX 5080 PC: BIOS order with GIGABYTE menu paths, every Windows change in one table, high-risk list, testing plan. |
+| `playbook/` | `Apply-Playbook.ps1` (restore point + registry backup + Extreme + compatibility check, logged) and `Revert-Playbook.ps1`. |
+| `docs/REGISTRY-AUDIT.md` | Round-3 audit: every value Lex OS sets, checked against Microsoft docs, tweak packs and measurements. |
 
 ## Presets
 
