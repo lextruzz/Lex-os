@@ -98,6 +98,10 @@ function Compare-ToBest([string]$BestPath, [string]$NewPath) {
     $nAvg = [Math]::Max(1.5, [Math]::Max((Get-Spread $a 'AvgFps'), (Get-Spread $b 'AvgFps')))
     $nLow = [Math]::Max(3.0, [Math]::Max((Get-Spread $a 'Low1'), (Get-Spread $b 'Low1')))
     $keep = (($dLow -ge $nLow -and $dAvg -ge 0) -or ($dAvg -ge $nAvg -and $dLow -ge 0))
+    # Never keep a tweak that adds stutter: frames over twice the median must not rise beyond noise
+    # (a 2026 CS2 study saw +3.3% average FPS while spikes went from 0.09% to 11.75%). Older results lack the field.
+    $sa = $a.Total.SpikePct; $sb = $b.Total.SpikePct
+    if ($null -ne $sa -and $null -ne $sb -and [double]$sb -gt ([double]$sa * 1.25 + 0.05)) { $keep = $false }
     return [pscustomobject]@{
         Avg = [Math]::Round($dAvg, 1); Low1 = [Math]::Round($dLow, 1); Low01 = [Math]::Round($dLow01, 1)
         Noise = ("avg {0:N1}% / 1% low {1:N1}%" -f $nAvg, $nLow); Keep = $keep

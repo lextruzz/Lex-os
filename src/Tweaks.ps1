@@ -1117,6 +1117,22 @@ public static class LexTimer {
                 $p = Start-Process -FilePath $npi -ArgumentList @('-silentImport', '-mergeImport', "`"$nip`"") -WorkingDirectory $npiDir -PassThru -WindowStyle Hidden
                 if (-not $p.WaitForExit(60000)) { try { $p.Kill() } catch { }; throw 'NVIDIA Profile Inspector import did not finish within 60 s' }
                 if ($p.ExitCode -ne 0) { throw "NVIDIA Profile Inspector import failed (exit $($p.ExitCode))" }
+                # 4. Read back: NPI has reported success while saves failed on some 620/621 drivers (issues #502, #504).
+                #    A mismatch is only reported (the import itself happened, and undo restores the backup either way).
+                try {
+                    $before2 = @(Get-ChildItem -LiteralPath $npiDir -Filter 'CustomProfiles_*.nip' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+                    $p2 = Start-Process -FilePath $npi -ArgumentList '-exportCustomized' -WorkingDirectory $npiDir -PassThru -WindowStyle Hidden
+                    if ($p2.WaitForExit(60000)) {
+                        $chk = @(Get-ChildItem -LiteralPath $npiDir -Filter 'CustomProfiles_*.nip' -ErrorAction SilentlyContinue | Where-Object { $before2 -notcontains $_.FullName } | Sort-Object LastWriteTime -Descending)
+                        if ($chk.Count -gt 0) {
+                            $txt = Get-Content -LiteralPath $chk[0].FullName -Raw -Encoding Unicode
+                            Remove-Item -LiteralPath $chk[0].FullName -Force -ErrorAction SilentlyContinue
+                            $missing = @($settings | Where-Object { $txt -notmatch ("<SettingID>{0}</SettingID>\s*<SettingValue>{1}</SettingValue>" -f $_[1], $_[2]) } | ForEach-Object { $_[0] })
+                            if ($missing.Count -gt 0) { Write-LexLog ("    NVIDIA driver did not keep: " + ($missing -join ', ') + ". Set them in NVIDIA Control Panel, or update NVIDIA Profile Inspector.") 'Warn' }
+                            else { Write-LexLog '    NVIDIA profile verified' }
+                        }
+                    }
+                } catch { }
                 return @{ Backup = $backup; BaseWasCustom = $baseWasCustom }
             }
             Revert = {

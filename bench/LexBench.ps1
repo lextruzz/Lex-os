@@ -156,6 +156,10 @@ function Get-FrameStats {
 
     $var = 0.0
     foreach ($f in $sorted) { $var += ($f - $mean) * ($f - $mean) }
+    # Spikes: frames that took more than twice the median frame time (felt as stutter even when averages rise).
+    $median = $sorted[[int][Math]::Floor($n / 2)]
+    $spikes = 0
+    for ($i = $n - 1; $i -ge 0 -and $sorted[$i] -gt 2 * $median; $i--) { $spikes++ }
 
     $stats = [ordered]@{
         Frames      = $n
@@ -167,6 +171,8 @@ function Get-FrameStats {
         P01         = Round1 (Get-QuantileR8 $fps 0.001)
         FrameTimeMs = [Math]::Round($mean, 3)
         FrameTimeSd = [Math]::Round([Math]::Sqrt($var / $n), 3)
+        P99Ms       = [Math]::Round((Get-QuantileR8 $sorted 0.99), 3)
+        SpikePct    = [Math]::Round(100.0 * $spikes / $n, 2)
         LatencyMs   = $null
     }
     if ($Latency -and $Latency.Count -gt 0) {
@@ -284,7 +290,7 @@ function Compare-Results {
     Write-Host ''
     Write-Host ("  {0}: {1}  vs  {2}" -f $a.Game, $a.Label, $b.Label) -ForegroundColor White
     Write-Host ("  {0,-14}{1,10}{2,10}{3,10}" -f 'Metric', $a.Label, $b.Label, 'Change')
-    $metrics = [ordered]@{ 'Avg FPS' = 'AvgFps'; '1% low' = 'Low1'; '0.1% low' = 'Low01'; 'Latency ms' = 'LatencyMs' }
+    $metrics = [ordered]@{ 'Avg FPS' = 'AvgFps'; '1% low' = 'Low1'; '0.1% low' = 'Low01'; 'Latency ms' = 'LatencyMs'; 'Spikes %' = 'SpikePct' }
     foreach ($m in $metrics.Keys) {
         $key = $metrics[$m]
         $va = $a.Total.$key; $vb = $b.Total.$key
@@ -294,7 +300,7 @@ function Compare-Results {
             continue
         }
         $pct = ([double]$vb - [double]$va) / [double]$va * 100
-        $better = ($pct -gt 0) -xor ($key -eq 'LatencyMs')
+        $better = ($pct -gt 0) -xor ($key -eq 'LatencyMs' -or $key -eq 'SpikePct')
         $color = 'Gray'
         if ([Math]::Abs($pct) -ge 1) { if ($better) { $color = 'Green' } else { $color = 'Red' } }
         Write-Host ("  {0,-14}{1,10}{2,10}{3,9:+0.0;-0.0}%" -f $m, $va, $vb, $pct) -ForegroundColor $color

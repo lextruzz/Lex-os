@@ -120,6 +120,9 @@ function Get-LexCompatibility {
             $newWin = ([Environment]::OSVersion.Version.Build -ge 26100 -and $ubr -ge 6899)
             if ($newWin -and $nvVer -lt 581.94) { Add-Row 'Performance' 'NVIDIA driver' 'FAIL' "$nvVer is too old for this Windows update (big FPS loss measured). Install 581.94 or newer." }
             elseif ($nvVer -eq 576.02 -or $nvVer -eq 576.15) { Add-Row 'Performance' 'NVIDIA driver' 'WARN' "$nvVer has widespread stutter reports; update to a newer driver." }
+            elseif ($nvVer -eq 621.14 -or $nvVer -eq 621.24) { Add-Row 'Performance' 'NVIDIA driver' 'WARN' "$nvVer rewrites a log file (nvlog.nvlgstg) at up to 30 GB/hour, even idle: update to 621.40, or 621.01 if 621.40 gives black screens." }
+            elseif ($nvVer -eq 610.47) { Add-Row 'Performance' 'NVIDIA driver' 'WARN' '610.47 broke G-SYNC frame pacing: update (610.52 or newer).' }
+            elseif ($nvVer -ge 595.59 -and $nvVer -le 595.71) { Add-Row 'Performance' 'NVIDIA driver' 'WARN' "$nvVer capped GPU voltage (overclocked cards lost up to 16%): update to a newer driver." }
             elseif ($nvVer -lt 595.41) { Add-Row 'Performance' 'NVIDIA driver' 'INFO' "$nvVer works; 595.41+ adds dynamic multi frame generation, 621.01+ adds Advanced Shader Delivery (faster first launches)." }
             elseif ($nvVer -lt 621.01) { Add-Row 'Performance' 'NVIDIA driver' 'INFO' "$nvVer works; 621.01+ adds Advanced Shader Delivery (pre-compiled shaders through the Xbox app)." }
             else { Add-Row 'Performance' 'NVIDIA driver' 'OK' "$nvVer" }
@@ -144,6 +147,12 @@ function Get-LexCompatibility {
                   'MSI.CentralServer' = 'MSI Center / Mystic Light'; 'L-Connect 3' = 'Lian Li L-Connect'; 'AMDRSSrcExt' = 'AMD Software overlay helper' }
     $running = @()
     foreach ($pn in $pollers.Keys) { if (Get-Process -Name $pn -ErrorAction SilentlyContinue) { $running += $pollers[$pn] } }
+    # RGB / vendor control apps: GIGABYTE Control Center sending lighting commands to RTX 50 cards caused frame-time hitches (Nov 2026).
+    $rgb = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { "$($_.Path)" -match 'GIGABYTE\\Control Center|RGB ?Fusion|OpenRGB|Corsair\\.*iCUE|ArmouryCrate|FireStorm|SignalRgb' } | ForEach-Object { $_.ProcessName } | Select-Object -Unique)
+    if ($rgb.Count -gt 0) { Add-Row 'Performance' 'RGB / vendor apps running' 'WARN' (($rgb -join ', ') + ': lighting commands to the GPU have caused frame-time hitches; close them while gaming or update them.') }
+    # WinRing0: old hardware-access driver in many monitoring/RGB tools; Defender flags it and anti-cheats block vulnerable drivers.
+    $wr0 = @(Get-CimInstance Win32_SystemDriver -ErrorAction SilentlyContinue | Where-Object { "$($_.PathName)" -match 'WinRing0' -and $_.State -eq 'Running' })
+    if ($wr0.Count -gt 0) { Add-Row 'Anti-cheat' 'WinRing0 driver' 'WARN' 'Loaded by a monitoring/RGB/fan tool. Anti-cheats block vulnerable drivers like this: update the tool to a PawnIO version (e.g. ZenTimings 1.39+) or uninstall it.' }
     if ($running.Count -gt 0) {
         Add-Row 'Performance' 'Monitoring apps running' 'WARN' ((($running | Select-Object -Unique) -join ', ') + ' poll hardware sensors and can cost FPS; close them while gaming.')
     }

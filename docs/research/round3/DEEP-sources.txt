@@ -1,0 +1,108 @@
+# Round 4 DEEP sources (forums, non-English, GitHub, measured reviews). 2026-11-30.
+# Format: [D#] URL | what it was used for | access (read = page opened; snippet = search extract only, page blocked)
+# "seen before" = URL (or same document) already in docs/research/**/*sources*.txt; not counted as new.
+[D1] https://www.itechguides.com/asus-am5-beta-bios-adds-bank-refresh-mode-with-agesa-pre-1-3-0-0/ | Normal/FGR/Mixed refresh modes, which tRFC each uses | read
+[D2] https://www.amd.com/en/resources/product-security/bulletin/amd-sb-7048.html | AMD Phoenix bulletin, Mixed Refresh Mode mitigation | snippet
+[D3] https://comsec.ethz.ch/research/dram/phoenix/ | Phoenix: bit flips on all 15 SK hynix DDR5 DIMMs | snippet
+[D4] https://www.overclock.net/threads/official-zen-5-x3d-owners-club-9800x3d-9900x3d-9950x3d.1812505/page-587 | 9850X3D FCLK 2200 @ 1.21 V SoC; back off to 2133/6400 | snippet (402)
+[D5] https://www.overclock.net/threads/official-zen-5-x3d-owners-club-9800x3d-9900x3d-9950x3d.1812505/page-252 | binning: 2 of 10 chips 2233 FCLK, rest 2200 | snippet
+[D6] https://www.overclock.net/threads/am5-zen-5-samsung-ddr5-6000-stable-2133-fclk-1-1-9850x3d.1819423/ | 9850X3D 2133 FCLK 1:1 at 1.25 V SoC | snippet
+[D7] https://www.notebookcheck.net/Nvidia-nerfs-voltages-on-RTX-GPUs-with-latest-driver-update-leading-to-lower-performance.1241165.0.html | 595.71 voltage cap measurements | read
+[D8] https://rog-forum.asus.com/t5/technologies-explained/amd-am5-memory-refresh-update-bank-refresh-mode-explained/ba-p/1135076 | ASUS: default Mixed from AGESA 1.2.8.0, tRFC2/tRFCsb active | snippet (403)
+[D9] https://x.com/unikoshardware/status/2017224953469256186 | GIGABYTE B850M default = Normal (tRFC1 only); gaming deltas between modes super small | snippet
+[D10] https://www.overclock.net/threads/amd-ddr5-oc-and-24-7-daily-memory-stability-thread.1800926/page-1834 | Normal→Mixed small AIDA latency change | snippet
+[D11] https://www.pcgameshardware.de/CPU-CPU-154106/News/AMD-bremst-Ryzen-fuer-Rowhammer-ein-Kommentar-1558002/ | PCGH comment: 8.4% figure is Phoenix 3x refresh, not AMD; tREFI doesn't undo it | read
+[D12] https://www.pcgameshardware.de/RAM-Hardware-154108/News/AGESA-BIOS-Update-1557784/ | PCGH: modes, ASRock 1.3.0.0a, ZenTimings 1.36 check, tRFC2=tRFC1, 884/480/390 example, don't stay on Normal | read
+[D13] https://www.noobfeed.com/articles/ddr5-refresh-modes-am5-fgr | Hynix M-die 6000CL28: Mixed >= Normal > FGR when tRFCsb << tRFC2 | read
+[D14] https://www.youtube.com/watch?v=0YiiTKYA16Y | Buildzoid Feb 2026: refresh modes on dual-rank Hynix 24Gb M-die | snippet (video)
+[D15] https://videocardz.com/newz/nvidia-reflex-2-remains-unreleased-18-months-after-announcement-rtx-owners-still-waiting | Reflex 2 still unreleased | snippet (402)
+[D16] https://newreleases.io/project/github/irusanov/ZenTimings/release/v1.36 | ZenTimings 1.36 "Display Bank Refresh Mode" | snippet
+[D17] https://github.com/irusanov/ZenTimings/releases | ZenTimings release list; 1.39 PawnIO | snippet
+[D18] https://www.patreon.com/buildzoid/posts/low-effort-rank-77403831 | Buildzoid low-effort Hynix 16Gb A/M-die timings at 6000 | snippet (403)
+[D19] https://fixgamelag.com/nvidia-610-driver-fix/ | 595.59 OC penalty, 610.47 G-SYNC pacing bug, 610.52 hotfix, 596.49 | read
+[D20] https://www.nvidia.com/en-us/geforce/forums/game-ready-drivers/13/586393/geforce-grd-61047-feedback-thread-released-52626/ | 610.47 feedback thread | snippet
+[D21] https://www.tweaktown.com/news/114936/nvidia-geforce-driver-621-40-fixes-ssd-write-issues-but-users-are-now-reporting-black-screens-and-flickering/index.html | 621.40 fixes SSD writes; black screens | snippet (403)
+[D22] https://www.windowslatest.com/2026/11/20/first-amd-now-nvidia-your-gpu-driver-could-be-quietly-wearing-out-your-windows-11-pcs-ssd-and-nvidia-hasnt-even-admitted-it/ | 621.14/621.24 nvlog.nvlgstg idle writes, rates, workaround | read
+[D23] https://forum.level1techs.com/t/fyi-there-are-reports-that-recent-nvidia-windows-drivers-seems-to-be-writing-to-disk-constantly-up-to-30gb-per-hour/260813 | 515 MB/5 min vs <2 MB on 621.01 | read
+[D24] https://www.guru3d.com/story/reports-indicate-recent-nvidia-geforce-drivers-may-generate-heavy-ssd-writes/ | 621.24 up to 30 GB/h; ASC suspicion | snippet
+[D25] https://www.guru3d.com/publish/comments/reports-indicate-recent-nvidia-geforce-drivers-may-generate-heavy-ssd-writes/ | commenter: read-only log + ASC idle off stopped growth | snippet
+[D26] https://www.techspot.com/article/3081-windows-11-vs-windows-10-gaming/ | 9800X3D 25H2 vs Win10 +4% 1080p/1440p, 0 at 4K | snippet
+[D27] https://techdows.com/windows-11-26h2-performance-and-gaming-what-changed.html | 26H2 = 25H2 files; no gaming item | snippet
+[D28] https://forums.blurbusters.com/viewtopic.php?t=13053 | CPU vs chipset USB: no latency difference (Reflex analyzer) | snippet (403)
+[D29] https://forums.blurbusters.com/viewtopic.php?t=13281 | 8 kHz devices and rear IO ports | snippet (403)
+[D30] https://forums.blurbusters.com/viewtopic.php?t=15161 | Debunking latency myths on 7800X3D/9800X3D (SMT, C-states, timer) | snippet (403)
+[D31] https://finance.sina.com.cn/tech/digi/2026-02-03/doc-inhkpqxc0230666.shtml | 13 x 9850X3D binning (sugi0lover/OCN via IT之家): all FCLK 2200, top 3 2233, 8200-8600 MT/s, Vcore | read (Chinese)
+[D32] https://download.gigabyte.com/FileList/Manual/mb_manual_b850m-gx-wf6e-ds3h_1004_e.pdf?v=154d21e4aba4ce50c169ba2d46939ea7 | USB port origin (CPU / CPU+USB2 hub / chipset) | snippet; seen before (same PDF)
+[D34] https://post.smzdm.com/p/a2qd75ld/ | 9850X3D CS2 6000C26 542/321 vs 4800C38 1% 281 | read (Chinese)
+[D36] https://www.pcgameshardware.de/Ryzen-7-9850X3D-CPU-281833/Specials/RAM-DDR5-4800-6000-Skalierung-Benchmark-Test-1492873/ | PCGH 16 games: P1 gaps up to ~20% | read (German)
+[D37] https://www.eteknix.com/amd-ryzen-7-9850x3d-memory-scaling-1080p-1440p-4k-tested/5/ | FCLK 2200 slower (−10%, −35 fps lows) | snippet (Cloudflare)
+[D38] https://www.hardwareluxx.de/community/threads/zen5-x3d-overclocking-thread-9800x3d-9850x3d-9900x3d-9950x3d.1360258/ | CO values, AIDA64 SHA3 test, WHEA/AER off by default, BO6 CO sensitivity, 2200→2167 no change | read (German)
+[D40] https://zod.kr/cpu/7995393 | 9850X3D + 5090, 18 games: RAM OC +9.1% avg, +16.7% 1% lows (Quasarzone data) | snippet (403, Korean)
+[D41] https://quasarzone.com/bbs/qf_cmr/views/2882339 | owner: 6400 1:1 + FCLK 2133 best, not 2200 | snippet (403, Korean)
+[D42] https://i2hard.ru/publications/50529/ | 9850X3D vs 9800X3D tuned: CO −30 vs −10, FCLK 2166 cap, per-game OC gains | read (Russian)
+[D43] https://forum.overclockers.ua/viewtopic.php?p=4137415 | "tREFI 65535 = 3/4 of the OC" | snippet (Ukrainian/Russian)
+[D45] https://www.tomshardware.com/pc-components/cpus/amd-ryzen-7-9850x3d-pbo-overclock-testing | PBO +0.9% avg; CS2 1% lows ~+21% on 9850X3D | snippet
+[D46] https://github.com/9Erza/CS2-Optimization-Guide | CS2 7800X3D CapFrameX: CPU Sets core0/SMT, HVCI, FACEIT AC, launch options | read
+[D47] https://hwbusters.com/?p=116220 | PresentMon 2.6: 78% less CPU, PSO compile metrics | read
+[D48] https://www.sohu.com/a/1079865456_163726 | TPU 9800X3D 8-kit scaling (FH6 1% +13%, 0.1% +16%, Elden Ring 0.1% +24%) via mydrivers | read (Chinese)
+[D49] https://www.tweaktown.com/news/113687/tests-show-ryzen-7-9800x3d-gains-only-2-more-performance-in-games-jumping-from-ddr5-4800-to-ddr5-8000/index.html | TPU 9800X3D scaling summary | snippet
+[D50] https://www.techpowerup.com/345555/amd-claims-1-fps-difference-on-ryzen-7-9850x3d-going-from-ddr5-6000-to-ddr5-4800 | AMD's ≤1.6% claim | snippet
+[D51] https://www.techpowerup.com/review/msi-geforce-rtx-5080-expert-oc/42.html | RTX 5080 manual OC +11% / +12% max PL | snippet (403)
+[D52] https://videocardz.com/newz/msi-afterburner-patch-unlocks-gddr7-memory-overclocking-up-to-36-gbps-on-rtx-5080 | Afterburner 4.6.6 b5 16555 patched DB, +3000 | snippet
+[D53] https://www.tomshardware.com/pc-components/gpus/msi-afterburner-update-enables-rtx-50-series-owners-to-push-their-gddr7-vram-up-to-36-gt-s | 36 GT/s unlock, ICs rated 28-32 GT/s | snippet
+[D54] https://forums.overclockers.co.uk/threads/5080-undervolt-overclock-thread-how-low-can-you-go.18999071/ | RTX 5080 owner OC/UV data (memory sweet spot, +400/+2000 Cyberpunk +12%, UV scores) | read
+[D55] https://www.thefpsreview.com/2025/02/07/overclocking-nvidia-geforce-rtx-5080-founders-edition/6 | 5080 FE +350/31 Gbps/+8% PL = +7-9% | read
+[D56] https://linustechtips.com/topic/1638318-best-undervolt-for-a-rtx-5080/ | 69% PL + OC Steel Nomad 86.6→81.4 | snippet
+[D57] https://www.tomshardware.com/pc-components/gpus/nvidia-driver-595-71-reportedly-limits-overclocks-on-some-geforce-gpus-but-not-all-troubled-driver-release-seems-to-stifle-voltages-on-rtx-40-and-50-series-cards | 595.71 voltage cap | snippet
+[D58] https://wccftech.com/nvidia-latest-drivers-might-be-restricting-voltages-on-rtx-50-gpus/ | "[FIXED]" voltage cap | snippet
+[D59] https://learn.microsoft.com/en-us/answers/questions/6071549/kb5132061-9-lower-multi-core-cpu-performance-on-ry | KB5132061 A/B/A on 9850X3D (CB −9%, Cyberpunk −6.4%), TSA hypothesis | read
+[D60] https://www.amd.com/en/resources/product-security/bulletin/amd-sb-7073.html | AMD TSA for Zen 5, firmware + OS needed (10 Nov 2026) | snippet (503)
+[D61] https://windowsforum.com/news/windows-11-kb5132061-expands-memory-integrity-gaming-performance-and-security-trade-offs.451887/ | HVCI auto-enable; 7600X Cyberpunk 1% low 124.5→116.8 | read
+[D62] https://www.techpowerup.com/354789/microsoft-turns-on-memory-integrity-for-more-windows-11-pcs-with-november-update | HVCI rollout details | snippet
+[D63] https://www.windowslatest.com/2026/11/11/windows-11-is-now-force-enabling-memory-integrity-a-feature-microsoft-admitted-can-hurt-gaming-performance-and-heres-how-to-turn-it-off/ | HVCI auto-enable, GMET note | snippet
+[D64] https://note.com/vast_flax7410/n/nfb14e4c3fbd8 | Japanese KB5132061 issue summary | read (Japanese)
+[D65] https://github.com/Orbmu2k/nvidiaProfileInspector/issues?q=is%3Aissue+sort%3Acreated-desc | NPI issues Oct-Nov 2026 (import failures, ACCESS_DENIED, 621.07) | read
+[D66] https://www.fpshub.com/1051461/benchmarking-dx11-vs-vulkan-performance-may-22-2026-build/ | CS2 DX11 vs Vulkan (9700X + 5070 Ti, 610.47) | read
+[D67] https://www.fpshub.com/1109685/9850x3d-ddr5-report/ | 9850X3D owner: CO −20 (−25 froze), +150, FCLK 2100, tREFI 65535 | read
+[D68] https://www.xilly.net/blog/fortnite-dx11-vs-dx12-performance-mode | Fortnite Perf mode DX11 vs DX12 on 9950X3D + 5080 | snippet
+[D69] https://club386.com/amd-ryzen-x3d-apex-legends/ | Apex May 2026 X3D physics stutter fix, >240 fps dip fix | read
+[D70] https://cradrs.github.io/eradrs2026/pdfs/20638.pdf | Rigoli & Padoin 2026: CS2 OOB vs "optimized" (+3.3% avg, p99 +1.78 ms, spikes 0.09%→11.75%) | read (PDF)
+[D71] https://www.pcgamesn.com/call-of-duty-black-ops-7/best-settings | BO7 settings (VRAM target 70) | snippet
+[D72] https://github.com/marekoth/CurveSmith | PawnIO per-core CO calibrator (Zen 3-5 incl. 9000X3D) | snippet
+[D73] https://github.com/BrightRaider/PboStudio | PawnIO CO tuning + per-core stress (CoreCycler successor) | snippet
+[D74] https://github.com/HorizonUnix/ZenMaster | PawnIO instead of WinRing0, per-core CO | snippet
+[D78] https://support.microsoft.com/en-us/windows/security/threat-malware-protection/microsoft-defender-antivirus-alert-vulnerabledriver-winnt-winring0 | Defender WinRing0 alert; lists ZenTimings, LHM | snippet
+[D80] https://techcommunity.microsoft.com/blog/windows-itpro-blog/advancing-windows-driver-security-removing-trust-for-the-cross-signed-driver-pro/4504818 | cross-signed driver trust removal | snippet
+[D81] https://www.thefpsreview.com/2026/03/30/microsofts-april-2026-windows-update-ends-trust-for-cross-signed-kernel-drivers/ | April 2026 CU, 24H2/25H2/26H1, allow-list | snippet
+[D82] https://playvalorant.com/en-us/news/game-updates/valorant-patch-notes-3-07 | Raw Input Buffer: major improvement with 8 kHz mice | snippet; seen before (en-gb copy)
+[D83] https://www.valodata.pro/news/valorant-raw-input-buffer-polling-rate-guide | 4-8 kHz without RIB = drops on flicks | snippet
+[D84] https://community.bitsum.com/forum/index.php?msg=73408 | Vanguard errors with Process Lasso CCD rule on Valorant (Mar 2026) | snippet
+[D85] https://forums.blurbusters.com/viewtopic.php?p=126813 | CS2 FACEIT: excluding CPU0 helped (anecdote) | snippet
+[D88] https://windowsforum.com/news/gigabyte-control-center-rgb-linked-to-rtx-50-gaming-stutter-on-windows-how-to-test.454489/ | GCC RGB commands to GPU MCU → frametime hitches (RTX 50) | read
+[D89] https://windowsforum.com/news/gigabyte-control-center-update-reportedly-fixes-rgb-linked-game-stutter-on-geforce-gpus.454636/ | GCC 26.11.19.01 / Nov 26 build reportedly fixes | read
+[D90] https://www.techspot.com/article/3147-amd-expo-ull-ultra-low-latency-memory/ | ULL kit +2% over EXPO | snippet
+[D91] https://www.tomshardware.com/pc-components/motherboards/various-vendors-add-amd-expo-ultra-low-latency-to-600-series-motherboards-in-latest-bios-updates-tech-tightens-memory-subtimings-on-compatible-kits-boosting-fps-by-up-to-4-percent | ULL needs certified DIMMs, up to 4% | snippet
+[D92] https://www.gdm.or.jp/pressrelease/2026/0601/637072 | GIGABYTE AGESA 1.3.0.1 ULL press release (5-7 ns with ULL kits) | snippet (Japanese)
+[D93] https://forum.level1techs.com/t/80gb-ddr5-from-two-different-kits-2x24-2x16-stable-at-5200-on-a-ryzen-9-9900x-auto-applied-the-wrong-trfc-and-silently-corrupted-memory/260758 | wrong Auto tRFC silently corrupted memory; Memtest86+ <9.00 hangs on Zen 5 | read
+[D94] https://www.tweaktown.com/news/114335/latest-geforce-hotfix-driver-loses-advanced-shader-delivery-support-but-fixes-video-playback-and-black-screen-bugs/index.html | 621.12 hotfix loses ASD | snippet
+[D95] https://www.gigabyte.com/us/Motherboard/B850M-GAMING-X-WIFI6E-rev-11/support | F11e listed as AGESA 1.3.0.1e (19 Oct 2026) | snippet (403)
+[D96] https://steamcommunity.com/sharedfiles/filedetails/?id=3587531963 | NVIDIA ReBAR forcing; NVIDIA App 11.0.9 per-game toggle (guide claim) | snippet
+[D97] https://www.igorslab.de/en/no-brainer-questionable-communication-and-a-missed-opportunity-benchmark-preview-of-amd-expo-1-2-and-ultra-low-latency-mode/ | simulated ULL +4.2% | snippet
+[D98] https://hardforum.com/threads/9850x3d-benchmarks.2045817/page-2 | owner CO/Curve Shaper/BCLK practice | read
+[D99] https://rog-forum.asus.com/t5/amd-800-series/asus-tuf-b850-plus-audio-clicks-crackling-windows-11/td-p/1128233 | B850 Realtek DPC: vendor UAD + GPU MSI mode partial fix | snippet
+[D100] https://forums.developer.nvidia.com/t/same-critical-driver-latency-issue-rtx-5060-ti-wsl2-nvlddmkm-sys/370836 | nvlddmkm DPC reports 2026 | snippet
+[D101] https://www.pccasegear.com/products/74164/v-color-manta-xfinity-rgb-32gb-2x16gb-6000mhz-cl30-ddr5-black | kit spec, no die revision published | snippet
+[D102] https://www.overclock.net/threads/anyone-know-if-this-is-hynix-a-die-or-hynix-m-die.1805951/ | tRFC 440 @ 6400 A-die vs M-die rule of thumb | snippet
+[D103] https://www.techpowerup.com/forums/goto/post?id=5161115 | M-die tRFC floor 460-484; tREFI first | snippet
+[D104] https://www.techreviewer.com/tech-specs/gigabyte-b850m-gaming-x-wifi6e-motherboard-specs/ | rear USB count (8) | snippet
+[D105] https://www.tomsguide.com/gaming/pc-gaming/deciphering-dlss-4-5-i-tested-nvidias-new-upscaler-and-figured-out-when-to-use-model-l-or-m | DLSS 4.5 model M cost on 5080 | snippet
+[D106] https://ithardware.pl/aktualnosci/amd_uspokaja_gracze_ram_ryzen_7_9850x3d-48221.html | Polish coverage of AMD's RAM claim | snippet (Polish)
+[D107] https://x.com/unikoshardware/status/2029464318782390366 | ASUS engineer: Mixed mode since AGESA 1203h; Kingbank SPD tRFC2/tRFCsb too tight | snippet
+[D108] https://forum.level1techs.com/t/9800x3d-amdip-demo-across-multiple-games/220039 | Afterburner causes dips on X3D; FCLK/timings affect dips | snippet
+[D109] https://forum.level1techs.com/t/intermittent-3-7-s-hard-freeze-audio-stops-no-tdr-after-upgrade-to-ryzen-7-9800x3d-dxgkrnl-nvlddmkm-dpc-spikes-fortnite-dx12-need-eyes-on-etl-wpa/235926 | 9800X3D Fortnite freeze, dxgkrnl/nvlddmkm DPC | snippet
+[D110] https://github.com/valleyofdoom/PC-Tuning/blob/main/bin/XHCI-IMOD-Interval.ps1 | (PC-Tuning) identify CPU xHCI via HWiNFO PCIe bus | snippet
+[D111] https://forums.guru3d.com/threads/pc-optimization-for-cs2.461456/ | 9800X3D CO −20 + FCLK 2167 for CS2 | snippet
+[D112] https://www.chiphell.com/thread-2440311-1-1.html | Chiphell Hynix DDR5 OC guide (ODT, 1:1) | snippet (Chinese)
+[D113] https://www.hardwareluxx.de/community/threads/die-ks-cpu-von-amd-der-ryzen-7-9850x3d-im-test.1376094/ | 9850X3D review thread: CO −30 stable (owner) | snippet (German)
+[D114] https://medium.com/@opinali/9070-xt-and-rtx-5080-undervolting-f0e117538ce3 | 5080 UV: 345→300 W Steel Nomad, no speedup | snippet
+[D115] https://docs.google.com/spreadsheets/d/19cLHgmX69KVP8WM42zTp8cQv2Nbkl4RMQVunovOrlvs/edit | CS2 DX11 vs Vulkan community sheet (Nov 2025) | snippet

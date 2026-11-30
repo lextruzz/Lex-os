@@ -64,6 +64,12 @@ Recommended:
   - `cl_net_buffer_ticks 0` [L].
 
   Everything else (rates, interp) is server-controlled or removed in CS2.
+- **Stay on DirectX 11** (the default): `-vulkan` measured -10.4% average and -6.8% 1% lows on an X3D system (round 4).
+- **Optional, CS2 only:** keeping `cs2.exe` off core 0 and the SMT sibling threads (Process Lasso "CPU Sets") measured
+  +8.4% average / +11.2% 1% lows on a 7800X3D. Never do this for Valorant: a Process Lasso CPU rule caused Vanguard
+  errors (March 2026 report). Benchmark it with LexBench on your PC.
+- For context: Memory Integrity costs CS2 about -2.8% average / -4.9% 1% lows and FACEIT's anti-cheat about
+  -4.9% / -6.2% in the same tester's data; both are required for FACEIT, so don't chase reviewer numbers made without them.
 - Anti-cheat (VAC): config/autoexec/launch options are safe. No file patching.
 
 ### 3.3 Valorant [H for path, M for keys]
@@ -76,6 +82,7 @@ Recommended:
     - Improve Clarity off, Bloom off, Distortion off, First-Person Shadows off
     - NVIDIA Reflex On+Boost
     - Multithreaded Rendering On
+    - **Raw Input Buffer On** if your mouse polls above 1000 Hz (Riot: "major performance improvement" with 8000 Hz mice)
 - Keys that exist in the file: `sg.ViewDistanceQuality`, `sg.AntiAliasingQuality`, `sg.ShadowQuality`, `sg.PostProcessQuality`, `sg.TextureQuality`, `sg.EffectsQuality`, `sg.FoliageQuality`, `sg.ShadingQuality` (0 = low), `FrameRateLimit`, `bUseVSync`, `bUseDynamicResolution`.
 - Engine.ini `[SystemSettings]` tweaks (r.* cvars) are widely claimed but unverified, and most are likely ignored in shipping. Vanguard monitors game files. **Do not ship Engine.ini edits** [L].
 

@@ -29,7 +29,7 @@ to hurt. **Sources** are listed per category in section 9; full tables (with eve
 | 4 | Load Optimized Defaults, then the security block (section 3, steps 3-8) | BIOS | Secure Boot On, fTPM On, IOMMU On, SVM On |
 | 5 | EXPO, then memory and CPU tuning one change at a time (section 3, steps 9-20) | BIOS | Each change passes its stress test |
 | 6 | Install Windows 11 Pro 25H2/26H2 from the Lex OS ISO, or apply on the current install | Windows | Signed in, online |
-| 7 | Drivers: AMD chipset 8.09.28.1124+, Realtek LAN/Wi-Fi/BT/audio, NVIDIA 595.97+ (581.94 minimum) | Windows | Device Manager has no unknown devices |
+| 7 | Drivers: AMD chipset 8.09.28.1124+, Realtek LAN/Wi-Fi/BT/audio, NVIDIA 621.40 (or 621.01 if 621.40 gives black screens; avoid 621.14/621.24) | Windows | Device Manager has no unknown devices |
 | 8 | Baseline benchmark: `bench\LexBench.ps1` in 2-3 games, 3 runs each | Windows | Baseline saved |
 | 9 | `playbook\Apply-Playbook.ps1` | Windows | Log ends with "done", PC restarted |
 | 10 | Compatibility check: `LexOS.ps1 -Action Check` (menu 7) | Windows | No FAIL rows |
@@ -113,7 +113,7 @@ Change **one thing at a time**, test, then move on. Save a profile (F3) after ev
 
 | # | Setting | Path | Value | Why | Risk |
 |---|---|---|---|---|---|
-| 1 | BIOS update | Q-Flash Plus: FAT32 stick, file renamed `gigabyte.bin`, red USB port, QF_PLUS button (PC off, PSU on) | **F11e** (AGESA 1.3.0.1d); F10 if F11e shows "beta"; F8 minimum | 9850X3D support, Riot pre-boot DMA fix, SK hynix Rowhammer fix | M (never cut power) |
+| 1 | BIOS update | Q-Flash Plus: FAT32 stick, file renamed `gigabyte.bin`, red USB port, QF_PLUS button (PC off, PSU on) | **F11e** (AGESA 1.3.0.1d/e); F10 if F11e shows "beta"; F8 minimum. Re-check ZenTimings after every flash | 9850X3D support, Riot pre-boot DMA fix, SK hynix Rowhammer fix | M (never cut power) |
 | 2 | Optimized defaults | Save & Exit > Load Optimized Defaults | — | Clean start after a flash | L |
 | 3 | CSM off | Boot > CSM Support † | Disabled | Needed for Secure Boot (VAN 9003) | L (GPT disk required) |
 | 4 | Secure Boot | Boot > Secure Boot † | Enabled (Standard; restore factory keys if Riot says STATUS_SB_POLICY) | VAN 9003 | L |
@@ -124,13 +124,15 @@ Change **one thing at a time**, test, then move on. Save a profile (F3) after ev
 | 9 | Above 4G + Re-Size BAR | Settings > IO Ports † | Enabled / Enabled | Needed for ReBAR; driver decides per game | L |
 | 10 | EXPO | Tweaker > XMP/EXPO Profile † | EXPO I (6000 CL30) | Rated profile (AMD spec is 5600: it's an overclock, test it) | M |
 | 11 | Memory test | — | TestMem5 (anta777 extreme) or OCCT memory 1 h, then y-cruncher VST | Proves EXPO stable before anything else | — |
-| 12 | FCLK | Tweaker > Infinity Fabric Frequency and Dividers † | 2000 → 2100 → 2133/2167 (stop at first error); UCLK DIV1 = on (1:1) | Lower latency; one 9850X3D sample topped out at 2167 | M |
+| 11b | **DDR5 refresh mode** (new since AGESA 1.2.8.0) | Read it in **ZenTimings 1.39+** ("Bank Refresh Mode"); the BIOS item is the Rowhammer "mixed mode" option (exact GIGABYTE menu unverified) | Set **Mixed** explicitly (the SK hynix Rowhammer fix). In Mixed mode tRFC2 and tRFCsb are live: if training fails, set tRFC2 = tRFC1 and raise tRFCsb | Old tunes assumed only tRFC1 mattered and now crash; Normal mode showed no gaming gain | M |
+| 11c | AMD error reporting | Settings > AMD CBS > NBIO > Advanced Error Reporting † (unverified on this board) | Enabled while tuning | FCLK/CO instability then shows up as WHEA errors in Event Viewer instead of silent crashes | L |
+| 12 | FCLK | Tweaker > Infinity Fabric Frequency and Dividers † | Test 2100, 2133, 2167, 2200; keep the one with the **best LexBench 1% lows**, not the highest that boots (VSOC 1.20-1.25 V). UCLK DIV1 = on (1:1) | Binned 9850X3Ds held 2200, but one review measured up to -10% FPS at 2200: the fastest setting is the one that measures best | M |
 | 13 | VSOC | Tweaker > VCORE SOC † | ≤ 1.30 V | Above 1.30 V risks the CPU | H if exceeded |
 | 14 | Memory Context Restore / Power Down | Tweaker > Advanced Memory Settings † | Enabled / Enabled (once stable) | Fast boots; no gaming cost | L |
-| 15 | Subtimings | Tweaker > Advanced Memory Settings > Memory Subtimings † | tREFI first (max, keep DIMMs < 50 °C), tRFC ≈ 480 clk (160 ns), tWR 48, tRTP 12, tRRDS/L 8/12, tFAW 32 | Biggest memory latency gains | M (stability, heat) |
+| 15 | Subtimings | Tweaker > Advanced Memory Settings > Memory Subtimings † | tREFI first (65535, or 50000 if DIMMs pass 50 °C), tRFC ≈ 480-500 clk, tRFC2 ≈ 400, tRFCsb ≈ 300 (Mixed mode), tWR 48, tRTP 12, tRRDS/L 8/12, tFAW 32, tRAS 30, tRC 68. Then TestMem5 3+ cycles, y-cruncher VT3 and **cold boots** | Biggest remaining lever: on a 9850X3D one owner measured +9.1% average and +16.7% 1% lows over 18 games; CS2 1% lows +14% from memory alone | M (stability, heat) |
 | 16 | PBO | Tweaker > Precision Boost Overdrive † (Advanced) | Limits: **Motherboard/stock (PPT 162 W)**; Boost Override **+200 MHz** | Games draw 108-117 W; more limit = only heat | M |
 | 17 | Curve Optimizer | inside PBO (or Settings > AMD Overclocking) † | Start **−15 all-core**, then per-core (expect −15 to −30, weak cores shallower) | Lower voltage = more boost at the same temperature | M |
-| 18 | CoreCycler | Windows | Prime95 SSE then AVX2, every core, 6 min/core/iteration, 3+ iterations | Negative CO passes all-core tests but crashes games | — |
+| 18 | CoreCycler | Windows | Prime95 SSE then AVX2, every core, 6 min/core/iteration, 3+ iterations; then an AIDA64 SHA3 loop | Negative CO passes all-core tests but crashes games (SHA3 froze at -30 where Cinebench passed) | — |
 | 19 | Global C-state / Power Supply Idle | Tweaker > Advanced CPU Settings † | Enabled / Auto | X3D boosts higher with idle states on | L |
 | 20 | Fans | F6 Smart Fan 6 | AIO pump on FAN2_PUMP at full; radiator fans by CPU temp | Cooler = higher X3D boost | L |
 | — | Leave alone | CPPC Preferred Cores, Spread Spectrum, DF C-states, TSME, "X3D Turbo Mode", "High Bandwidth/Low Latency Support" | Auto / Off | No gain data, or unstable (X3D Turbo: +40% power, mixed games) | — |
@@ -143,9 +145,9 @@ GPU-bound games that is worth more than any Windows tweak. Anti-cheat safe as lo
 
 | # | Step | How | Keep it if |
 |---|---|---|---|
-| G1 | Current driver | 595.97 or newer (the kit installs it) | — |
+| G1 | Current driver | 621.40, or 621.01 if 621.40 gives black screens (the kit installs the latest) | — |
 | G2 | Automatic tuning (easiest) | NVIDIA App > System > Performance > Automatic tuning (NVIDIA's own scanner, no third-party driver). Verify the menu on your app version | Games stay stable for a week of play |
-| G3 | Manual instead (more headroom) | MSI Afterburner (latest version only; older RTCore64.sys versions are blocked with Memory Integrity on): power limit to the card's maximum, core clock +150 MHz, then +25-50 MHz steps; memory +1000 MHz, then +250 MHz steps up to about +2000 | Each step passes 3DMark Steel Nomad stress test (20 loops, ≥97% frame-rate stability) and 30 min of your games. GDDR7 corrects its own errors: if FPS **drops** when memory goes up, step back |
+| G3 | Manual instead (more headroom) | MSI Afterburner (latest version only; older RTCore64.sys versions are blocked with Memory Integrity on): power limit to the card's maximum, core clock +150 MHz, then +25-50 MHz steps (RTX 5080s typically land around +300-400); memory +1000 MHz, then +250 MHz steps (gains stopped at +1000-1500 on two tested cards) | Each step passes 3DMark Steel Nomad stress test (20 loops, ≥97% frame-rate stability) **and** 30 min of your games (+500 core passed Steel Nomad but crashed games on one card). Measured: +7-12% FPS. GDDR7 corrects its own errors: if FPS **drops** when memory goes up, step back |
 | G4 | Or undervolt (cooler, same FPS) | Afterburner curve editor: flatten the curve at about 2900-3050 MHz / 0.950-0.985 V (one RTX 5080 held 3068 MHz at 965 mV, -20 W) | Same FPS or better in LexBench, no crashes |
 | G5 | Check the gain | LexBench in a GPU-bound game (high settings, 1440p/4K) before and after | ≥3% average FPS, no new stutter |
 
