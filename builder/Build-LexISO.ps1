@@ -54,6 +54,11 @@ param(
     [Security.SecureString]$LocalPassword,
     [switch]$AllowDeviceEncryption,
     [switch]$DisableDefender,
+    [string]$DriverDir,       # folder of EXTRACTED, signed driver INF folders (LAN, Wi-Fi, BT, audio) added to the image
+    [string]$KitDir,          # per-PC kit folder: FirstLogon.ps1 (+ installers\) runs once before Lex OS first boot
+    [string]$Locale,          # e.g. en-IN: region format + system locale, and setup skips the language screen
+    [string]$InputLocale,     # e.g. 4009:00004009 (English India keyboard); default = Windows' default for -Locale
+    [string]$TimeZone,        # e.g. 'India Standard Time'
     [switch]$Force
 )
 
@@ -182,9 +187,31 @@ Write-Host "  Edition:    $Edition"
 Write-Host "  First boot: Lex OS $FirstBootPreset preset"
 if ($Experimental) { Write-Host '  Image:      EXPERIMENTAL (leaner: Paint, Media Player, Snipping Tool, speech/narrator voices, PDF printer, SSH client removed)' -ForegroundColor Cyan }
 Write-Host "  Output:     $OutputIso"
-if ($FirstBootPreset -eq 'Extreme') {
-    Write-Host '  The Extreme preset turns OFF Defender real-time protection (only if Tamper Protection is off).' -ForegroundColor Yellow
+if ($FirstBootPreset -eq 'Experimental') {
+    Write-Host '  The Experimental preset turns OFF Defender real-time protection (only if Tamper Protection is off).' -ForegroundColor Yellow
+}
+if (@('Extreme', 'Experimental') -contains $FirstBootPreset) {
     Write-Host '  Memory Integrity, VBS and CPU security mitigations stay ON so FACEIT and Valorant work. Undo is in the Lex OS menu.' -ForegroundColor Yellow
+}
+if ($DriverDir) {
+    if (-not (Test-Path -LiteralPath $DriverDir)) { throw "Driver folder not found: $DriverDir" }
+    $DriverDir = (Resolve-Path -LiteralPath $DriverDir).Path
+    Write-Host "  Drivers:    $DriverDir (signed INF packages only)"
+}
+if ($KitDir) {
+    if (-not (Test-Path -LiteralPath (Join-Path $KitDir 'FirstLogon.ps1'))) { throw "Kit folder must contain FirstLogon.ps1: $KitDir" }
+    $KitDir = (Resolve-Path -LiteralPath $KitDir).Path
+    Write-Host "  Kit:        $KitDir (runs once at first sign-in, before Lex OS)"
+}
+if ($Locale) {
+    if ($Locale -notmatch '^[a-z]{2,3}-[A-Z]{2}$') { throw "-Locale must look like en-IN" }
+    Write-Host "  Region:     $Locale$(if ($TimeZone) { ", $TimeZone" })"
+}
+if ($InputLocale -and $InputLocale -notmatch '^[0-9a-fA-F]{4}:[0-9a-fA-F]{8}(;[0-9a-fA-F]{4}:[0-9a-fA-F]{8})*$') { throw '-InputLocale must look like 4009:00004009' }
+if ($TimeZone) {
+    $tzOk = $false
+    try { [void][TimeZoneInfo]::FindSystemTimeZoneById($TimeZone); $tzOk = $true } catch { }
+    if (-not $tzOk) { throw "Unknown time zone id '$TimeZone' (see: tzutil /l)" }
 }
 if ($FirstBootPreset -eq 'Max') {
     Write-Host '  MAX also turns OFF Memory Integrity, the hypervisor and (Intel) Spectre/Meltdown mitigations:' -ForegroundColor Magenta
@@ -347,7 +374,6 @@ try {
     }
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\WindowsCopilot' 'TurnOffWindowsCopilot' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 'REG_DWORD' '1'
-    Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsSpotlightFeatures' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\CloudContent' 'DisableTailoredExperiencesWithDiagnosticData' 'REG_DWORD' '1'
     Set-OfflineReg 'HKLM\LEX_DEFAULT\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions' 'REG_DWORD' '1'
     Set-OfflineReg "$cdm" 'SubscribedContent-310093Enabled' 'REG_DWORD' '0'
@@ -391,7 +417,7 @@ try {
     $scripts = Join-Path $MountDir 'Windows\Setup\Scripts'
     $lexDest = Join-Path $scripts 'LexOS'
     New-Item -ItemType Directory -Path $lexDest -Force | Out-Null
-    foreach ($item in @('LexOS.ps1', 'Start-LexOS.cmd', 'README.md', 'src', 'bench', 'docs', 'tools', 'assets')) {
+    foreach ($item in @('LexOS.ps1', 'Start-LexOS.cmd', 'README.md', 'src', 'bench', 'docs', 'tools', 'assets', 'playbook')) {
         $from = Join-Path $RepoRoot $item
         if (Test-Path -LiteralPath $from) { Copy-Item -LiteralPath $from -Destination $lexDest -Recurse -Force }
     }
@@ -410,13 +436,38 @@ try {
         else { Warn "missing assets\branding\$f (skipped)" }
     }
 
+    $kitLine = ''
+    if ($KitDir) {
+        Step 'Adding the per-PC kit'
+        $kitDest = Join-Path $lexDest 'kit'
+        New-Item -ItemType Directory -Path $kitDest -Force | Out-Null
+        Copy-Item -Path (Join-Path $KitDir '*') -Destination $kitDest -Recurse -Force
+        Get-ChildItem -LiteralPath $kitDest -Recurse -File -Force | Unblock-File -ErrorAction SilentlyContinue
+        # SetupComplete.cmd (runs as SYSTEM before the first sign-in) lives next to the first-logon script.
+        $sc = Join-Path $KitDir 'SetupComplete.cmd'
+        if (Test-Path -LiteralPath $sc) { Copy-Item -LiteralPath $sc -Destination (Join-Path $scripts 'SetupComplete.cmd') -Force; Info 'added SetupComplete.cmd' }
+        $kitLine = 'powershell -NoProfile -ExecutionPolicy Bypass -File "%SystemDrive%\LexOS\kit\FirstLogon.ps1"'
+        Info "kit copied ($(@(Get-ChildItem -LiteralPath $kitDest -Recurse -File).Count) files)"
+    }
     $firstLogon = @"
 @echo off
-:: Lex OS first sign-in: install the toolkit to C:\LexOS, then run the branded setup screen.
+:: Lex OS first sign-in: install the toolkit to C:\LexOS, run the per-PC kit (if any), then the branded setup screen.
 xcopy "%WINDIR%\Setup\Scripts\LexOS" "%SystemDrive%\LexOS\" /E /I /Y /Q >nul
+$kitLine
 powershell -NoProfile -ExecutionPolicy Bypass -File "%SystemDrive%\LexOS\src\FirstBoot.ps1" -Preset $FirstBootPreset
 "@
     Set-Content -Path (Join-Path $scripts 'LexOS-FirstLogon.cmd') -Value $firstLogon -Encoding ASCII
+
+    if ($DriverDir) {
+        Step 'Adding drivers'
+        # Signed packages only: /ForceUnsigned would break the driver signature check that Vanguard and FACEIT rely on.
+        $infs = @(Get-ChildItem -LiteralPath $DriverDir -Recurse -Filter '*.inf' -File -ErrorAction SilentlyContinue)
+        if ($infs.Count -eq 0) { Warn "no .inf files under $DriverDir (extract the vendor ZIP/EXE first); no drivers added" }
+        else {
+            Add-WindowsDriver -Path $MountDir -Driver $DriverDir -Recurse -ErrorAction Stop | Out-Null
+            Info "$($infs.Count) driver package(s) added from $DriverDir"
+        }
+    }
 
     # ------------------------------------------------------------------ 8. shrink
     Step 'Cleaning the component store (this is the slow part)'
@@ -471,15 +522,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%SystemDrive%\LexOS\src\Fir
 <?xml version="1.0" encoding="utf-8"?>
 <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
   <settings pass="windowsPE">
-    <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+%PEINTL%    <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <UserData>
         <AcceptEula>true</AcceptEula>
       </UserData>
     </component>
   </settings>
   <settings pass="oobeSystem">
-    <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
-%ACCOUNT%      <OOBE>
+%OOBEINTL%    <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+%ACCOUNT%%TIMEZONE%      <OOBE>
         <HideEULAPage>true</HideEULAPage>
         <HideOnlineAccountScreens>true</HideOnlineAccountScreens>
         <ProtectYourPC>3</ProtectYourPC>
@@ -495,6 +546,31 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%SystemDrive%\LexOS\src\Fir
   </settings>
 </unattend>
 '@
+    $peIntl = ''; $oobeIntl = ''; $tzXml = ''
+    if ($Locale) {
+        # Display language must be one the ISO contains (Windows has no en-IN display language); take it from the image.
+        $ui = 'en-US'
+        try { $langs = @((Get-WindowsImage -ImagePath $final -Index 1).Languages); if ($langs.Count -gt 0 -and $langs[0]) { $ui = "$($langs[0])" } } catch { }
+        $inp = $InputLocale
+        if (-not $inp) { $inp = $Locale }   # a locale name makes setup use that locale's default keyboard
+        $intl = "<InputLocale>$inp</InputLocale><SystemLocale>$Locale</SystemLocale><UILanguage>$ui</UILanguage><UserLocale>$Locale</UserLocale>"
+        $peIntl = @"
+    <component name="Microsoft-Windows-International-Core-WinPE" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+      <SetupUILanguage><UILanguage>$ui</UILanguage></SetupUILanguage>
+      $intl
+    </component>
+
+"@
+        $oobeIntl = @"
+    <component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+      $intl
+    </component>
+
+"@
+        Info "region $Locale, keyboard $inp, display language $ui"
+    }
+    if ($TimeZone) { $tzXml = "      <TimeZone>$([Security.SecurityElement]::Escape($TimeZone))</TimeZone>`r`n" }
+    $unattend = $unattend.Replace('%PEINTL%', $peIntl).Replace('%OOBEINTL%', $oobeIntl).Replace('%TIMEZONE%', $tzXml)
     $unattend = $unattend.Replace('processorArchitecture="amd64"', "processorArchitecture=`"$arch`"").Replace("%ACCOUNT%", $accountXml)
     Set-Content -Path (Join-Path $IsoDir 'autounattend.xml') -Value $unattend -Encoding UTF8
 

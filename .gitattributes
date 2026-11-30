@@ -6,3 +6,5 @@
 *.png binary
 *.bmp binary
 *.ico binary
+*.reg text eol=crlf
+*.xml text eol=crlf

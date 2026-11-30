@@ -66,6 +66,7 @@ Disk selection in setup stays manual, so it never wipes a drive by itself.
 | `tools/` | Optional: NVIDIA Profile Inspector for the NVIDIA tweak. |
 | `docs/BENCHMARKING.md` | How to get numbers that hold up when people re-test them. |
 | `docs/PLAYBOOK-9850X3D.md` | Complete plan for the 9850X3D + B850M GAMING X WIFI6E + RTX 5080 PC: BIOS order with GIGABYTE menu paths, every Windows change in one table, high-risk list, testing plan. |
+| `kit/9850X3D-B850M/` | Build kit for that PC (India): drivers + runtimes + NVIDIA driver at first sign-in, region/keyboard/time zone preset, answer file, SetupComplete, revert. Start with `BUILD-GUIDE.md`. |
 | `playbook/` | `Apply-Playbook.ps1` (restore point + registry backup + Extreme + compatibility check, logged) and `Revert-Playbook.ps1`. |
 | `docs/REGISTRY-AUDIT.md` | Round-3 audit: every value Lex OS sets, checked against Microsoft docs, tweak packs and measurements. |
 
