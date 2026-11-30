@@ -14,7 +14,7 @@
       3. Removes optional components (IE mode, WordPad, Steps Recorder, Quick Assist, Fax/Scan,
          handwriting/math, legacy Media Player, PowerShell ISE, Recall, PowerShell 2.0, Work Folders).
          Text recognition (OCR), Windows Hello face and Print to PDF are kept.
-      4. Removes OneDrive setup (OneDrive can still be installed later), stops the Outlook/Dev Home
+      4. Stops the OneDrive auto-install (OneDrive can still be installed later), stops the Outlook/Dev Home
          setup-time auto-installs, turns off reserved storage.
       5. Local account: -LocalUser creates it in the answer file (works even online on 24H2/25H2);
          without it, setup offers an interactive local account where Windows still allows it.
