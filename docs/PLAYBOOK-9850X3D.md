@@ -161,7 +161,7 @@ because they're harmless and documented). Nothing from 2.2 or section 6.
    power plan, NVIDIA profile, devices and NIC settings).
 2. Optional `-ImportBackup <folder>`: re-imports the `.reg` files from the Apply backup as a second net
    (use only if the Lex OS undo reported errors).
-3. Logs to `revert.log` and reminds you of the restore point (`rstrui.exe`) as the last resort.
+3. Logs to `%ProgramData%\LexOS\playbook-backup\revert-<time>.log` and reminds you of the restore point (`rstrui.exe`) as the last resort.
 
 ---
 

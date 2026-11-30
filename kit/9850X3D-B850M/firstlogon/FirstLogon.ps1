@@ -27,6 +27,7 @@ $NvidiaPsid   = 131; $NvidiaPfid = 1065  # GeForce RTX 50 Series / RTX 5080 (NVI
 $NvidiaOsId   = 135                      # Windows 11
 
 $ErrorActionPreference = 'Continue'
+$ProgressPreference = 'SilentlyContinue'   # PowerShell 5.1's progress bar slows big downloads (NVIDIA ~1 GB) many times over
 $Installers = Join-Path $PSScriptRoot 'installers'
 if ($Stage -eq 'System') { $log = Join-Path $env:WINDIR 'Temp\LexOS-kit-system.log' }
 else {
@@ -100,7 +101,7 @@ else {
     if ($path) {
         $dx = Join-Path $env:TEMP 'lexos-dx'
         New-Item -ItemType Directory -Path $dx -Force | Out-Null
-        $p = Start-Process -FilePath $path -ArgumentList @('/Q', '/C', "/T:$dx") -Wait -PassThru -WindowStyle Hidden
+        $p = Start-Process -FilePath $path -ArgumentList @('/Q', '/C', "/T:`"$dx`"") -Wait -PassThru -WindowStyle Hidden
         $setup = Join-Path $dx 'DXSETUP.exe'
         if ($p.ExitCode -eq 0 -and (Test-Path $setup)) { [void](Invoke-Installer $setup @('/silent') @(0) 'DirectX June 2010 runtime') }
         else { Say 'DirectX runtime could not be unpacked' 'Yellow' }
