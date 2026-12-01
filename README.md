@@ -111,6 +111,11 @@ Run `.\LexOS.ps1 -Action List` to see every tweak with a one-line explanation.
 
 ## Quick start (on your Windows PC)
 
+**Lex OS app (LexOS.exe):** double-click **`Build-LexOS-Exe.cmd`** once. It builds `LexOS.exe` on your PC from
+`src/launcher/LexOS.cs` with the C# compiler built into Windows (Lex OS icon, admin prompt, version info; built
+locally, so no "unknown app" warning). The app has buttons for setup, the menu, LexBench, LexTune, the compatibility
+check, the PC report, the anti-cheat and Store/Xbox fixes and undo. Keep it in the Lex OS folder.
+
 **One click, no reinstall:** extract the zip, double-click **`Setup-LexOS.cmd`**. It makes the PC report, runs the
 compatibility check, offers the latest NVIDIA driver and NVIDIA Profile Inspector, applies Lex OS Experimental
 (restore point first), checks again and offers a restart. Benchmark stock Windows before running it if you want a
