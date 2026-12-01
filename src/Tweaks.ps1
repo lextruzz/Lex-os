@@ -1540,8 +1540,8 @@ public static class LexTimer {
         }
         @{
             Id = 'services-rip'; Name = 'Every unused Windows service ripped out'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
-            Summary = 'Disables about 125 services a gaming-only PC never uses, including ones set to Manual: remote desktop, file sharing, VPN, network discovery, phone, location, sensors, payments, Hyper-V, mixed reality, AI, printing, scanning, backup, Edge update, device management and more.'
-            Notes = 'Overkill: stops anything not needed for gaming, voice chat and the desktop. Breaks: Remote Desktop into this PC, Windows file sharing, built-in VPNs, printers, scanners, phone file transfer, Phone Link, Nearby Share, Windows Backup, WSL/Sandbox/Hyper-V, auto time zone, Mail/Calendar sync, the media flyout and Game Bar recording. Kept so Valorant, Fortnite and the PC still work: Vanguard, Easy Anti-Cheat, TPM, CryptSvc, time sync, WMI, firewall, network, audio, mic permissions, sign-in/PIN, Start menu, typing, notifications, controllers, Task Scheduler, restore points, SSD TRIM and installers. Undo puts every service back exactly as it was.'
+            Summary = 'Disables about 120 services a gaming-only PC never uses, including ones set to Manual: remote desktop, file sharing, VPN, network discovery, phone, location, sensors, payments, Hyper-V, mixed reality, AI, printing, backup, Edge update, device management and more.'
+            Notes = 'Overkill: stops anything not needed for gaming, voice chat and the desktop. Breaks: Remote Desktop into this PC, Windows file sharing, built-in VPNs, printers, phone file transfer, Phone Link, Nearby Share, Windows Backup, WSL/Sandbox/Hyper-V, auto time zone, Mail/Calendar sync, the media flyout and Game Bar recording. Kept so Valorant, Fortnite and the PC still work: Vanguard, Easy Anti-Cheat, TPM, CryptSvc, time sync, WMI, firewall, network, audio, mic permissions, sign-in/PIN, Start menu, typing, notifications, controllers, the camera, Task Scheduler, restore points, SSD TRIM and installers. Undo puts every service back exactly as it was.'
             Services = @(
                 foreach ($n in @(
                     # remote access, file sharing, VPN, network discovery
@@ -1561,7 +1561,7 @@ public static class LexTimer {
                     'WSAIFabricSvc', 'MixedRealityOpenXRSvc', 'spectrum', 'SharedRealitySvc', 'perceptionsimulation', 'embeddedmode',
                     # printing, scanning, phones/cameras over USB, AutoPlay, backup
                     'PrintWorkflowUserSvc', 'McpManagementService', 'PrintDeviceConfigurationService', 'PrintScanBrokerService',
-                    'StiSvc', 'WiaRpc', 'WPDBusEnum', 'ShellHWDetection', 'wbengine', 'SDRSVC', 'fhsvc',
+                    'WPDBusEnum', 'ShellHWDetection', 'wbengine', 'SDRSVC', 'fhsvc',
                     # updates, Edge, web threat defence, device management, diagnostics, smart cards, misc
                     'BITS', 'edgeupdate', 'edgeupdatem', 'MicrosoftEdgeElevationService', 'webthreatdefsvc', 'webthreatdefusersvc',
                     'uhssvc', 'PushToInstall', 'DmEnrollmentSvc', 'EntAppSvc', 'WManSvc', 'dcsvc', 'whesvc',
@@ -1570,6 +1570,8 @@ public static class LexTimer {
                     'SCardSvr', 'ScDeviceEnum', 'SCPolicySvc', 'CertPropSvc'
                 )) { @{ Name = $n; StartupType = 'Disabled' } }
             )
+            # Camera services are always kept (owner's choice); an earlier build also disabled these two.
+            Legacy = @( foreach ($n in @('StiSvc', 'WiaRpc')) { @{ Path = "HKLM:\SYSTEM\CurrentControlSet\Services\$n"; Name = 'Start' } } )
         }
         @{
             Id = 'bluetooth-off'; Name = 'Bluetooth services off (when nothing is paired)'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
@@ -1598,12 +1600,10 @@ public static class LexTimer {
             Services = @( @{ Name = 'WlanSvc'; StartupType = 'Disabled' } )
         }
         @{
-            Id = 'camera-off'; Name = 'Camera service off (when no webcam is connected)'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
-            Summary = 'Disables the Windows Camera Frame Server when no webcam is plugged in.'
-            Notes = 'Overkill: skipped automatically if a webcam is connected. Plugging one in later needs undo.'
-            Condition = {
-                if (@(Get-PnpDevice -PresentOnly -Class Camera -ErrorAction SilentlyContinue).Count -gt 0) { return 'a webcam is connected, so the camera service stays on' }
-            }
+            Id = 'camera-off'; Name = 'Camera service off (retired)'; Category = 'Background'; Level = 'Retired'; Reboot = $true
+            Summary = 'Retired: the camera is always kept on. Kept here only so undo restores it on PCs that had it.'
+            Notes = 'Retired: camera services are never turned off.'
+            Condition = { return 'retired: the camera is always kept on' }
             Services = @(
                 @{ Name = 'FrameServer'; StartupType = 'Disabled' }
                 @{ Name = 'FrameServerMonitor'; StartupType = 'Disabled' }
