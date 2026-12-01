@@ -5,7 +5,9 @@
 .DESCRIPTION
     1. PC report -> Desktop\LexOS-PC-Report.txt (send it for tuning advice).
     2. Compatibility check (Valorant, FACEIT, Store, Xbox) before any change.
-    3. Optional: update the NVIDIA driver to the latest Game Ready driver (signature checked).
+    3. Asks to turn back on services other tweak tools disabled that Windows needs (restore points, Store,
+       Xbox, crash logs, LexTune) and UAC. They cost no FPS.
+    3b. Optional: update the NVIDIA driver to the latest Game Ready driver (signature checked).
     4. Optional: download NVIDIA Profile Inspector into tools\ (needed for the NVIDIA profile tweak).
     5. Applies the Lex OS Experimental preset with a restore point (everything that keeps Valorant, FACEIT,
        Fortnite, CS2, Store and Xbox working).
@@ -38,6 +40,48 @@ Step 'PC report (saved to your desktop)'
 
 Step 'Compatibility check before changes'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lexos -Action Check | Out-Host
+
+# ---- Services other tweak packs disabled that Windows, the Store, restore points and LexTune need
+Step 'Services other tweak tools turned off'
+$svcRoot = 'HKLM:\SYSTEM\CurrentControlSet\Services'
+$needed = @(
+    @{ N = 'Winmgmt';        S = 2; T = 'WMI (hardware info, Lex OS checks)' },
+    @{ N = 'Schedule';       S = 2; T = 'Task Scheduler (SSD TRIM, updates, LexTune)' },
+    @{ N = 'EventLog';       S = 2; T = 'Windows Event Log (crash and WHEA hardware-error logs)' },
+    @{ N = 'VSS';            S = 3; T = 'Volume Shadow Copy (restore points)' },
+    @{ N = 'swprv';          S = 3; T = 'Microsoft Software Shadow Copy Provider (restore points)' },
+    @{ N = 'BFE';            S = 2; T = 'Base Filtering Engine (firewall, Xbox networking, VPNs)' },
+    @{ N = 'mpssvc';         S = 2; T = 'Windows Firewall' },
+    @{ N = 'wuauserv';       S = 3; T = 'Windows Update (Store and Xbox app downloads)' },
+    @{ N = 'InstallService'; S = 3; T = 'Microsoft Store Install Service' },
+    @{ N = 'AppXSvc';        S = 3; T = 'AppX Deployment Service (Store apps)' },
+    @{ N = 'ClipSVC';        S = 3; T = 'Client License Service (Store licences)' }
+)
+$broken = @(foreach ($s in $needed) {
+    $k = Join-Path $svcRoot $s.N
+    if (-not (Test-Path -LiteralPath $k)) { continue }
+    if ((Get-ItemProperty -LiteralPath $k -Name Start -ErrorAction SilentlyContinue).Start -eq 4) { $s }
+})
+$polSys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+$uacOff = ((Get-ItemProperty -Path $polSys -Name EnableLUA -ErrorAction SilentlyContinue).EnableLUA -eq 0)
+if ($broken.Count -eq 0 -and -not $uacOff) { Write-Host '  None. Good.' -ForegroundColor Green }
+else {
+    foreach ($s in $broken) { Write-Host "  Disabled: $($s.T)" -ForegroundColor Yellow }
+    if ($uacOff) { Write-Host '  UAC is off: Microsoft Store and Xbox apps will not open.' -ForegroundColor Yellow }
+    Write-Host '  Lex OS never turns these off: they cost no FPS, and restore points, the Store, Xbox and LexTune need them.' -ForegroundColor DarkGray
+    if ((Ask '  Turn them back on (Windows defaults, active after the restart)? (y/n): ') -eq 'y') {
+        foreach ($s in $broken) {
+            try {
+                Set-ItemProperty -LiteralPath (Join-Path $svcRoot $s.N) -Name Start -Value $s.S -Type DWord -ErrorAction Stop
+                Write-Host "  On: $($s.T)" -ForegroundColor Green
+            } catch { Write-Host "  Could not change $($s.N): $($_.Exception.Message). A repair install fixes it." -ForegroundColor Red }
+        }
+        if ($uacOff) {
+            try { Set-ItemProperty -Path $polSys -Name EnableLUA -Value 1 -Type DWord -ErrorAction Stop; Write-Host '  UAC on (after the restart).' -ForegroundColor Green }
+            catch { Write-Host "  Could not turn UAC on: $($_.Exception.Message)" -ForegroundColor Red }
+        }
+    }
+}
 
 # ---- NVIDIA driver
 $nv = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*NVIDIA*' } | Select-Object -First 1
