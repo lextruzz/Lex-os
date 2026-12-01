@@ -94,14 +94,15 @@ function Compare-ToBest([string]$BestPath, [string]$NewPath) {
     $dLow   = Get-Pct $a.Total.Low1 $b.Total.Low1
     $dLow01 = Get-Pct $a.Total.Low01 $b.Total.Low01
     # Noise floors per metric (1% lows are far noisier than the average), from the run-to-run spread of
-    # both captures. A tweak must beat the noise on one metric and not lose anything on the other.
+    # both captures. A tweak must beat the noise on one metric and not lose more than noise on the other.
     $nAvg = [Math]::Max(1.5, [Math]::Max((Get-Spread $a 'AvgFps'), (Get-Spread $b 'AvgFps')))
     $nLow = [Math]::Max(3.0, [Math]::Max((Get-Spread $a 'Low1'), (Get-Spread $b 'Low1')))
-    $keep = (($dLow -ge $nLow -and $dAvg -ge 0) -or ($dAvg -ge $nAvg -and $dLow -ge 0))
+    $keep = (($dLow -ge $nLow -and $dAvg -ge -$nAvg) -or ($dAvg -ge $nAvg -and $dLow -ge -$nLow))
     # Never keep a tweak that adds stutter: frames over twice the median must not rise beyond noise
     # (a 2026 CS2 study saw +3.3% average FPS while spikes went from 0.09% to 11.75%). Older results lack the field.
     $sa = $a.Total.SpikePct; $sb = $b.Total.SpikePct
-    if ($null -ne $sa -and $null -ne $sb -and [double]$sb -gt ([double]$sa * 1.25 + 0.05)) { $keep = $false }
+    # Spike share is noisy at high FPS (about 1.25 ms median at 800 FPS), so allow 0.3 points plus 25%.
+    if ($null -ne $sa -and $null -ne $sb -and [double]$sb -gt ([double]$sa * 1.25 + 0.3)) { $keep = $false }
     return [pscustomobject]@{
         Avg = [Math]::Round($dAvg, 1); Low1 = [Math]::Round($dLow, 1); Low01 = [Math]::Round($dLow01, 1)
         Noise = ("avg {0:N1}% / 1% low {1:N1}%" -f $nAvg, $nLow); Keep = $keep
@@ -139,7 +140,8 @@ function Clear-Session {
     # Undo a tweak that was applied but never measured, then forget the session.
     if (Test-Path $StatePath) {
         $old = Read-State
-        if ("$($old.Phase)" -eq 'measure' -and @($old.Queue).Count -gt [int]$old.Index) {
+        # 'apply' too: an interruption right after applying (before the phase was saved) leaves it on.
+        if (@('measure', 'apply') -contains "$($old.Phase)" -and @($old.Queue).Count -gt [int]$old.Index) {
             $pending = @($old.Queue)[[int]$old.Index]
             if (Test-Applied $pending) {
                 Say "Undoing $pending (it was applied but not measured)." 'Yellow'
@@ -159,7 +161,7 @@ Write-Host ''
 Write-Host '  LEXTUNE - keep only the tweaks that win on this PC' -ForegroundColor Cyan
 
 # Preflight: PresentMon records the frame times; Task Scheduler resumes LexTune after each restart.
-if (-not (Get-ChildItem -Path (Join-Path $PSScriptRoot 'tools') -Filter 'PresentMon*.exe' -ErrorAction SilentlyContinue)) {
+if (-not @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'tools') -Filter 'PresentMon*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Service|Setup|Capture|Overlay' })) {
     Say 'PresentMon (the frame-time recorder) is not in bench\tools yet.' 'Yellow'
     if ("$(Read-Host '  Download it now from Intel on GitHub (signature checked)? (y/n)')".Trim() -ne 'y') { return }
     if (-not (& (Join-Path $PSScriptRoot 'Get-PresentMon.ps1'))) { return }
@@ -244,6 +246,11 @@ while ($true) {
     }
 
     if ($s.Phase -eq 'measure') {
+        if (-not (Test-Applied $id)) {
+            # Interrupted after an undo but before the step was saved: test it properly again.
+            Say "$($t.Name) is not on (an earlier run was interrupted); applying it again." 'Yellow'
+            $s.Phase = 'apply'; Save-State $s; continue
+        }
         if ($resumedAfterReboot) {
             # Windows does startup work for a while after sign-in; measuring right away biases against the tweak.
             for ($w = 120; $w -gt 0; $w -= 10) { Write-Host "`r  Letting Windows settle after the restart: $w s " -NoNewline -ForegroundColor DarkGray; Start-Sleep -Seconds 10 }

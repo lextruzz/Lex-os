@@ -6,3 +6,4 @@ builder/tools/*.exe
 tools/*.dll
 tools/*.exe
 tools/*.xml
+tests/work/

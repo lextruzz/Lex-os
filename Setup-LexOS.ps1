@@ -76,12 +76,18 @@ else {
     if ($uacOff) { Write-Host '  UAC is off: Microsoft Store and Xbox apps will not open.' -ForegroundColor Yellow }
     Write-Host '  Lex OS never turns these off: they cost no FPS, and restore points, the Store, Xbox and LexTune need them.' -ForegroundColor DarkGray
     if ((Ask '  Turn them back on (Windows defaults, active after the restart)? (y/n): ') -eq 'y') {
+        $needRestart = $false
         foreach ($s in $broken) {
+            # Through the Service Control Manager first, so it works right away (restore points need VSS now);
+            # protected services (Task Scheduler, Event Log) only take the registry value and a restart.
+            $live = $false
+            try { Set-Service -Name $s.N -StartupType $(if ($s.S -eq 2) { 'Automatic' } else { 'Manual' }) -ErrorAction Stop; $live = $true } catch { }
             try {
-                Set-ItemProperty -LiteralPath (Join-Path $svcRoot $s.N) -Name Start -Value $s.S -Type DWord -ErrorAction Stop
-                Write-Host "  On: $($s.T)" -ForegroundColor Green
+                if (-not $live) { Set-ItemProperty -LiteralPath (Join-Path $svcRoot $s.N) -Name Start -Value $s.S -Type DWord -ErrorAction Stop; $needRestart = $true }
+                Write-Host ("  On: {0}{1}" -f $s.T, $(if ($live) { '' } else { ' (after the restart)' })) -ForegroundColor Green
             } catch { Write-Host "  Could not change $($s.N): $($_.Exception.Message). A repair install fixes it." -ForegroundColor Red }
         }
+        if ($needRestart) { Write-Host '  Some need a restart. Lex OS skips the few tweaks that need them now; run Setup again after the restart to finish.' -ForegroundColor Yellow }
         if ($uacOff) {
             try { Set-ItemProperty -Path $polSys -Name EnableLUA -Value 1 -Type DWord -ErrorAction Stop; Write-Host '  UAC on (after the restart).' -ForegroundColor Green }
             catch { Write-Host "  Could not turn UAC on: $($_.Exception.Message)" -ForegroundColor Red }
@@ -91,7 +97,8 @@ else {
 
 # ---- NVIDIA driver
 $nv = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*NVIDIA*' } | Select-Object -First 1
-if ($nv) {
+if ($nv -and "$($nv.Name)" -notmatch 'RTX') { Write-Host '  NVIDIA driver: get the one for your card from nvidia.com (the automatic download is for RTX cards).' -ForegroundColor DarkGray }
+elseif ($nv) {
     Step 'NVIDIA driver'
     $d = "$($nv.DriverVersion)" -replace '\D', ''
     $cur = 0.0
@@ -146,7 +153,7 @@ if (-not (Get-ChildItem -Path $pmDir -Filter 'PresentMon*.exe' -ErrorAction Sile
     if ((Ask '  Download Intel PresentMon from its GitHub releases? (y/n): ') -eq 'y') { & (Join-Path $root 'bench\Get-PresentMon.ps1') | Out-Null }
 }
 
-Step "Applying Lex OS $Preset (a restore point is made first)"
+Step "Applying Lex OS $Preset (it tries to make a restore point first)"
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lexos -Action Apply -Preset $Preset -Force | Out-Host
 
 Step 'Compatibility check after changes'

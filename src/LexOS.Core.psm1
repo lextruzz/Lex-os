@@ -93,14 +93,62 @@ function Read-LexState {
 
 function Save-LexState {
     $json = $script:State | ConvertTo-Json -Depth 10
-    $tmp = "$($script:StatePath).tmp"
-    Set-Content -Path $tmp -Value $json -Encoding UTF8
-    Move-Item -Path $tmp -Destination $script:StatePath -Force
+    $tmp = "$($script:StatePath).$PID.tmp"
+    # Antivirus or backup tools can hold the file for a moment: retry before giving up.
+    for ($i = 1; $i -le 5; $i++) {
+        try {
+            Set-Content -Path $tmp -Value $json -Encoding UTF8 -ErrorAction Stop
+            Move-Item -Path $tmp -Destination $script:StatePath -Force -ErrorAction Stop
+            return
+        } catch { if ($i -eq 5) { throw }; Start-Sleep -Milliseconds (200 * $i) }
+    }
 }
 
 function Test-LexTweakApplied {
     param([Parameter(Mandatory)][string]$Id)
     return $script:State.Applied.ContainsKey($Id)
+}
+
+# ---------------------------------------------------------------- apply order (for values two tweaks both change)
+
+function Get-LexNextSeq {
+    $max = 0
+    foreach ($r in @($script:State.Applied.Values)) {
+        if ($r -is [hashtable] -and $r.ContainsKey('Seq') -and [int64]$r.Seq -gt $max) { $max = [int64]$r.Seq }
+    }
+    return $max + 1
+}
+
+function Get-LexAppliedTime($Record) {
+    try {
+        $v = $Record['AppliedAt']
+        if ($v -is [datetime]) { return [DateTimeOffset]$v }
+        return [DateTimeOffset]::Parse("$v", [Globalization.CultureInfo]::InvariantCulture)
+    } catch { return [DateTimeOffset]::MinValue }
+}
+
+function Test-LexAppliedAfter($A, $B) {
+    # True when record A was applied after record B. Records from older versions have no Seq: they are older.
+    $sa = -1; $sb = -1
+    if ($A.ContainsKey('Seq')) { $sa = [int64]$A.Seq }
+    if ($B.ContainsKey('Seq')) { $sb = [int64]$B.Seq }
+    if ($sa -ne $sb) { return $sa -gt $sb }
+    return (Get-LexAppliedTime $A) -gt (Get-LexAppliedTime $B)
+}
+
+function Find-LexLaterWriter {
+    # The applied tweak that changed this same value next after $Record (it saved our value as its "before").
+    param([string]$Id, [hashtable]$Record, [string]$Path, [string]$Name)
+    $best = $null; $bestRec = $null
+    foreach ($k in @($script:State.Applied.Keys)) {
+        if ($k -eq $Id) { continue }
+        $r = $script:State.Applied[$k]
+        if (-not ($r -is [hashtable]) -or -not $r.ContainsKey('Registry') -or -not $r.Registry) { continue }
+        $hit = @(@($r.Registry) | Where-Object { $_ -and "$($_.Path)" -eq $Path -and "$($_.Name)" -eq $Name }).Count -gt 0
+        if (-not $hit -or -not (Test-LexAppliedAfter $r $Record)) { continue }
+        if (-not $bestRec -or (Test-LexAppliedAfter $bestRec $r)) { $best = $k; $bestRec = $r }
+    }
+    return $best
 }
 
 # ---------------------------------------------------------------- registry helpers
@@ -137,7 +185,7 @@ function Set-LexRegistryValue {
         [Parameter(Mandatory)][string]$Path,
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][string]$Type,
-        [Parameter(Mandatory)][AllowEmptyString()][AllowNull()]$Value
+        [Parameter(Mandatory)][AllowEmptyString()][AllowNull()][AllowEmptyCollection()]$Value
     )
     if (-not (Test-Path $Path)) { New-Item -Path $Path -Force -ErrorAction Stop | Out-Null }
     switch ($Type) {
@@ -149,9 +197,18 @@ function Set-LexRegistryValue {
     New-ItemProperty -Path $Path -Name $Name -PropertyType $Type -Value $Value -Force -ErrorAction Stop | Out-Null
 }
 
+function Test-LexSameValue($A, $B) {
+    $fa = if ($A -is [array]) { (@($A) | ForEach-Object { "$_" }) -join [char]0 } else { "$A" }
+    $fb = if ($B -is [array]) { (@($B) | ForEach-Object { "$_" }) -join [char]0 } else { "$B" }
+    return $fa -ceq $fb
+}
+
 function Restore-LexRegistryValue {
     param([Parameter(Mandatory)][hashtable]$Saved)
     if ($Saved.Existed) {
+        # Already the original (e.g. never written, or a protected service): nothing to do.
+        $cur = Get-LexRegistryValue -Path $Saved.Path -Name $Saved.Name
+        if ($cur.Existed -and "$($cur.Type)" -eq "$($Saved.Type)" -and (Test-LexSameValue $cur.Value $Saved.Value)) { return }
         Set-LexRegistryValue -Path $Saved.Path -Name $Saved.Name -Type $Saved.Type -Value $Saved.Value
     } elseif (Test-Path $Saved.Path) {
         $key = Get-Item -Path $Saved.Path -ErrorAction Stop
@@ -189,6 +246,7 @@ function Get-LexTweakRegistryPlan {
         # Services are changed through their registry Start value so the exact original can be restored.
         $startValues = @{ Automatic = 2; Manual = 3; Disabled = 4 }
         foreach ($svc in @($Tweak.Services)) {
+            if (-not $startValues.ContainsKey("$($svc.StartupType)")) { throw "unknown StartupType '$($svc.StartupType)' for service $($svc.Name)" }
             $svcPath = "HKLM:\SYSTEM\CurrentControlSet\Services\$($svc.Name)"
             if (-not (Test-Path $svcPath)) { continue }   # service not present on this Windows edition
             # Optional: some services are protected by Windows; skip those instead of failing the whole tweak.
@@ -203,7 +261,14 @@ function Invoke-LexTweak {
     param([Parameter(Mandatory)][hashtable]$Tweak, [switch]$DryRun)
 
     $id = $Tweak.Id
-    if (Test-LexTweakApplied $id) { Write-LexLog "$($Tweak.Name): already applied, skipping."; return $true }
+    $resume = $false
+    if (Test-LexTweakApplied $id) {
+        $existing = $script:State.Applied[$id]
+        if (-not ($existing -is [hashtable] -and $existing.ContainsKey('Pending') -and $existing.Pending)) {
+            Write-LexLog "$($Tweak.Name): already applied, skipping."; return $true
+        }
+        $resume = $true   # an earlier run was interrupted part-way: keep the originals it saved and finish
+    }
 
     try {
         if ($Tweak.ContainsKey('Condition') -and $Tweak.Condition) {
@@ -223,16 +288,25 @@ function Invoke-LexTweak {
         return $true
     }
 
-    $record = @{ AppliedAt = (Get-Date).ToString('o'); Registry = @(); Data = $null; User = "$env:USERDOMAIN\$env:USERNAME" }
+    if ($resume) { $record = $script:State.Applied[$id]; if (-not $record.ContainsKey('Registry') -or -not $record.Registry) { $record.Registry = @() } }
+    else { $record = @{ AppliedAt = (Get-Date).ToString('o'); Seq = (Get-LexNextSeq); Registry = @(); Data = $null; User = "$env:USERDOMAIN\$env:USERNAME" } }
+    # Save every original value BEFORE changing anything, so Ctrl+C, a crash or a power cut mid-way can still be undone.
+    $known = @{}
+    foreach ($e in @($record.Registry)) { if ($e) { $known["$($e.Path)|$($e.Name)"] = $true } }
+    $skipped = @{}
     try {
         foreach ($r in $registry) {
-            $before = Get-LexRegistryValue -Path $r.Path -Name $r.Name
+            $k = "$($r.Path)|$($r.Name)"
+            if (-not $known.ContainsKey($k)) { $record.Registry += ,(Get-LexRegistryValue -Path $r.Path -Name $r.Name); $known[$k] = $true }
+        }
+        $record.Pending = $true
+        $script:State.Applied[$id] = $record
+        Save-LexState
+        foreach ($r in $registry) {
             if ($r.ContainsKey('Optional') -and $r.Optional) {
                 try { Set-LexRegistryValue -Path $r.Path -Name $r.Name -Type $r.Type -Value $r.Value }
-                catch { Write-LexLog "    skipped $($r.Path)\$($r.Name) (protected by Windows)" 'Warn'; continue }
-                $record.Registry += ,$before
+                catch { Write-LexLog "    skipped $($r.Path)\$($r.Name) (protected by Windows)" 'Warn'; $skipped["$($r.Path)|$($r.Name)"] = $true }
             } else {
-                $record.Registry += ,$before
                 Set-LexRegistryValue -Path $r.Path -Name $r.Name -Type $r.Type -Value $r.Value
             }
         }
@@ -244,11 +318,16 @@ function Invoke-LexTweak {
         $saved = @($record.Registry)
         [array]::Reverse($saved)
         foreach ($s in $saved) {
+            if (-not $s -or $skipped.ContainsKey("$($s.Path)|$($s.Name)")) { continue }
             try { Restore-LexRegistryValue -Saved $s } catch { }
         }
+        if ($script:State.Applied.ContainsKey($id)) { $script:State.Applied.Remove($id); try { Save-LexState } catch { } }
         return $false
     }
 
+    # Values Windows refused to change are not ours to restore.
+    if ($skipped.Count -gt 0) { $record.Registry = @(@($record.Registry) | Where-Object { $_ -and -not $skipped.ContainsKey("$($_.Path)|$($_.Name)") }) }
+    $record.Remove('Pending')
     $script:State.Applied[$id] = $record
     Save-LexState
     Write-LexLog "$($Tweak.Name): applied." 'Ok'
@@ -305,7 +384,20 @@ function Undo-LexTweak {
     [array]::Reverse($saved)
     foreach ($s in $saved) {
         if (-not $allowed.ContainsKey("$($s.Path)|$($s.Name)")) {
-            Write-LexLog "${name}: skipping unexpected entry $($s.Path)\$($s.Name) in the state file." 'Warn'
+            if (Test-Path $s.Path) {
+                # Still exists but this version can't confirm it belongs to the tweak (e.g. a device-specific value):
+                # keep the record so undo can be retried, instead of losing the original.
+                Write-LexLog "${name}: could not confirm $($s.Path)\$($s.Name) belongs to this tweak; left it as is." 'Warn'
+                $ok = $false
+            }
+            continue
+        }
+        # A tweak applied later changed this same value and is still on: leave the value as it is and hand that tweak
+        # our original, so undoing it later restores what was there before either tweak (any undo order works).
+        $heir = Find-LexLaterWriter -Id $Id -Record $record -Path "$($s.Path)" -Name "$($s.Name)"
+        if ($heir) {
+            $hr = $script:State.Applied[$heir]
+            $hr.Registry = @(foreach ($e in @($hr.Registry)) { if ($e -and "$($e.Path)" -eq "$($s.Path)" -and "$($e.Name)" -eq "$($s.Name)") { $s } else { $e } })
             continue
         }
         try { Restore-LexRegistryValue -Saved $s } catch { $ok = $false; Write-LexLog "${name}: could not restore $($s.Path)\$($s.Name) ($($_.Exception.Message))." 'Error' }
@@ -331,6 +423,12 @@ function New-LexRestorePoint {
     }
     try {
         Write-LexLog "Making sure System Restore is on for $($env:SystemDrive) (Lex OS leaves it on afterwards)."
+        # Tweak packs often block System Restore by policy; Lex OS needs it for its safety net.
+        $srPol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore'
+        foreach ($v in @('DisableSR', 'DisableConfig')) {
+            $cur = Get-LexRegistryValue -Path $srPol -Name $v
+            if ($cur.Existed -and "$($cur.Value)" -eq '1') { Remove-ItemProperty -Path $srPol -Name $v -ErrorAction SilentlyContinue; Write-LexLog "Removed the $v policy that blocked System Restore." 'Warn' }
+        }
         Enable-ComputerRestore -Drive "$($env:SystemDrive)\" -ErrorAction SilentlyContinue
         # Windows only allows one restore point per 24h unless this is set to 0.
         $freqKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'

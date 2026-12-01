@@ -77,7 +77,7 @@ foreach ($vc in @(Get-CimInstance Win32_VideoController | Where-Object { $_.Curr
 
 Head 'ANTI-CHEAT / SECURITY'
 $sb = $null; try { $sb = Confirm-SecureBootUEFI -ErrorAction Stop } catch { }
-Add 'Secure Boot' $(if ($sb) { 'on' } elseif ($sb -eq $false) { 'OFF' } else { 'unknown (run as admin)' })
+Add 'Secure Boot' $(if ($sb) { 'on' } elseif ($sb -eq $false) { 'OFF' } else { 'unknown (run as admin; legacy BIOS/CSM has none)' })
 try { $tpm = Get-Tpm -ErrorAction Stop; Add 'TPM' ("present {0}, ready {1}" -f $tpm.TpmPresent, $tpm.TpmReady) } catch { Add 'TPM' 'unknown (run as admin)' }
 try {
     $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction Stop
@@ -91,7 +91,13 @@ foreach ($s in @('vgc', 'vgk', 'EasyAntiCheat_EOS', 'FACEITService', 'FACEIT')) 
 
 Head 'LEX OS'
 $state = Join-Path $env:ProgramData 'LexOS\state.json'
-if (Test-Path $state) { try { $ap = (Get-Content $state -Raw | ConvertFrom-Json).Applied; Add 'Tweaks applied' (@($ap.PSObject.Properties.Name) -join ', ') } catch { } }
+if (Test-Path $state) {
+    try {
+        $ap = (Get-Content $state -Raw | ConvertFrom-Json).Applied
+        $names = @(); if ($ap) { $names = @($ap.PSObject.Properties.Name) }
+        Add 'Tweaks applied' $(if ($names.Count) { "$($names.Count): " + ($names -join ', ') } else { 'none (everything undone)' })
+    } catch { }
+}
 else { Add 'Tweaks applied' 'none (Lex OS not applied yet)' }
 
 Head 'WHAT TO PUSH NEXT'

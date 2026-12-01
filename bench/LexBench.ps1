@@ -253,8 +253,12 @@ function Invoke-Capture {
     )
     $p = $null
     foreach ($extra in $attempts) {
+        $sw = [Diagnostics.Stopwatch]::StartNew()
         $p = Start-Process -FilePath $PresentMon -ArgumentList ($pmArgs + $extra) -NoNewWindow -PassThru -Wait -RedirectStandardOutput $log -RedirectStandardError $errLog
         if (Test-Path $csv) { break }
+        # An unknown option makes PresentMon quit at once; if it ran for a while it captured nothing (game minimized
+        # or not running), and trying again without the options would only waste another full capture.
+        if ($sw.Elapsed.TotalSeconds -gt 5) { break }
     }
     $pmOut = (@(Get-Content -LiteralPath $log, $errLog -ErrorAction SilentlyContinue) -join "`n")
     Remove-Item -LiteralPath $log, $errLog -ErrorAction SilentlyContinue
@@ -468,6 +472,7 @@ while ($r -le $Runs) {
         $captures += ,$cap
         $r++
     } catch {
+        if ("$($_.Exception.Message)" -like 'run * was too short') { throw }
         Write-Host "  Run $r failed: $($_.Exception.Message)" -ForegroundColor Yellow
         if ("$(Read-Host '  Try this run again? (y/n)')".Trim() -ne 'y') { throw }
     }

@@ -715,8 +715,16 @@ function Get-LexTweaks {
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection'; Name = 'DisableOnAccessProtection'; Type = 'DWord'; Value = 1 }
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection'; Name = 'DisableScanOnRealtimeEnable'; Type = 'DWord'; Value = 1 }
             )
-            Apply = { Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue; return @{} }
-            Revert = { param($data) Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue }
+            Apply = {
+                $was = $null; try { $was = [bool](Get-MpPreference -ErrorAction Stop).DisableRealtimeMonitoring } catch { }
+                Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+                return @{ WasOff = $was }
+            }
+            Revert = {
+                param($data)
+                if ($data -and $data.WasOff -eq $true) { return }   # it was already off before Lex OS
+                Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
+            }
         }
 
         # ------------------------------------------------------------ DEEP RUNTIME (v0.3)
@@ -873,6 +881,7 @@ public static class LexTimer {
             Summary = 'Disables the CEIP, feedback, error-report upload, inventory and maps tasks that run in the background.'
             Notes = 'Less background CPU and disk work. Disk optimization (TRIM), Windows Update and the game-compatibility fix tasks are kept; the upgrade appraiser is a separate Extreme tweak.'
             Apply = {
+                if ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { throw 'Task Scheduler is not running (turn it back on and restart, then apply again)' }
                 $tasks = @(
                     '\Microsoft\Windows\Application Experience\ProgramDataUpdater',
                     '\Microsoft\Windows\Application Experience\MareBackup',
@@ -924,6 +933,7 @@ public static class LexTimer {
             Summary = 'Disables the Microsoft Compatibility Appraiser (CompatTelRunner), the scan known for long bursts of high CPU and disk use.'
             Notes = 'Windows Update uses this scan before a yearly feature update (e.g. 25H2 -> 26H2): one user''s upgrade was held back for months while it was off. Undo it (or re-enable the two tasks in Task Scheduler) before upgrading Windows.'
             Apply = {
+                if ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { throw 'Task Scheduler is not running (turn it back on and restart, then apply again)' }
                 $tasks = @('\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser',
                            '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser Exp')
                 $disabled = @()
@@ -975,15 +985,21 @@ public static class LexTimer {
                 $parts = @()
                 if ($old) { $parts = @($old.Split(';') | Where-Object { $_ -and $_ -notmatch '^SwapEffectUpgradeEnable=' }) }
                 $parts += 'SwapEffectUpgradeEnable=1'
-                if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
+                $created = -not (Test-Path $key)
+                if ($created) { New-Item -Path $key -Force | Out-Null }
                 New-ItemProperty -Path $key -Name 'DirectXUserGlobalSettings' -PropertyType String -Value (($parts -join ';') + ';') -Force | Out-Null
-                return @{ Old = $old }
+                return @{ Old = $old; Created = $created }
             }
             Revert = {
                 param($data)
                 $key = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
                 if ($data.Old) { New-ItemProperty -Path $key -Name 'DirectXUserGlobalSettings' -PropertyType String -Value $data.Old -Force | Out-Null }
-                else { Remove-ItemProperty -Path $key -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue }
+                else {
+                    Remove-ItemProperty -Path $key -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue
+                    # Remove the key too if this tweak created it and nothing else has used it since.
+                    $k = Get-Item -Path $key -ErrorAction SilentlyContinue
+                    if ($data.Created -and $k -and $k.ValueCount -eq 0 -and $k.SubKeyCount -eq 0) { Remove-Item -Path $key -Force -ErrorAction SilentlyContinue }
+                }
             }
         }
         @{
@@ -1519,8 +1535,16 @@ public static class LexTimer {
                 @{ Name = 'WdNisSvc'; StartupType = 'Disabled' }
                 @{ Name = 'Sense'; StartupType = 'Disabled' }
             )
-            Apply = { Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue; return @{} }
-            Revert = { param($data) Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue }
+            Apply = {
+                $was = $null; try { $was = [bool](Get-MpPreference -ErrorAction Stop).DisableRealtimeMonitoring } catch { }
+                Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+                return @{ WasOff = $was }
+            }
+            Revert = {
+                param($data)
+                if ($data -and $data.WasOff -eq $true) { return }   # it was already off before Lex OS
+                Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
+            }
         }
         @{
             Id = 'diagnostics-off'; Name = 'Diagnostics and troubleshooting services off'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
