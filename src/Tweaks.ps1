@@ -590,6 +590,8 @@ function Get-LexTweaks {
             Notes = 'Helps hitching during shader compilation. Game install folders are NOT excluded: Microsoft advises against excluding program folders, and malware hides in them. Defender keeps protecting everything else.'
             Condition = {
                 if (-not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) { return 'Microsoft Defender is not available' }
+                # Defender's commands can hang for minutes when its service was disabled by another tool: check it first.
+                if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return 'Microsoft Defender is not running (already off)' }
                 try { if (-not (Get-MpComputerStatus).AMServiceEnabled) { return 'Microsoft Defender is not the active antivirus' } }
                 catch { return 'could not read Microsoft Defender status' }
             }
@@ -612,6 +614,7 @@ function Get-LexTweaks {
             }
             Revert = {
                 param($data)
+                if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return }   # Defender off: nothing to talk to
                 foreach ($p in @($data.Added)) { if ($p) { Remove-MpPreference -ExclusionPath $p -ErrorAction SilentlyContinue } }
             }
         }
@@ -703,6 +706,8 @@ function Get-LexTweaks {
             Notes = 'Max only (a security trade-off is never part of a sold preset): no live antivirus protection, and no measured in-game FPS gain (gains are in loading and background spikes). The shader-cache exclusions in Performance cover the main stutter cause. Windows only allows this when Tamper Protection is off.'
             Condition = {
                 if (-not (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue)) { return 'Microsoft Defender is not available' }
+                # Defender's commands can hang for minutes when its service was disabled by another tool: check it first.
+                if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return 'Microsoft Defender is not running (already off)' }
                 try {
                     if ((Get-MpComputerStatus).IsTamperProtected) {
                         return 'Tamper Protection is on. Turn it off in Windows Security > Virus & threat protection > Manage settings, then apply this tweak again'
@@ -723,6 +728,7 @@ function Get-LexTweaks {
             Revert = {
                 param($data)
                 if ($data -and $data.WasOff -eq $true) { return }   # it was already off before Lex OS
+                if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return }   # its service is off: the policy undo above does the rest
                 Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
             }
         }
@@ -1519,6 +1525,8 @@ public static class LexTimer {
             Notes = 'Overkill: removes Defender''s background scans and file-open checks. Windows only allows it when Tamper Protection is off (Windows Security > Virus & threat protection > Manage settings). Vanguard and Easy Anti-Cheat do not need Defender. Only install software you trust.'
             Condition = {
                 if (-not (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue)) { return 'Microsoft Defender is not available' }
+                # Defender's commands can hang for minutes when its service was disabled by another tool: check it first.
+                if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return 'Microsoft Defender is not running (already off)' }
                 try { if ((Get-MpComputerStatus).IsTamperProtected) { return 'Tamper Protection is on. Turn it off in Windows Security > Virus & threat protection > Manage settings, then apply again' } }
                 catch { return 'could not read Microsoft Defender status' }
             }
@@ -1543,6 +1551,7 @@ public static class LexTimer {
             Revert = {
                 param($data)
                 if ($data -and $data.WasOff -eq $true) { return }   # it was already off before Lex OS
+                if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return }   # its service is off: the policy undo above does the rest
                 Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
             }
         }

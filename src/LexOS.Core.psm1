@@ -298,7 +298,11 @@ function Invoke-LexTweak {
     try {
         if ($Tweak.ContainsKey('Condition') -and $Tweak.Condition) {
             $reason = & $Tweak.Condition
-            if ($reason) { Write-LexLog "$($Tweak.Name): skipped ($reason)." 'Warn'; return $false }
+            if ($reason) {
+                # A half-finished earlier attempt that no longer applies: put back what it changed.
+                if ($resume) { Set-LexQuiet $true; try { [void](Undo-LexTweak -Id $id -Tweak $Tweak) } finally { Set-LexQuiet $false } }
+                Write-LexLog "$($Tweak.Name): skipped ($reason)." 'Warn'; return $false
+            }
         }
         $registry = Get-LexTweakRegistryPlan -Tweak $Tweak
     } catch {
