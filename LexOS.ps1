@@ -432,6 +432,12 @@ if ($Action -eq 'Check') {
     exit ([int]($fails -gt 0))
 }
 
+# Everything an apply/undo prints also goes to Desktop\LexOS-last-run.log, so a problem can be sent in one file.
+$transcript = $false
+if ($Action -ne 'Menu') {
+    try { Start-Transcript -Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'LexOS-last-run.log') -Force | Out-Null; $transcript = $true } catch { }
+}
+try {
 Assert-Admin
 Initialize-LexOS
 Write-LexLog "Lex OS v$LexVersion started (action: $Action)."
@@ -462,4 +468,7 @@ switch ($Action) {
         }
         else { Undo-All }
     }
+}
+} finally {
+    if ($transcript) { try { Stop-Transcript | Out-Null } catch { } }
 }
