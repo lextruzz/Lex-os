@@ -172,6 +172,7 @@ function Invoke-TweakSet {
         $n++
         $ProgressPreference = 'Continue'
         Write-Progress -Activity 'Lex OS' -Status ("[{0}/{1}] {2}" -f $n, $Tweaks.Count, $t.Name) -PercentComplete ([int](100 * ($n - 1) / $Tweaks.Count))
+        if ($env:LEXOS_TRACE) { Write-Host ("  > [{0}/{1}] {2}  {3:HH:mm:ss}" -f $n, $Tweaks.Count, $t.Id, (Get-Date)) -ForegroundColor DarkGray }
         $wasOn = Test-LexTweakApplied $t.Id
         if (Invoke-LexTweak -Tweak $t -DryRun:$DryRun) {
             if (-not $wasOn -and -not $DryRun) { $applied++; if ($t.Reboot) { $reboot = $true } }

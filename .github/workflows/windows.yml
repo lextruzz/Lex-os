@@ -1,0 +1,119 @@
+# Runs Lex OS for real on a throw-away Windows VM: apply Overkill, apply again, compatibility check, undo everything,
+# and proves the PC is back exactly as before. Also LexBench maths, the PC report and the Defender time limit.
+name: Lex OS on real Windows
+on:
+  push:
+    branches: [ 'ccr-2cf5c8fb-sk3yl8' ]
+    paths: [ 'LexOS.ps1', 'Setup-LexOS.ps1', 'src/**', 'bench/**', 'tests/**', '.github/workflows/windows.yml' ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      LEXOS_TRACE: '1'
+      # These two reset the network card, which would drop this VM's connection to GitHub.
+      SKIP: 'nic-latency,lab-nic-interrupt-moderation-off'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Machine
+        shell: powershell
+        run: |
+          "PowerShell $($PSVersionTable.PSVersion); $((Get-CimInstance Win32_OperatingSystem).Caption) $((Get-CimInstance Win32_OperatingSystem).BuildNumber); user $env:USERNAME"
+          "WinDefend: $((Get-Service WinDefend -ErrorAction SilentlyContinue).Status); Schedule: $((Get-Service Schedule).Status); EventLog: $((Get-Service EventLog).Status)"
+
+      - name: Snapshot before
+        shell: powershell
+        run: .\tests\Windows\Snapshot.ps1 -Root . -Out "$env:RUNNER_TEMP\before.json"
+
+      - name: Apply Overkill
+        id: apply
+        continue-on-error: true
+        timeout-minutes: 20
+        shell: powershell
+        run: .\LexOS.ps1 -Action Apply -Preset Overkill -Force -Skip $env:SKIP
+
+      - name: Apply Overkill again (everything should be skipped as already applied)
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: powershell
+        run: .\LexOS.ps1 -Action Apply -Preset Overkill -Force -Skip $env:SKIP
+
+      - name: Applied tweaks
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $s = Get-Content C:\ProgramData\LexOS\state.json -Raw | ConvertFrom-Json
+          $ids = @($s.Applied.PSObject.Properties.Name)
+          "Applied: $($ids.Count)"; $ids -join ', '
+          $pending = @($ids | Where-Object { $s.Applied.$_.Pending }); if ($pending) { "PENDING (interrupted): $($pending -join ', ')"; exit 1 }
+
+      - name: Compatibility check
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: powershell
+        run: .\LexOS.ps1 -Action Check
+
+      - name: Undo everything
+        id: undo
+        continue-on-error: true
+        timeout-minutes: 20
+        shell: powershell
+        run: .\LexOS.ps1 -Action Revert
+
+      - name: PC is exactly as before
+        id: compare
+        continue-on-error: true
+        shell: powershell
+        run: |
+          .\tests\Windows\Snapshot.ps1 -Root . -Out "$env:RUNNER_TEMP\after.json"
+          .\tests\Windows\Compare-Snapshot.ps1 -Before "$env:RUNNER_TEMP\before.json" -After "$env:RUNNER_TEMP\after.json"
+          $left = @((Get-Content C:\ProgramData\LexOS\state.json -Raw | ConvertFrom-Json).Applied.PSObject.Properties.Name)
+          "Still recorded as applied after undo: $($left.Count) $($left -join ', ')"; if ($left.Count) { exit 1 }
+
+      - name: Defender time limit (a frozen command is killed)
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: powershell
+        run: |
+          Import-Module .\src\LexOS.Core.psm1 -Force
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          try { Invoke-LexTimed { Start-Sleep 600 } 5 | Out-Null; 'FAIL: not stopped'; exit 1 } catch { 'stopped after {0:N1} s: {1}' -f $sw.Elapsed.TotalSeconds, $_.Exception.Message }
+          Start-Sleep 2
+          $left = @(Get-CimInstance Win32_Process | Where-Object { "$($_.CommandLine)" -like '*lexos-timed*' })
+          "leftover processes: $($left.Count)"; if ($left.Count) { exit 1 }
+          $st = Invoke-LexTimed { Get-MpComputerStatus } 60
+          "Defender via time limit: AMServiceEnabled=$($st.AMServiceEnabled) RealTime=$($st.RealTimeProtectionEnabled) Tamper=$($st.IsTamperProtected)"
+
+      - name: LexBench maths and speed on Windows PowerShell 5.1
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: powershell
+        run: |
+          .\tests\Windows\New-SampleCapture.ps1 -Out "$env:RUNNER_TEMP\cap.csv"
+          $t = Measure-Command { .\bench\LexBench.ps1 -CsvPath "$env:RUNNER_TEMP\cap.csv" -Game fortnite -Label ci -ResultPath "$env:RUNNER_TEMP\r.json" | Out-Null }
+          $r = (Get-Content "$env:RUNNER_TEMP\r.json" -Raw | ConvertFrom-Json).Total
+          "48,000 frames analysed in {0:N1} s: avg {1} / 1% low {2} / 0.1% low {3} / spikes {4}% / frames {5}" -f $t.TotalSeconds, $r.AvgFps, $r.Low1, $r.Low01, $r.SpikePct, $r.Frames
+          if ($r.Frames -ne 48000) { exit 1 }
+
+      - name: PC report
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: powershell
+        run: .\bench\Get-PcReport.ps1
+
+      - name: Lex OS log
+        if: always()
+        shell: powershell
+        run: Get-ChildItem C:\ProgramData\LexOS\logs\*.log -ErrorAction SilentlyContinue | ForEach-Object { "==== $($_.Name)"; Get-Content $_.FullName }
+
+      - name: Result
+        if: always()
+        shell: powershell
+        run: |
+          $o = '${{ steps.apply.outcome }}', '${{ steps.undo.outcome }}', '${{ steps.compare.outcome }}'
+          "apply=$($o[0]) undo=$($o[1]) back-to-original=$($o[2])"
+          if ($o -contains 'failure') { exit 1 }
