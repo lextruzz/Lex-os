@@ -10,10 +10,10 @@ Legal note: the kit never ships Windows. You build the ISO from Microsoft's own 
 
 | Stage | What happens | File |
 |---|---|---|
-| Build (your PC, ~30-40 min) | One edition (Pro), apps allow-list, optional components and features removed, offline settings, drivers added, Lex OS + kit copied in, India answer file, ISO written | `Build-Kit.cmd` → `Build-Kit.ps1` → `builder\Build-LexISO.ps1` |
+| Build (your PC, ~30-40 min, first-boot preset Experimental by default; `-Preset Extreme` for the measured-only set) | One edition (Pro), apps allow-list, optional components and features removed, offline settings, drivers added, Lex OS + kit copied in, India answer file, ISO written | `Build-Kit.cmd` → `Build-Kit.ps1` → `builder\Build-LexISO.ps1` |
 | Setup (new PC) | Language/region/keyboard/time zone screens skipped; local account created; you pick the disk yourself | answer file (example: `reference\autounattend-example.xml`) |
 | Before first sign-in (SYSTEM) | VC++ x64/x86, DirectX, .NET 10, AMD chipset from local files | `firstlogon\SetupComplete.cmd` |
-| First sign-in | Network wait; anything still missing above; NVIDIA driver (driver only); home location India; then Lex OS Extreme + branding; restart | `firstlogon\FirstLogon.ps1`, then `src\FirstBoot.ps1` |
+| First sign-in | Network wait; anything still missing above; NVIDIA driver (driver only); home location India; then Lex OS (Experimental by default) + branding; restart | `firstlogon\FirstLogon.ps1`, then `src\FirstBoot.ps1` |
 | Undo | Every Lex OS tweak, optional features, removed apps via the Store | `firstlogon\Revert.ps1` (on the PC: `C:\LexOS\kit\Revert.ps1`) |
 
 Reference copies (for reading or NTLite/manual builds; the builder is the source of truth):

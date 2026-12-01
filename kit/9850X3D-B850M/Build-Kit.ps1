@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Runs builder\Build-LexISO.ps1 with this PC's settings:
-      - Windows 11 Pro (or Home), Lex OS Extreme at first boot
+      - Windows 11 Pro (or Home), Lex OS Experimental at first boot (everything that keeps every game working)
       - region en-IN, English (India) keyboard, India Standard Time; setup skips those screens
       - drivers\ (LAN, Wi-Fi, BT, audio) added to the image
       - firstlogon\ kit: runtimes, AMD chipset, NVIDIA driver, home location India, before Lex OS applies
@@ -16,6 +16,9 @@ param(
     [string]$IsoPath,
     [ValidateSet('Windows 11 Pro', 'Windows 11 Home')][string]$Edition = 'Windows 11 Pro',
     [string]$LocalUser,
+    # Experimental = every tweak that keeps Valorant, FACEIT, Fortnite, CS2, Store and Xbox working (verify with LexTune).
+    # Extreme = only the tweaks with measured gains. Max/Overkill break FACEIT (and more): apply those later from the menu.
+    [ValidateSet('Extreme', 'Experimental')][string]$Preset = 'Experimental',
     [string]$OutputIso = (Join-Path ([Environment]::GetFolderPath('Desktop')) ("LexOS-9850X3D-{0}.iso" -f (Get-Date -Format 'yyyyMMdd-HHmm')))
 )
 $ErrorActionPreference = 'Stop'
@@ -48,7 +51,7 @@ $buildArgs = @{
     IsoPath         = $IsoPath
     Edition         = $Edition
     OutputIso       = $OutputIso
-    FirstBootPreset = 'Extreme'
+    FirstBootPreset = $Preset
     Locale          = 'en-IN'
     InputLocale     = '4009:00004009'          # English (India) keyboard = US layout + Rupee sign on AltGr+4
     TimeZone        = 'India Standard Time'
