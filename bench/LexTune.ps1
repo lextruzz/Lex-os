@@ -168,11 +168,15 @@ $sched = Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue
 if (-not $sched -or "$($sched.Status)" -ne 'Running') {
     Say 'Task Scheduler is off (another tweak tool turned it off). LexTune needs it to carry on after a restart.' 'Yellow'
     if ("$(Read-Host '  Turn it back on? (y/n)')".Trim() -ne 'y') { return }
-    try {
-        Set-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\Schedule' -Name Start -Value 2 -Type DWord
-        Start-Service -Name 'Schedule'
-        Say 'Task Scheduler is on.' 'Green'
-    } catch { Say "Could not start it now ($($_.Exception.Message)). Restart the PC, then run LexTune again." 'Yellow'; return }
+    try { Set-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\Schedule' -Name Start -Value 2 -Type DWord }
+    catch { Say "Could not change it: $($_.Exception.Message)" 'Yellow'; return }
+    # Windows only re-reads a disabled service's start setting at boot, so Task Scheduler usually needs one restart.
+    try { Start-Service -Name 'Schedule' -ErrorAction Stop; Say 'Task Scheduler is on.' 'Green' }
+    catch {
+        Say 'Task Scheduler is switched back on; Windows starts it after a restart.' 'Yellow'
+        if ("$(Read-Host '  Restart now? Run LexTune again after you sign in. (y/n)')".Trim() -eq 'y') { Restart-Computer -Force }
+        return
+    }
 }
 
 if ((Test-Path $StatePath) -and -not $Resume) {

@@ -373,8 +373,10 @@ function Show-Menu {
             'O' {
                 Show-Header
                 Write-Host '  OVERKILL = MAX plus: Windows Update, Microsoft Store/Xbox/Game Pass, Defender (needs Tamper Protection off)' -ForegroundColor DarkMagenta
-                Write-Host '  and Windows diagnostics switched off. Kept working: Valorant (Vanguard) and Fortnite (Easy Anti-Cheat).' -ForegroundColor DarkMagenta
-                Write-Host '  Breaks: FACEIT, Store, Xbox app, Game Pass, security updates, antivirus. Most of the FPS comes from MAX;' -ForegroundColor DarkMagenta
+                Write-Host '  diagnostics and ~125 unused services (plus Bluetooth/Wi-Fi/camera when unused) switched off.' -ForegroundColor DarkMagenta
+                Write-Host '  Kept working: Valorant (Vanguard) and Fortnite (Easy Anti-Cheat).' -ForegroundColor DarkMagenta
+                Write-Host '  Breaks: FACEIT, Store, Xbox app, Game Pass, security updates, antivirus, printing, file sharing,' -ForegroundColor DarkMagenta
+                Write-Host '  Remote Desktop, VPNs, Hyper-V/WSL. Most of the FPS comes from MAX;' -ForegroundColor DarkMagenta
                 Write-Host '  OVERKILL mainly removes background work. Undo everything (6), menu 9 or F in menu 7 bring things back.' -ForegroundColor DarkMagenta
                 if ((Read-Choice '  Type OVERKILL to continue: ') -eq 'OVERKILL') { Invoke-TweakSet (Get-PresetTweaks 'Overkill') }
                 Wait-Enter

@@ -411,18 +411,36 @@ function Get-LexCompatibility {
            (Test-Path 'HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}')
     if (-not $wv2) { Add-Row 'Store & Xbox' 'Edge WebView2' 'WARN' 'Not found. The Xbox app and Store sign-in need it: install the WebView2 Runtime from Microsoft.'; $storeProblems++ }
     if ($storeProblems -eq 0) { Add-Row 'Store & Xbox' 'Services and apps' 'OK' 'Everything the Store and Xbox need is present and enabled' }
+
+    # Overkill turns the Store, Xbox, updates and unused services off on purpose: don't report those as problems.
+    $overkillIds = @('updates-off', 'store-xbox-off', 'defender-off-full', 'diagnostics-off', 'services-rip', 'bluetooth-off', 'wifi-off', 'camera-off')
+    $onOverkill = $false
+    try {
+        $ap = (Get-Content (Join-Path $env:ProgramData 'LexOS\state.json') -Raw -ErrorAction Stop | ConvertFrom-Json).Applied
+        if ($ap) { $onOverkill = @($ap.PSObject.Properties.Name | Where-Object { $overkillIds -contains $_ }).Count -gt 0 }
+    } catch { }
+    if ($onOverkill) {
+        $keep = @($rows | Where-Object { $_.Area -ne 'Store/Xbox' -and $_.Area -ne 'Store & Xbox' -and $_.Check -ne 'Disabled services' })
+        $rows.Clear()
+        foreach ($r in $keep) { [void]$rows.Add($r) }
+        Add-Row 'Store & Xbox' 'Overkill' 'INFO' 'Store, Xbox, Windows Update and unused services are off on purpose. Undo brings them back.'
+    }
     return $rows.ToArray()
 }
 
 function Show-LexCompatibility {
     $rows = @(Get-LexCompatibility)
     $colors = @{ OK = 'Green'; WARN = 'Yellow'; FAIL = 'Red'; INFO = 'Cyan' }
+    # Only what needs attention is listed; passed checks are counted.
+    $show = @($rows | Where-Object { $_.Status -ne 'OK' })
     $area = ''
-    foreach ($r in $rows) {
+    foreach ($r in $show) {
         if ($r.Area -ne $area) { $area = $r.Area; Write-Host ''; Write-Host "  $($area.ToUpper())" -ForegroundColor Cyan }
         Write-Host ("  [{0,-4}] " -f $r.Status) -ForegroundColor $colors[$r.Status] -NoNewline
         Write-Host ("{0,-22} {1}" -f $r.Check, $r.Detail)
     }
+    Write-Host ''
+    Write-Host ("  {0} checks passed." -f ($rows.Count - $show.Count)) -ForegroundColor Green
     Write-Host ''
     return @($rows | Where-Object { $_.Status -eq 'FAIL' }).Count
 }

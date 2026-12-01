@@ -1538,5 +1538,76 @@ public static class LexTimer {
                 @{ Name = 'InventorySvc'; StartupType = 'Disabled' }
             )
         }
+        @{
+            Id = 'services-rip'; Name = 'Every unused Windows service ripped out'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
+            Summary = 'Disables about 125 services a gaming-only PC never uses, including ones set to Manual: remote desktop, file sharing, VPN, network discovery, phone, location, sensors, payments, Hyper-V, mixed reality, AI, printing, scanning, backup, Edge update, device management and more.'
+            Notes = 'Overkill: stops anything not needed for gaming, voice chat and the desktop. Breaks: Remote Desktop into this PC, Windows file sharing, built-in VPNs, printers, scanners, phone file transfer, Phone Link, Nearby Share, Windows Backup, WSL/Sandbox/Hyper-V, auto time zone, Mail/Calendar sync, the media flyout and Game Bar recording. Kept so Valorant, Fortnite and the PC still work: Vanguard, Easy Anti-Cheat, TPM, CryptSvc, time sync, WMI, firewall, network, audio, mic permissions, sign-in/PIN, Start menu, typing, notifications, controllers, Task Scheduler, restore points, SSD TRIM and installers. Undo puts every service back exactly as it was.'
+            Services = @(
+                foreach ($n in @(
+                    # remote access, file sharing, VPN, network discovery
+                    'TermService', 'SessionEnv', 'UmRdpService', 'RasMan', 'RasAuto', 'SstpSvc', 'IKEEXT', 'PolicyAgent',
+                    'LanmanServer', 'lmhosts', 'FDResPub', 'fdPHost', 'SSDPSRV', 'upnphost', 'WMPNetworkSvc', 'SharedAccess',
+                    'WebClient', 'Netlogon', 'iphlpsvc', 'IpxlatCfgSvc', 'lltdsvc', 'NcdAutoSetup', 'CscService', 'PeerDistSvc',
+                    'p2psvc', 'p2pimsvc', 'PNRPsvc', 'PNRPAutoReg', 'WinRM', 'Wecsvc', 'SNMPTrap', 'MSiSCSI', 'KtmRm', 'MSDTC',
+                    'AJRouter', 'ALG', 'wcncsvc', 'WFDSConMgrSvc', 'icssvc', 'QWAVE', 'workfolderssvc', 'RemoteRegistry',
+                    # phone, location, sensors, payments, mobile broadband, voice assistants, sync
+                    'PhoneSvc', 'TapiSrv', 'lfsvc', 'SensorService', 'SensrSvc', 'SensorDataService', 'MapsBroker', 'wisvc',
+                    'WalletService', 'SEMgrSvc', 'WpcMonSvc', 'SmsRouter', 'autotimesvc', 'wlpasvc', 'WwanSvc',
+                    'NaturalAuthentication', 'WbioSrvc', 'PenService', 'AarSvc', 'MessagingService', 'OneSyncSvc',
+                    'PimIndexMaintenanceSvc', 'NPSMSvc', 'BcastDVRUserService', 'CDPSvc',
+                    # Hyper-V, containers, WSL, mixed reality, AI
+                    'HvHost', 'vmickvpexchange', 'vmicguestinterface', 'vmicshutdown', 'vmicheartbeat', 'vmicvmsession',
+                    'vmicrdv', 'vmictimesync', 'vmicvss', 'vmcompute', 'CmService', 'LxssManager', 'P9RdrService',
+                    'WSAIFabricSvc', 'MixedRealityOpenXRSvc', 'spectrum', 'SharedRealitySvc', 'perceptionsimulation', 'embeddedmode',
+                    # printing, scanning, phones/cameras over USB, AutoPlay, backup
+                    'PrintWorkflowUserSvc', 'McpManagementService', 'PrintDeviceConfigurationService', 'PrintScanBrokerService',
+                    'StiSvc', 'WiaRpc', 'WPDBusEnum', 'ShellHWDetection', 'wbengine', 'SDRSVC', 'fhsvc',
+                    # updates, Edge, web threat defence, device management, diagnostics, smart cards, misc
+                    'BITS', 'edgeupdate', 'edgeupdatem', 'MicrosoftEdgeElevationService', 'webthreatdefsvc', 'webthreatdefusersvc',
+                    'uhssvc', 'PushToInstall', 'DmEnrollmentSvc', 'EntAppSvc', 'WManSvc', 'dcsvc', 'whesvc',
+                    'diagnosticshub.standardcollector.service', 'wercplsupport', 'wmiApSrv', 'AxInstSV', 'Fax', 'TrkWks',
+                    'AssignedAccessManagerSvc', 'RetailDemo', 'TieringEngineService', 'refsdedupsvc', 'DisplayEnhancementService',
+                    'SCardSvr', 'ScDeviceEnum', 'SCPolicySvc', 'CertPropSvc'
+                )) { @{ Name = $n; StartupType = 'Disabled' } }
+            )
+        }
+        @{
+            Id = 'bluetooth-off'; Name = 'Bluetooth services off (when nothing is paired)'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
+            Summary = 'Disables the Bluetooth support, audio gateway and remote-control services when no Bluetooth device is paired.'
+            Notes = 'Overkill: skipped automatically if a Bluetooth headset, controller, mouse or phone is paired. Pairing a new device needs undo first.'
+            Condition = {
+                $dev = 'HKLM:\SYSTEM\CurrentControlSet\Services\BTHPORT\Parameters\Devices'
+                if ((Test-Path $dev) -and @(Get-ChildItem -Path $dev -ErrorAction SilentlyContinue).Count -gt 0) { return 'Bluetooth devices are paired, so Bluetooth stays on' }
+            }
+            Services = @(
+                @{ Name = 'bthserv'; StartupType = 'Disabled' }
+                @{ Name = 'BTAGService'; StartupType = 'Disabled' }
+                @{ Name = 'BthAvctpSvc'; StartupType = 'Disabled' }
+                @{ Name = 'BluetoothUserService'; StartupType = 'Disabled' }
+            )
+        }
+        @{
+            Id = 'wifi-off'; Name = 'Wi-Fi service off (when you use a cable)'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
+            Summary = 'Disables WLAN AutoConfig when the PC is on wired Ethernet, so the Wi-Fi card stops scanning in the background.'
+            Notes = 'Overkill: skipped automatically if Wi-Fi is your connection or no cable is connected. Using Wi-Fi again needs undo.'
+            Condition = {
+                $nics = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue)
+                if (@($nics | Where-Object { $_.NdisPhysicalMedium -eq 9 -and "$($_.Status)" -eq 'Up' }).Count -gt 0) { return 'Wi-Fi is your connection, so it stays on' }
+                if (@($nics | Where-Object { $_.NdisPhysicalMedium -ne 9 -and "$($_.Status)" -eq 'Up' }).Count -eq 0) { return 'no network cable is connected, so Wi-Fi stays on' }
+            }
+            Services = @( @{ Name = 'WlanSvc'; StartupType = 'Disabled' } )
+        }
+        @{
+            Id = 'camera-off'; Name = 'Camera service off (when no webcam is connected)'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
+            Summary = 'Disables the Windows Camera Frame Server when no webcam is plugged in.'
+            Notes = 'Overkill: skipped automatically if a webcam is connected. Plugging one in later needs undo.'
+            Condition = {
+                if (@(Get-PnpDevice -PresentOnly -Class Camera -ErrorAction SilentlyContinue).Count -gt 0) { return 'a webcam is connected, so the camera service stays on' }
+            }
+            Services = @(
+                @{ Name = 'FrameServer'; StartupType = 'Disabled' }
+                @{ Name = 'FrameServerMonitor'; StartupType = 'Disabled' }
+            )
+        }
     )
 }

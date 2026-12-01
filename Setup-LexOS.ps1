@@ -64,7 +64,13 @@ $broken = @(foreach ($s in $needed) {
 })
 $polSys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
 $uacOff = ((Get-ItemProperty -Path $polSys -Name EnableLUA -ErrorAction SilentlyContinue).EnableLUA -eq 0)
-if ($broken.Count -eq 0 -and -not $uacOff) { Write-Host '  None. Good.' -ForegroundColor Green }
+$onOverkill = $false
+try {
+    $ap = (Get-Content (Join-Path $env:ProgramData 'LexOS\state.json') -Raw -ErrorAction Stop | ConvertFrom-Json).Applied
+    if ($ap) { $onOverkill = @($ap.PSObject.Properties.Name | Where-Object { @('updates-off', 'store-xbox-off', 'services-rip') -contains $_ }).Count -gt 0 }
+} catch { }
+if ($onOverkill) { Write-Host '  Overkill is on, so services stay as they are.' -ForegroundColor DarkGray }
+elseif ($broken.Count -eq 0 -and -not $uacOff) { Write-Host '  None. Good.' -ForegroundColor Green }
 else {
     foreach ($s in $broken) { Write-Host "  Disabled: $($s.T)" -ForegroundColor Yellow }
     if ($uacOff) { Write-Host '  UAC is off: Microsoft Store and Xbox apps will not open.' -ForegroundColor Yellow }
