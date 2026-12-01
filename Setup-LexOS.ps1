@@ -1,0 +1,103 @@
+<#
+.SYNOPSIS
+    Lex OS one-click setup on your current Windows (no reinstall). Started by Setup-LexOS.cmd.
+
+.DESCRIPTION
+    1. PC report -> Desktop\LexOS-PC-Report.txt (send it for tuning advice).
+    2. Compatibility check (Valorant, FACEIT, Store, Xbox) before any change.
+    3. Optional: update the NVIDIA driver to the latest Game Ready driver (signature checked).
+    4. Optional: download NVIDIA Profile Inspector into tools\ (needed for the NVIDIA profile tweak).
+    5. Applies the Lex OS Experimental preset with a restore point (everything that keeps Valorant, FACEIT,
+       Fortnite, CS2, Store and Xbox working).
+    6. Offers a restart. After it: Start-LexOS.cmd > 5 (benchmark), T (LexTune), 7 (check again).
+    Log: Desktop\LexOS-Setup.log
+#>
+[CmdletBinding()]
+param([ValidateSet('Extreme', 'Experimental')][string]$Preset = 'Experimental')
+$ErrorActionPreference = 'Continue'
+$ProgressPreference = 'SilentlyContinue'
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') { Write-Host '  Constrained Language Mode is on (Smart App Control or a policy); Lex OS cannot run.' -ForegroundColor Red; exit 1 }
+$me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Write-Host '  Run Setup-LexOS.cmd (it asks for admin rights).' -ForegroundColor Red; exit 1 }
+$root = $PSScriptRoot
+$lexos = Join-Path $root 'LexOS.ps1'
+$desk = [Environment]::GetFolderPath('Desktop')
+Start-Transcript -Path (Join-Path $desk 'LexOS-Setup.log') -Append | Out-Null
+Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
+function Step([string]$t) { Write-Host ''; Write-Host "==> $t" -ForegroundColor Cyan }
+function Ask([string]$q) { Write-Host $q -NoNewline -ForegroundColor White; return "$(Read-Host)".Trim().ToLowerInvariant() }
+
+Write-Host ''
+Write-Host '  LEX OS SETUP' -ForegroundColor Cyan
+Write-Host "  Applies Lex OS $Preset to this Windows. Valorant, FACEIT, Fortnite, CS2, Store and Xbox keep working."
+Write-Host '  Everything can be undone (Start-LexOS.cmd > 6, or System Restore).' -ForegroundColor DarkGray
+if ((Ask '  Start? (y/n): ') -ne 'y') { Stop-Transcript | Out-Null; return }
+
+Step 'PC report (saved to your desktop)'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'bench\Get-PcReport.ps1') | Out-Host
+
+Step 'Compatibility check before changes'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lexos -Action Check | Out-Host
+
+# ---- NVIDIA driver
+$nv = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*NVIDIA*' } | Select-Object -First 1
+if ($nv) {
+    Step 'NVIDIA driver'
+    $d = "$($nv.DriverVersion)" -replace '\D', ''
+    $cur = 0.0
+    if ($d.Length -ge 5) { $cur = [double]("{0}.{1}" -f $d.Substring($d.Length - 5, 3), $d.Substring($d.Length - 2)) }
+    Write-Host "  Installed: $cur  (recommended: 621.40, or 621.01 if 621.40 gives black screens)"
+    if ($cur -lt 621.40 -and (Ask '  Download and install the latest Game Ready driver now? (y/n): ') -eq 'y') {
+        try {
+            # NVIDIA's public driver lookup (GeForce RTX 50 series / RTX 5080, Windows 11, Game Ready, DCH).
+            $u = 'https://gfwsl.geforce.com/services_toolkit/services/com/nvidia/services/AjaxDriverService.php?func=DriverManualLookup&psid=131&pfid=1065&osID=135&languageCode=1033&beta=0&isWHQL=1&dltype=-1&dch=1&upCRD=0&qnf=0&sort1=0&numberOfResults=1'
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $r = Invoke-RestMethod -Uri $u -UseBasicParsing -TimeoutSec 60
+            $url = "$($r.IDS[0].downloadInfo.DownloadURL)"
+            if ($url -notmatch '^https://[a-z0-9.]*\.nvidia\.com/.+\.exe$') { throw 'NVIDIA lookup returned no usable link' }
+            $exe = Join-Path $env:TEMP ([IO.Path]::GetFileName($url))
+            Write-Host "  Downloading $($r.IDS[0].downloadInfo.Version) (about 1 GB)..." -ForegroundColor Gray
+            Invoke-WebRequest -Uri $url -OutFile $exe -UseBasicParsing -TimeoutSec 3600
+            $sig = Get-AuthenticodeSignature -FilePath $exe
+            if ($sig.Status -ne 'Valid' -or "$($sig.SignerCertificate.Subject)" -notmatch 'NVIDIA Corporation') { throw 'the download is not signed by NVIDIA; not running it' }
+            Write-Host '  Installing silently (the screen may flicker)...' -ForegroundColor Gray
+            $p = Start-Process -FilePath $exe -ArgumentList @('-s', '-n') -Wait -PassThru
+            if (@(0, 1) -contains $p.ExitCode) { Write-Host '  NVIDIA driver installed.' -ForegroundColor Green }
+            else { Write-Host "  NVIDIA installer exit $($p.ExitCode); install it from nvidia.com/drivers." -ForegroundColor Yellow }
+            Remove-Item $exe -Force -ErrorAction SilentlyContinue
+        } catch { Write-Host "  NVIDIA update skipped: $($_.Exception.Message). Get it from nvidia.com/drivers." -ForegroundColor Yellow }
+    }
+
+    # ---- NVIDIA Profile Inspector (for the nvidia-profile tweak)
+    $npi = Join-Path $root 'tools\nvidiaProfileInspector.exe'
+    if (-not (Test-Path $npi) -and (Ask '  Download NVIDIA Profile Inspector from its GitHub releases (for the NVIDIA profile tweak)? (y/n): ') -eq 'y') {
+        try {
+            $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/Orbmu2k/nvidiaProfileInspector/releases/latest' -UseBasicParsing -TimeoutSec 60
+            $asset = @($rel.assets | Where-Object { $_.name -like '*.zip' })[0]
+            if (-not $asset) { throw 'no zip in the latest release' }
+            $zip = Join-Path $env:TEMP $asset.name
+            $tmp = Join-Path $env:TEMP ('npi-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -TimeoutSec 300
+            Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
+            $found = Get-ChildItem -LiteralPath $tmp -Recurse -Filter 'nvidiaProfileInspector.exe' | Select-Object -First 1
+            if (-not $found) { throw 'nvidiaProfileInspector.exe not in the zip' }
+            New-Item -ItemType Directory -Path (Join-Path $root 'tools') -Force | Out-Null
+            Copy-Item -Path (Join-Path $found.DirectoryName '*') -Destination (Join-Path $root 'tools') -Recurse -Force
+            Remove-Item $zip, $tmp -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Host "  NVIDIA Profile Inspector $($rel.tag_name) added to tools\." -ForegroundColor Green
+        } catch { Write-Host "  Profile Inspector skipped: $($_.Exception.Message). The NVIDIA profile tweak will skip itself." -ForegroundColor Yellow }
+    }
+}
+
+Step "Applying Lex OS $Preset (a restore point is made first)"
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lexos -Action Apply -Preset $Preset -Force | Out-Host
+
+Step 'Compatibility check after changes'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $lexos -Action Check | Out-Host
+
+Write-Host ''
+Write-Host '  Done. Restart, then open Start-LexOS.cmd:' -ForegroundColor Green
+Write-Host '    5 = benchmark your game    T = LexTune (tests the Lab tweaks, keeps only winners)    7 = check again'
+Write-Host '  Send Desktop\LexOS-PC-Report.txt plus BIOS and ZenTimings screenshots for CPU/RAM/GPU tuning.' -ForegroundColor Gray
+Stop-Transcript | Out-Null
+if ((Ask '  Restart now? (y/n): ') -eq 'y') { Restart-Computer -Force }

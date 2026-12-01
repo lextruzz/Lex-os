@@ -111,6 +111,13 @@ Run `.\LexOS.ps1 -Action List` to see every tweak with a one-line explanation.
 
 ## Quick start (on your Windows PC)
 
+**One click, no reinstall:** extract the zip, double-click **`Setup-LexOS.cmd`**. It makes the PC report, runs the
+compatibility check, offers the latest NVIDIA driver and NVIDIA Profile Inspector, applies Lex OS Experimental
+(restore point first), checks again and offers a restart. Benchmark stock Windows before running it if you want a
+before/after comparison (steps 2-3 below).
+
+Manual way:
+
 1. Download this repo as a zip and extract it.
 2. Put PresentMon in `bench\tools\` (see the README there).
 3. Benchmark stock Windows first: `Start-LexOS.cmd` > **5** > label `stock`.
