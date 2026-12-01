@@ -631,6 +631,19 @@ function Get-LexTweaks {
                 @{ Name = 'Spooler'; StartupType = 'Disabled' }
                 @{ Name = 'PrintNotify'; StartupType = 'Disabled' }
             )
+            # Windows sometimes switches off its own print-job cleanup task once the spooler is disabled; undo turns it
+            # back on if it was on before (seen on a real Windows test run).
+            Apply = {
+                $was = $null
+                try { $was = "$((Get-ScheduledTask -TaskPath '\Microsoft\Windows\Printing\' -TaskName 'PrintJobCleanupTask' -ErrorAction Stop).State)" } catch { }
+                return @{ PrintCleanup = $was }
+            }
+            Revert = {
+                param($data)
+                if ($data -and $data.PrintCleanup -and $data.PrintCleanup -ne 'Disabled') {
+                    try { Enable-ScheduledTask -TaskPath '\Microsoft\Windows\Printing\' -TaskName 'PrintJobCleanupTask' -ErrorAction Stop | Out-Null } catch { }
+                }
+            }
             # Older versions also disabled or changed these. Most were already Manual (no effect); StiSvc, lfsvc and wisvc
             # only start when needed, so disabling them just broke scanners, automatic time zone and Find My Device;
             # Microsoft says not to disable DPS and Edge Update (it also updates WebView2, which the Xbox app needs).
