@@ -21,8 +21,14 @@ function Initialize-LexOS {
     # Only admins and SYSTEM may change Lex OS state (it is replayed as admin on undo). Users can read it.
     if (Test-LexAdmin) {
         $ErrorActionPreference = 'Continue'   # native tool; check the exit code instead
-        & icacls.exe $script:LexRoot /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /T /C /Q 2>$null | Out-Null
+        # The folder only. Older versions also ran this on every file inside (/T): on a file it strips ALL access,
+        # admins included, so state.json became unreadable on the next run ("Access to the path is denied").
+        & icacls.exe $script:LexRoot /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q 2>$null | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-LexLog "Could not lock down $($script:LexRoot) permissions (icacls exit $LASTEXITCODE)." 'Warn' }
+        # Files and subfolders simply inherit from the folder; this also repairs files an older version locked out.
+        if (@(Get-ChildItem -LiteralPath $script:LexRoot -Force -ErrorAction SilentlyContinue).Count -gt 0) {
+            & icacls.exe (Join-Path $script:LexRoot '*') /reset /T /C /Q 2>$null | Out-Null
+        }
         $ErrorActionPreference = 'Stop'
     }
     $script:LogFile = Join-Path $script:LogDir ("lexos-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))

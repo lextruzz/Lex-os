@@ -47,7 +47,7 @@ jobs:
         shell: powershell
         run: |
           $s = Get-Content C:\ProgramData\LexOS\state.json -Raw | ConvertFrom-Json
-          $ids = @($s.Applied.PSObject.Properties.Name)
+          $ids = @($s.Applied.PSObject.Properties | ForEach-Object { $_.Name })
           "Applied: $($ids.Count)"; $ids -join ', '
           $pending = @($ids | Where-Object { $s.Applied.$_.Pending }); if ($pending) { "PENDING (interrupted): $($pending -join ', ')"; exit 1 }
 
@@ -71,7 +71,7 @@ jobs:
         run: |
           .\tests\Windows\Snapshot.ps1 -Root . -Out "$env:RUNNER_TEMP\after.json"
           .\tests\Windows\Compare-Snapshot.ps1 -Before "$env:RUNNER_TEMP\before.json" -After "$env:RUNNER_TEMP\after.json"
-          $left = @((Get-Content C:\ProgramData\LexOS\state.json -Raw | ConvertFrom-Json).Applied.PSObject.Properties.Name)
+          $left = @((Get-Content C:\ProgramData\LexOS\state.json -Raw | ConvertFrom-Json).Applied.PSObject.Properties | ForEach-Object { $_.Name })
           "Still recorded as applied after undo: $($left.Count) $($left -join ', ')"; if ($left.Count) { exit 1 }
 
       - name: Defender time limit (a frozen command is killed)
@@ -105,6 +105,15 @@ jobs:
         shell: powershell
         run: .\bench\Get-PcReport.ps1
 
+      - name: No permission problems on any run
+        id: perms
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $hits = @(Get-ChildItem C:\ProgramData\LexOS\logs\*.log | Select-String -Pattern 'Could not read .*state.json|Access to the path')
+          "permission errors in Lex OS logs: $($hits.Count)"; $hits | ForEach-Object { "  $($_.Line)" }
+          if ($hits.Count) { exit 1 }
+
       - name: Lex OS log
         if: always()
         shell: powershell
@@ -114,6 +123,6 @@ jobs:
         if: always()
         shell: powershell
         run: |
-          $o = '${{ steps.apply.outcome }}', '${{ steps.undo.outcome }}', '${{ steps.compare.outcome }}'
-          "apply=$($o[0]) undo=$($o[1]) back-to-original=$($o[2])"
+          $o = '${{ steps.apply.outcome }}', '${{ steps.undo.outcome }}', '${{ steps.compare.outcome }}', '${{ steps.perms.outcome }}'
+          "apply=$($o[0]) undo=$($o[1]) back-to-original=$($o[2]) permissions=$($o[3])"
           if ($o -contains 'failure') { exit 1 }

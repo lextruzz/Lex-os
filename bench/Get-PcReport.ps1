@@ -94,7 +94,7 @@ $state = Join-Path $env:ProgramData 'LexOS\state.json'
 if (Test-Path $state) {
     try {
         $ap = (Get-Content $state -Raw | ConvertFrom-Json).Applied
-        $names = @(); if ($ap) { $names = @($ap.PSObject.Properties.Name) }
+        $names = @(); if ($ap) { $names = @($ap.PSObject.Properties | ForEach-Object { $_.Name }) }
         Add 'Tweaks applied' $(if ($names.Count) { "$($names.Count): " + ($names -join ', ') } else { 'none (everything undone)' })
     } catch { }
 }

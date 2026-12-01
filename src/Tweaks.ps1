@@ -300,15 +300,19 @@ function Get-LexTweaks {
                     'Microsoft.ZuneVideo', 'Microsoft.549981C3F5F10', 'Microsoft.WindowsAlarms',
                     'Microsoft.Windows.DevHome', 'Microsoft.Copilot', 'MicrosoftTeams', 'Clipchamp.Clipchamp'
                 )
-                $provisioned = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue)
+                # Each Appx/DISM call can throw even with SilentlyContinue (e.g. "The system cannot find the path
+                # specified" for a half-installed package): one stubborn app must not fail the whole tweak.
+                $provisioned = @(); try { $provisioned = @(Get-AppxProvisionedPackage -Online -ErrorAction Stop) } catch { }
                 $removed = @()
                 foreach ($name in $bloat) {
-                    foreach ($p in @(Get-AppxPackage -AllUsers -Name $name -ErrorAction SilentlyContinue)) {
+                    $found = @(); try { $found = @(Get-AppxPackage -AllUsers -Name $name -ErrorAction Stop) } catch { }
+                    foreach ($p in $found) {
                         try { Remove-AppxPackage -Package $p.PackageFullName -AllUsers -ErrorAction Stop; $removed += $name }
-                        catch { Write-LexLog "    could not remove $name ($($_.Exception.Message))" 'Warn' }
+                        catch { Write-LexLog "    could not remove $name ($($_.Exception.Message.Trim()))" 'Warn' }
                     }
                     foreach ($pp in @($provisioned | Where-Object { $_.DisplayName -eq $name })) {
-                        Remove-AppxProvisionedPackage -Online -PackageName $pp.PackageName -ErrorAction SilentlyContinue | Out-Null
+                        try { Remove-AppxProvisionedPackage -Online -PackageName $pp.PackageName -ErrorAction Stop | Out-Null }
+                        catch { Write-LexLog "    could not remove the $name installer copy ($($_.Exception.Message.Trim()))" 'Warn' }
                     }
                 }
                 $removed = @($removed | Select-Object -Unique)
