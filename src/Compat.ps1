@@ -233,6 +233,38 @@ function Get-LexCompatibility {
         if (Test-Path -LiteralPath "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$sp\PerfOptions") { $sysIfeo += $sp }
     }
     if ($sysIfeo.Count -gt 0) { Add-Row 'Performance' 'System process priority overrides' 'WARN' (($sysIfeo -join ', ') + ' have forced priorities from a tweak tool. Delete their PerfOptions keys under Image File Execution Options.') }
+    # More tweak-pack leftovers seen on real PCs (one-click "FPS packs" that disable hundreds of services).
+    $pol = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue
+    if ($pol -and ($pol.PSObject.Properties.Name -contains 'EnableLUA') -and $pol.EnableLUA -eq 0) {
+        Add-Row 'Store/Xbox' 'UAC' 'FAIL' 'Turned off (EnableLUA=0) by a tweak pack. Microsoft Store and Xbox apps refuse to open, and every program runs as admin. Turn UAC back on (Control Panel > User Accounts > Change User Account Control settings) and restart.'
+    }
+    foreach ($fw in @(@{ N = 'BFE'; T = 'Base Filtering Engine' }, @{ N = 'mpssvc'; T = 'Windows Firewall' })) {
+        if ((Get-SvcStart $fw.N) -eq 4) { Add-Row 'Store/Xbox' $fw.T 'WARN' "Disabled by a tweak pack: no firewall, and Xbox networking, VPNs and IPsec need it. No FPS cost when on: set $($fw.N) back to Automatic." }
+    }
+    $sched = Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue
+    if ($sched -and "$($sched.Status)" -ne 'Running') { Add-Row 'Performance' 'Task Scheduler' 'WARN' "$($sched.Status). Windows maintenance (SSD TRIM), updates, many apps, LexTune and some Lex OS tweaks need it. Set the Schedule service back to Automatic and restart." }
+    $evl = Get-Service -Name 'EventLog' -ErrorAction SilentlyContinue
+    if ($evl -and "$($evl.Status)" -ne 'Running') { Add-Row 'Performance' 'Windows Event Log' 'WARN' "$($evl.Status). Crash and hardware-error (WHEA) logs can't be written, so CPU/RAM overclock stability can't be checked. Fix it before tuning further (sfc /scannow, or a repair install)." }
+    $disabledSvc = @(Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services' -ErrorAction SilentlyContinue | Where-Object {
+        $st = $_.GetValue('Start', $null); $ty = $_.GetValue('Type', 0)
+        $st -eq 4 -and ([int]$ty -band 0x30) -ne 0   # Win32 services only (not drivers)
+    }).Count
+    if ($disabledSvc -gt 60) { Add-Row 'Performance' 'Disabled services' 'WARN' "$disabledSvc Windows services are disabled (a clean install has about 10-20). A tweak pack did this without a way back: a repair install (Windows 11 ISO > setup.exe > keep files and apps) or a clean install restores them." }
+    $ps = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl' -ErrorAction SilentlyContinue
+    if ($ps -and ($ps.PSObject.Properties.Name -contains 'Win32PrioritySeparation') -and [int]$ps.Win32PrioritySeparation -ne 0 -and ([int]$ps.Win32PrioritySeparation -band 3) -eq 0) {
+        Add-Row 'Performance' 'Foreground boost' 'INFO' ("Win32PrioritySeparation 0x{0:X} gives the game no foreground boost. Windows default is 2; Lex Lab tests 0x2A." -f [int]$ps.Win32PrioritySeparation)
+    }
+    $mm = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -ErrorAction SilentlyContinue
+    if ($mm -and ($mm.PSObject.Properties.Name -contains 'FeatureSettingsOverride') -and [int]$mm.FeatureSettingsOverride -eq 3 -and $cpuMaker -match 'AMD') {
+        Add-Row 'Anti-cheat' 'Spectre/Meltdown mitigations' 'WARN' 'Turned off (FeatureSettingsOverride=3). No measured gain on Ryzen 7000/9000, only lost protection. Delete FeatureSettingsOverride and FeatureSettingsOverrideMask under Memory Management and restart.'
+    }
+    foreach ($nic in @(Get-PnpDevice -PresentOnly -Class Net -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'PCI\*' })) {
+        $ap = Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Enum\$($nic.InstanceId)\Device Parameters\Interrupt Management\Affinity Policy" -ErrorAction SilentlyContinue
+        if ($ap -and ($ap.PSObject.Properties.Name -contains 'DevicePolicy') -and $ap.DevicePolicy -eq 4) {
+            Add-Row 'Performance' "NIC interrupts pinned ($($nic.FriendlyName))" 'WARN' 'Pinned to one CPU by a tweak pack: this breaks multi-core packet handling (RSS) and usually lands on core 0 with Windows housekeeping. Delete its "Affinity Policy" key (or set DevicePolicy 0) and restart.'
+        }
+    }
+
     if ((Get-SvcStart 'wuauserv') -eq 4) { Add-Row 'Store/Xbox' 'Windows Update' 'WARN' 'Disabled (Lex OS Overkill does this on purpose). Store downloads, Defender updates and Riot/FACEIT security-update checks stop: menu 9 or undo.' }
 
     # GPU interrupt pin silently reset by a GPU driver reinstall
