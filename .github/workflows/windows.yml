@@ -50,6 +50,9 @@ jobs:
           $ids = @($s.Applied.PSObject.Properties | ForEach-Object { $_.Name })
           "Applied: $($ids.Count)"; $ids -join ', '
           $pending = @($ids | Where-Object { $s.Applied.$_.Pending }); if ($pending) { "PENDING (interrupted): $($pending -join ', ')"; exit 1 }
+          $task = Get-ScheduledTask -TaskPath '\LexOS\' -TaskName 'Timer Resolution' -ErrorAction SilentlyContinue
+          "Timer task: $(if ($task) { $task.State } else { 'MISSING' }); LexTimer running: $([bool](Get-Process LexTimer -ErrorAction SilentlyContinue))"
+          if ($ids -contains 'timer-service' -and -not $task) { exit 1 }
 
       - name: Compatibility check
         continue-on-error: true

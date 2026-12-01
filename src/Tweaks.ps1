@@ -363,6 +363,12 @@ function Get-LexTweaks {
                 if ($cpu -match '(7900X3D|7950X3D|9900X3D|9950X3D)') {
                     return "dual-CCD X3D CPU ($cpu): AMD uses core parking to send games to the V-Cache cores, so cores must be allowed to park"
                 }
+                $ErrorActionPreference = 'Continue'
+                $scheme = [regex]::Match((powercfg /getactivescheme | Out-String), '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}').Value
+                if ($scheme) {
+                    $q = (powercfg /query $scheme 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583 2>$null | Out-String)
+                    if ([regex]::Matches($q, '0x[0-9a-fA-F]{8}').Count -lt 2) { return 'the active power plan has no core-parking setting (another tool removed it)' }
+                }
                 $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
                 $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
                 if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
@@ -383,6 +389,11 @@ function Get-LexTweaks {
                     $prev = $s.Default
                     if ($hex.Count -ge 2) { $prev = [Convert]::ToInt32($hex[$hex.Count - 2].Groups[1].Value, 16) }
                     powercfg /setacvalueindex $scheme $sub $s.Id $s.Value 2>$null | Out-Null
+                    if ($LASTEXITCODE -ne 0) {
+                        # Some tweak packs hide power settings; unhide it and try once more.
+                        powercfg -attributes $sub $s.Id -ATTRIB_HIDE 2>$null | Out-Null
+                        powercfg /setacvalueindex $scheme $sub $s.Id $s.Value 2>$null | Out-Null
+                    }
                     if ($LASTEXITCODE -ne 0) { throw "powercfg could not set $($s.Id)" }
                     $old += @{ Id = $s.Id; Value = $prev }
                 }
@@ -635,12 +646,14 @@ function Get-LexTweaks {
             # back on if it was on before (seen on a real Windows test run).
             Apply = {
                 $was = $null
-                try { $was = "$((Get-ScheduledTask -TaskPath '\Microsoft\Windows\Printing\' -TaskName 'PrintJobCleanupTask' -ErrorAction Stop).State)" } catch { }
+                if (-not ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running')) {
+                    try { $was = "$((Get-ScheduledTask -TaskPath '\Microsoft\Windows\Printing\' -TaskName 'PrintJobCleanupTask' -ErrorAction Stop).State)" } catch { }
+                }
                 return @{ PrintCleanup = $was }
             }
             Revert = {
                 param($data)
-                if ($data -and $data.PrintCleanup -and $data.PrintCleanup -ne 'Disabled') {
+                if ($data -and $data.PrintCleanup -and $data.PrintCleanup -ne 'Disabled' -and -not ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running')) {
                     try { Enable-ScheduledTask -TaskPath '\Microsoft\Windows\Printing\' -TaskName 'PrintJobCleanupTask' -ErrorAction Stop | Out-Null } catch { }
                 }
             }
@@ -829,6 +842,8 @@ function Get-LexTweaks {
             )
             Condition = {
                 if ([Environment]::OSVersion.Version.Build -lt 22000) { return 'only for Windows 11' }
+                # The timer runs as a scheduled task; with Task Scheduler off, creating it waits for many minutes and fails.
+                if ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return 'Task Scheduler is not running (another tool turned it off): turn it back on, restart, then apply again' }
                 $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
                 $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
                 if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery-saving behaviour' }
@@ -884,18 +899,26 @@ public static class LexTimer {
                 $ErrorActionPreference = 'Stop'
                 Remove-Item $cs -Force -ErrorAction SilentlyContinue
                 if (-not $ok) { throw 'could not compile LexTimer.exe' }
-                $action = New-ScheduledTaskAction -Execute $exe -Argument '5070'
-                $trigger = New-ScheduledTaskTrigger -AtStartup
-                $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-                $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable
-                Register-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
-                Start-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\'
+                # In its own process with a time limit: a broken Task Scheduler can make these calls wait for many minutes.
+                Invoke-LexTimed {
+                    param($exe)
+                    $ErrorActionPreference = 'Stop'
+                    $action = New-ScheduledTaskAction -Execute $exe -Argument '5070'
+                    $trigger = New-ScheduledTaskTrigger -AtStartup
+                    $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+                    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable
+                    Register-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+                    Start-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\'
+                } 90 -ArgumentList $exe | Out-Null
                 return @{ Exe = $exe }
             }
             Revert = {
                 param($data)
-                Stop-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\' -ErrorAction SilentlyContinue
-                Unregister-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\' -Confirm:$false -ErrorAction SilentlyContinue
+                if ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { throw 'Task Scheduler is not running, so the timer task cannot be removed yet: turn it back on, restart, then undo again' }
+                Invoke-LexTimed {
+                    Stop-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\' -ErrorAction SilentlyContinue
+                    Unregister-ScheduledTask -TaskName 'Timer Resolution' -TaskPath '\LexOS\' -Confirm:$false -ErrorAction SilentlyContinue
+                } 90 | Out-Null
                 Get-Process -Name 'LexTimer' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
                 Start-Sleep -Milliseconds 500
                 if ($data.Exe -and (Test-Path $data.Exe)) { Remove-Item $data.Exe -Force }
@@ -905,6 +928,7 @@ public static class LexTimer {
             Id = 'tasks-trim'; Name = 'Telemetry and diagnostic scheduled tasks off'; Category = 'Background'; Level = 'Performance'; Reboot = $false
             Summary = 'Disables the CEIP, feedback, error-report upload, inventory and maps tasks that run in the background.'
             Notes = 'Less background CPU and disk work. Disk optimization (TRIM), Windows Update and the game-compatibility fix tasks are kept; the upgrade appraiser is a separate Extreme tweak.'
+            Condition = { if ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return 'Task Scheduler is not running (another tool turned it off): turn it back on, restart, then apply again' } }
             Apply = {
                 if ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { throw 'Task Scheduler is not running (turn it back on and restart, then apply again)' }
                 $tasks = @(
@@ -942,6 +966,7 @@ public static class LexTimer {
             }
             Revert = {
                 param($data)
+                if ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { throw 'Task Scheduler is not running, so the tasks cannot be turned back on yet: turn it back on, restart, then undo again' }
                 foreach ($full in @($data.Disabled)) {
                     if (-not $full) { continue }
                     $i = $full.LastIndexOf('\')
@@ -957,6 +982,7 @@ public static class LexTimer {
             Id = 'tasks-appraiser'; Name = 'Upgrade compatibility scan off'; Category = 'Background'; Level = 'Extreme'; Reboot = $false
             Summary = 'Disables the Microsoft Compatibility Appraiser (CompatTelRunner), the scan known for long bursts of high CPU and disk use.'
             Notes = 'Windows Update uses this scan before a yearly feature update (e.g. 25H2 -> 26H2): one user''s upgrade was held back for months while it was off. Undo it (or re-enable the two tasks in Task Scheduler) before upgrading Windows.'
+            Condition = { if ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return 'Task Scheduler is not running (another tool turned it off): turn it back on, restart, then apply again' } }
             Apply = {
                 if ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { throw 'Task Scheduler is not running (turn it back on and restart, then apply again)' }
                 $tasks = @('\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser',
@@ -975,6 +1001,7 @@ public static class LexTimer {
             }
             Revert = {
                 param($data)
+                if ("$((Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { throw 'Task Scheduler is not running, so the tasks cannot be turned back on yet: turn it back on, restart, then undo again' }
                 foreach ($full in @($data.Disabled)) {
                     if (-not $full) { continue }
                     $i = $full.LastIndexOf('\')
