@@ -137,19 +137,7 @@ if ($nv) {
 $pmDir = Join-Path $root 'bench\tools'
 if (-not (Get-ChildItem -Path $pmDir -Filter 'PresentMon*.exe' -ErrorAction SilentlyContinue)) {
     Step 'PresentMon (frame-time recorder used by LexBench and LexTune)'
-    if ((Ask '  Download Intel PresentMon from its GitHub releases? (y/n): ') -eq 'y') {
-        try {
-            $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/GameTechDev/PresentMon/releases/latest' -UseBasicParsing -TimeoutSec 60
-            $asset = @($rel.assets | Where-Object { $_.name -match '^PresentMon-[\d.]+-x64\.exe$' })[0]
-            if (-not $asset) { throw 'no PresentMon x64 console exe in the latest release' }
-            New-Item -ItemType Directory -Path $pmDir -Force | Out-Null
-            $pm = Join-Path $pmDir $asset.name
-            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $pm -UseBasicParsing -TimeoutSec 300
-            $sig = Get-AuthenticodeSignature -FilePath $pm
-            if ($sig.Status -ne 'Valid' -or "$($sig.SignerCertificate.Subject)" -notmatch 'Intel') { Remove-Item $pm -Force; throw 'the download is not signed by Intel; removed' }
-            Write-Host "  $($asset.name) added to bench\tools." -ForegroundColor Green
-        } catch { Write-Host "  PresentMon skipped: $($_.Exception.Message). Get it from github.com/GameTechDev/PresentMon/releases." -ForegroundColor Yellow }
-    }
+    if ((Ask '  Download Intel PresentMon from its GitHub releases? (y/n): ') -eq 'y') { & (Join-Path $root 'bench\Get-PresentMon.ps1') | Out-Null }
 }
 
 Step "Applying Lex OS $Preset (a restore point is made first)"

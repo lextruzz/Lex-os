@@ -400,13 +400,14 @@ Write-Host '  Tip: same map or replay, same settings, same resolution for every 
 Write-Host ''
 
 $pm = Find-PresentMon
-$script:PresentMonName = $null
-if ($pm) { $script:PresentMonName = Split-Path -Leaf $pm }
 if (-not $pm) {
-    Write-Host '  PresentMon not found. Download PresentMon-x.y.z-x64.exe from' -ForegroundColor Yellow
-    Write-Host "  https://github.com/GameTechDev/PresentMon/releases and put it in $ToolsDir" -ForegroundColor Yellow
-    return
+    Write-Host '  PresentMon (the free frame-time recorder from Intel) is not in bench\tools yet.' -ForegroundColor Yellow
+    if ("$(Read-Host '  Download it now from Intel on GitHub (signature checked)? (y/n)')".Trim() -eq 'y') {
+        $pm = & (Join-Path $PSScriptRoot 'Get-PresentMon.ps1')
+    }
+    if (-not $pm) { Write-Host "  LexBench needs PresentMon to record. Put PresentMon-x.y.z-x64.exe in $ToolsDir" -ForegroundColor Yellow; return }
 }
+$script:PresentMonName = Split-Path -Leaf $pm
 
 if (-not $Game) {
     Write-Host '  Game process name, for example:' -ForegroundColor DarkGray

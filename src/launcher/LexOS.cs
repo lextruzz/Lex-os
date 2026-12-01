@@ -110,9 +110,9 @@ namespace LexOS
             AddButton("Lex OS menu", "Every preset, single tweaks, Max / Overkill, undo", ref top, false,
                 delegate { RunScript("LexOS.ps1", "", false); });
             AddButton("Benchmark a game (LexBench)", "Average FPS, 1% / 0.1% lows, stutter, latency", ref top, false,
-                delegate { RunScript(@"bench\LexBench.ps1", "", false); });
+                delegate { RunScript(@"bench\LexBench.ps1", "", true); });
             AddButton("LexTune", "Tests Experimental + Lab tweaks on this PC, keeps only winners", ref top, false,
-                delegate { RunScript(@"bench\LexTune.ps1", "", false); });
+                delegate { RunScript(@"bench\LexTune.ps1", "", true); });
             AddButton("Game compatibility check", "Valorant, FACEIT, Fortnite, Store, Xbox", ref top, false,
                 delegate { RunScript("LexOS.ps1", "-Action Check", true); });
             AddButton("PC report", "Where your CPU, RAM, GPU and anti-cheat settings stand", ref top, false,

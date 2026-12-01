@@ -158,6 +158,23 @@ if ($Reset) { Clear-Session; Say 'Tuning session cleared.' 'Green'; return }
 Write-Host ''
 Write-Host '  LEXTUNE - keep only the tweaks that win on this PC' -ForegroundColor Cyan
 
+# Preflight: PresentMon records the frame times; Task Scheduler resumes LexTune after each restart.
+if (-not (Get-ChildItem -Path (Join-Path $PSScriptRoot 'tools') -Filter 'PresentMon*.exe' -ErrorAction SilentlyContinue)) {
+    Say 'PresentMon (the frame-time recorder) is not in bench\tools yet.' 'Yellow'
+    if ("$(Read-Host '  Download it now from Intel on GitHub (signature checked)? (y/n)')".Trim() -ne 'y') { return }
+    if (-not (& (Join-Path $PSScriptRoot 'Get-PresentMon.ps1'))) { return }
+}
+$sched = Get-Service -Name 'Schedule' -ErrorAction SilentlyContinue
+if (-not $sched -or "$($sched.Status)" -ne 'Running') {
+    Say 'Task Scheduler is off (another tweak tool turned it off). LexTune needs it to carry on after a restart.' 'Yellow'
+    if ("$(Read-Host '  Turn it back on? (y/n)')".Trim() -ne 'y') { return }
+    try {
+        Set-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\Schedule' -Name Start -Value 2 -Type DWord
+        Start-Service -Name 'Schedule'
+        Say 'Task Scheduler is on.' 'Green'
+    } catch { Say "Could not start it now ($($_.Exception.Message)). Restart the PC, then run LexTune again." 'Yellow'; return }
+}
+
 if ((Test-Path $StatePath) -and -not $Resume) {
     if ("$(Read-Host '  An unfinished tuning session exists. Continue it? (y/n)')".Trim() -eq 'y') { $Resume = $true }
     else { Clear-Session }
