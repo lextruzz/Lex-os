@@ -592,7 +592,7 @@ function Get-LexTweaks {
                 if (-not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) { return 'Microsoft Defender is not available' }
                 # Defender's commands can hang for minutes when its service was disabled by another tool: check it first.
                 if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return 'Microsoft Defender is not running (already off)' }
-                try { if (-not (Get-MpComputerStatus).AMServiceEnabled) { return 'Microsoft Defender is not the active antivirus' } }
+                try { if (-not (Invoke-LexTimed { Get-MpComputerStatus } 20).AMServiceEnabled) { return 'Microsoft Defender is not the active antivirus' } }
                 catch { return 'could not read Microsoft Defender status' }
             }
             Apply = {
@@ -601,11 +601,11 @@ function Get-LexTweaks {
                 foreach ($d in @("$env:LOCALAPPDATA\NVIDIA\DXCache", "$env:LOCALAPPDATA\NVIDIA\GLCache", "$env:LOCALAPPDATA\AMD\DxCache",
                                  "$env:LOCALAPPDATA\AMD\DxcCache", "$env:LOCALAPPDATA\AMD\VkCache", "$env:LOCALAPPDATA\D3DSCache",
                                  "$env:ProgramData\NVIDIA Corporation\NV_Cache")) { $paths.Add($d) }
-                $existing = @((Get-MpPreference).ExclusionPath | Where-Object { $_ })
+                $existing = @((Invoke-LexTimed { Get-MpPreference } 20).ExclusionPath | Where-Object { $_ })
                 $added = @()
                 foreach ($p in @($paths | Select-Object -Unique)) {
                     if ((Test-Path -LiteralPath $p) -and ($existing -notcontains $p) -and ($added -notcontains $p)) {
-                        try { Add-MpPreference -ExclusionPath $p -ErrorAction Stop; $added += $p }
+                        try { Invoke-LexTimed { param($x) Add-MpPreference -ExclusionPath $x -ErrorAction Stop } 20 -ArgumentList $p | Out-Null; $added += $p }
                         catch { Write-LexLog "    could not exclude $p ($($_.Exception.Message))" 'Warn' }
                     }
                 }
@@ -615,7 +615,7 @@ function Get-LexTweaks {
             Revert = {
                 param($data)
                 if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return }   # Defender off: nothing to talk to
-                foreach ($p in @($data.Added)) { if ($p) { Remove-MpPreference -ExclusionPath $p -ErrorAction SilentlyContinue } }
+                foreach ($p in @($data.Added)) { if ($p) { try { Invoke-LexTimed { param($x) Remove-MpPreference -ExclusionPath $x -ErrorAction SilentlyContinue } 20 -ArgumentList $p | Out-Null } catch { } } }
             }
         }
         @{
@@ -709,7 +709,7 @@ function Get-LexTweaks {
                 # Defender's commands can hang for minutes when its service was disabled by another tool: check it first.
                 if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return 'Microsoft Defender is not running (already off)' }
                 try {
-                    if ((Get-MpComputerStatus).IsTamperProtected) {
+                    if ((Invoke-LexTimed { Get-MpComputerStatus } 20).IsTamperProtected) {
                         return 'Tamper Protection is on. Turn it off in Windows Security > Virus & threat protection > Manage settings, then apply this tweak again'
                     }
                 } catch { return 'could not read Microsoft Defender status' }
@@ -721,15 +721,17 @@ function Get-LexTweaks {
                 @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection'; Name = 'DisableScanOnRealtimeEnable'; Type = 'DWord'; Value = 1 }
             )
             Apply = {
-                $was = $null; try { $was = [bool](Get-MpPreference -ErrorAction Stop).DisableRealtimeMonitoring } catch { }
-                Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+                $was = $null; try { $was = [bool](Invoke-LexTimed { Get-MpPreference } 20).DisableRealtimeMonitoring } catch { }
+                # The policy values above already turn it off at the next restart; this switches it off right now.
+                try { Invoke-LexTimed { Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue } 30 | Out-Null }
+                catch { Write-LexLog "    Defender did not answer ($($_.Exception.Message)); it turns off after the restart instead." 'Warn' }
                 return @{ WasOff = $was }
             }
             Revert = {
                 param($data)
                 if ($data -and $data.WasOff -eq $true) { return }   # it was already off before Lex OS
                 if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return }   # its service is off: the policy undo above does the rest
-                Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
+                try { Invoke-LexTimed { Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue } 30 | Out-Null } catch { }
             }
         }
 
@@ -1527,7 +1529,7 @@ public static class LexTimer {
                 if (-not (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue)) { return 'Microsoft Defender is not available' }
                 # Defender's commands can hang for minutes when its service was disabled by another tool: check it first.
                 if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return 'Microsoft Defender is not running (already off)' }
-                try { if ((Get-MpComputerStatus).IsTamperProtected) { return 'Tamper Protection is on. Turn it off in Windows Security > Virus & threat protection > Manage settings, then apply again' } }
+                try { if ((Invoke-LexTimed { Get-MpComputerStatus } 20).IsTamperProtected) { return 'Tamper Protection is on. Turn it off in Windows Security > Virus & threat protection > Manage settings, then apply again' } }
                 catch { return 'could not read Microsoft Defender status' }
             }
             Registry = @(
@@ -1544,15 +1546,17 @@ public static class LexTimer {
                 @{ Name = 'Sense'; StartupType = 'Disabled' }
             )
             Apply = {
-                $was = $null; try { $was = [bool](Get-MpPreference -ErrorAction Stop).DisableRealtimeMonitoring } catch { }
-                Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+                $was = $null; try { $was = [bool](Invoke-LexTimed { Get-MpPreference } 20).DisableRealtimeMonitoring } catch { }
+                # The policy values above already turn it off at the next restart; this switches it off right now.
+                try { Invoke-LexTimed { Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue } 30 | Out-Null }
+                catch { Write-LexLog "    Defender did not answer ($($_.Exception.Message)); it turns off after the restart instead." 'Warn' }
                 return @{ WasOff = $was }
             }
             Revert = {
                 param($data)
                 if ($data -and $data.WasOff -eq $true) { return }   # it was already off before Lex OS
                 if ("$((Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue).Status)" -ne 'Running') { return }   # its service is off: the policy undo above does the rest
-                Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
+                try { Invoke-LexTimed { Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue } 30 | Out-Null } catch { }
             }
         }
         @{
@@ -1626,9 +1630,11 @@ public static class LexTimer {
             Summary = 'Disables WLAN AutoConfig when the PC is on wired Ethernet, so the Wi-Fi card stops scanning in the background.'
             Notes = 'Overkill: skipped automatically if Wi-Fi is your connection or no cable is connected. Using Wi-Fi again needs undo.'
             Condition = {
-                $nics = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue)
-                if (@($nics | Where-Object { $_.NdisPhysicalMedium -eq 9 -and "$($_.Status)" -eq 'Up' }).Count -gt 0) { return 'Wi-Fi is your connection, so it stays on' }
-                if (@($nics | Where-Object { $_.NdisPhysicalMedium -ne 9 -and "$($_.Status)" -eq 'Up' }).Count -eq 0) { return 'no network cable is connected, so Wi-Fi stays on' }
+                # .NET's own adapter list (instant): the WMI adapter query can hang on PCs where tweak packs broke services.
+                $nics = @([System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object {
+                    "$($_.OperationalStatus)" -eq 'Up' -and "$($_.Description)" -notmatch 'Virtual|Hyper-V|vEthernet|VPN|TAP|Tunnel|Loopback|Bluetooth|WAN Miniport' })
+                if (@($nics | Where-Object { "$($_.NetworkInterfaceType)" -eq 'Wireless80211' }).Count -gt 0) { return 'Wi-Fi is your connection, so it stays on' }
+                if (@($nics | Where-Object { "$($_.NetworkInterfaceType)" -match 'Ethernet' }).Count -eq 0) { return 'no network cable is connected, so Wi-Fi stays on' }
             }
             Services = @( @{ Name = 'WlanSvc'; StartupType = 'Disabled' } )
         }

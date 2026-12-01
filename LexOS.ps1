@@ -160,12 +160,17 @@ function Invoke-TweakSet {
     }
     if (-not $DryRun -and -not $NoRestorePoint) { New-LexRestorePoint | Out-Null }
     $applied = 0; $failed = 0; $reboot = $false
+    $n = 0
     foreach ($t in $Tweaks) {
+        $n++
+        $ProgressPreference = 'Continue'
+        Write-Progress -Activity 'Lex OS' -Status ("[{0}/{1}] {2}" -f $n, $Tweaks.Count, $t.Name) -PercentComplete ([int](100 * ($n - 1) / $Tweaks.Count))
         $wasOn = Test-LexTweakApplied $t.Id
         if (Invoke-LexTweak -Tweak $t -DryRun:$DryRun) {
             if (-not $wasOn -and -not $DryRun) { $applied++; if ($t.Reboot) { $reboot = $true } }
         } else { $failed++ }
     }
+    Write-Progress -Activity 'Lex OS' -Completed
     if ($DryRun) { Write-LexLog 'Dry run finished. Nothing was changed.' 'Ok'; return }
     Write-LexLog "Done: $applied applied, $failed skipped or failed." 'Ok'
     if ($reboot) { Write-LexLog 'Restart your PC to finish applying these changes.' 'Warn' }

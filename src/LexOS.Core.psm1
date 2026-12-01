@@ -450,6 +450,19 @@ function Undo-LexTweak {
     return $ok
 }
 
+function Invoke-LexTimed {
+    # Runs a command in a separate PowerShell process and gives up after $Seconds. Windows commands that talk to a
+    # service another tool broke (Defender's, for one) can otherwise wait for many minutes and freeze Lex OS.
+    param([Parameter(Mandatory)][scriptblock]$ScriptBlock, [int]$Seconds = 20, [object[]]$ArgumentList = @())
+    $job = Start-Job -ScriptBlock $ScriptBlock -ArgumentList $ArgumentList
+    try {
+        if (-not (Wait-Job -Job $job -Timeout $Seconds)) { throw "no answer after $Seconds s" }
+        return (Receive-Job -Job $job -ErrorAction Stop)
+    } finally {
+        Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function New-LexRestorePoint {
     param([string]$Description = 'Lex OS - before tweaks')
     if (-not (Get-Command Checkpoint-Computer -ErrorAction SilentlyContinue)) {
@@ -486,4 +499,4 @@ function Get-LexAppliedIds { return @($script:State.Applied.Keys) }
 
 Export-ModuleMember -Function Initialize-LexOS, Write-LexLog, Set-LexQuiet, Test-LexAdmin, Test-LexTweakApplied,
     Invoke-LexTweak, Undo-LexTweak, New-LexRestorePoint, Get-LexAppliedIds, Get-LexTweakRegistryPlan,
-    Get-LexRegistryValue, Set-LexRegistryValue, Restore-LexRegistryValue
+    Get-LexRegistryValue, Set-LexRegistryValue, Restore-LexRegistryValue, Invoke-LexTimed
