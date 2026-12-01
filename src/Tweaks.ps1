@@ -363,11 +363,9 @@ function Get-LexTweaks {
                 if ($cpu -match '(7900X3D|7950X3D|9900X3D|9950X3D)') {
                     return "dual-CCD X3D CPU ($cpu): AMD uses core parking to send games to the V-Cache cores, so cores must be allowed to park"
                 }
-                $ErrorActionPreference = 'Continue'
-                $scheme = [regex]::Match((powercfg /getactivescheme | Out-String), '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}').Value
-                if ($scheme) {
-                    $q = (powercfg /query $scheme 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583 2>$null | Out-String)
-                    if ([regex]::Matches($q, '0x[0-9a-fA-F]{8}').Count -lt 2) { return 'the active power plan has no core-parking setting (another tool removed it)' }
+                # The setting is hidden by default (powercfg doesn't list it), so check its definition exists instead.
+                if (-not (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\0cc5b647-c1df-4637-891a-dec35c318583')) {
+                    return 'this PC has no core-parking power setting (another tool removed it)'
                 }
                 $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
                 $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
@@ -384,18 +382,21 @@ function Get-LexTweaks {
                 )
                 $old = @()
                 foreach ($s in $settings) {
+                    # Hidden settings don't show their values: unhide first (undo hides it again).
+                    $def = "HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\$sub\$($s.Id)"
+                    $attr = (Get-ItemProperty -Path $def -Name Attributes -ErrorAction SilentlyContinue).Attributes
+                    $s.WasHidden = ($null -ne $attr -and ([int]$attr -band 1) -eq 1)
+                    powercfg -attributes $sub $s.Id -ATTRIB_HIDE 2>$null | Out-Null
                     # The last two hex numbers in the output are the current AC and DC values (works in any language).
                     $hex = [regex]::Matches((powercfg /query $scheme $sub $s.Id 2>$null | Out-String), '0x([0-9a-fA-F]{8})')
                     $prev = $s.Default
                     if ($hex.Count -ge 2) { $prev = [Convert]::ToInt32($hex[$hex.Count - 2].Groups[1].Value, 16) }
                     powercfg /setacvalueindex $scheme $sub $s.Id $s.Value 2>$null | Out-Null
                     if ($LASTEXITCODE -ne 0) {
-                        # Some tweak packs hide power settings; unhide it and try once more.
-                        powercfg -attributes $sub $s.Id -ATTRIB_HIDE 2>$null | Out-Null
-                        powercfg /setacvalueindex $scheme $sub $s.Id $s.Value 2>$null | Out-Null
+                        if ($s.WasHidden) { powercfg -attributes $sub $s.Id +ATTRIB_HIDE 2>$null | Out-Null }
+                        throw "powercfg could not set $($s.Id)"
                     }
-                    if ($LASTEXITCODE -ne 0) { throw "powercfg could not set $($s.Id)" }
-                    $old += @{ Id = $s.Id; Value = $prev }
+                    $old += @{ Id = $s.Id; Value = $prev; WasHidden = $s.WasHidden }
                 }
                 powercfg /setactive $scheme 2>$null | Out-Null
                 return @{ Scheme = $scheme; Sub = $sub; Old = $old }
@@ -405,6 +406,7 @@ function Get-LexTweaks {
                 $ErrorActionPreference = 'Continue'
                 foreach ($o in @($data.Old)) {
                     if ($o -and $null -ne $o.Value) { powercfg /setacvalueindex $data.Scheme $data.Sub $o.Id $o.Value 2>$null | Out-Null }
+                    if ($o -and $o.WasHidden) { powercfg -attributes $data.Sub $o.Id +ATTRIB_HIDE 2>$null | Out-Null }
                 }
                 powercfg /setactive $data.Scheme 2>$null | Out-Null
             }
@@ -1644,15 +1646,16 @@ public static class LexTimer {
                     'PrintWorkflowUserSvc', 'McpManagementService', 'PrintDeviceConfigurationService', 'PrintScanBrokerService',
                     'WPDBusEnum', 'ShellHWDetection', 'wbengine', 'SDRSVC', 'fhsvc',
                     # updates, Edge, web threat defence, device management, diagnostics, smart cards, misc
-                    'BITS', 'edgeupdate', 'edgeupdatem', 'MicrosoftEdgeElevationService', 'webthreatdefsvc', 'webthreatdefusersvc',
+                    'edgeupdate', 'edgeupdatem', 'MicrosoftEdgeElevationService', 'webthreatdefsvc', 'webthreatdefusersvc',
                     'uhssvc', 'PushToInstall', 'DmEnrollmentSvc', 'EntAppSvc', 'WManSvc', 'dcsvc', 'whesvc',
                     'diagnosticshub.standardcollector.service', 'wercplsupport', 'wmiApSrv', 'AxInstSV', 'Fax', 'TrkWks',
                     'AssignedAccessManagerSvc', 'RetailDemo', 'TieringEngineService', 'refsdedupsvc', 'DisplayEnhancementService',
                     'SCardSvr', 'ScDeviceEnum', 'SCPolicySvc', 'CertPropSvc'
                 )) { @{ Name = $n; StartupType = 'Disabled' } }
             )
-            # Camera services are always kept (owner's choice); an earlier build also disabled these two.
-            Legacy = @( foreach ($n in @('StiSvc', 'WiaRpc')) { @{ Path = "HKLM:\SYSTEM\CurrentControlSet\Services\$n"; Name = 'Start' } } )
+            # Camera services are always kept (owner's choice); an earlier build also disabled these two. BITS was dropped:
+            # Windows Update Medic switches it back by itself, so disabling it doesn't stick (seen on a real Windows run).
+            Legacy = @( foreach ($n in @('StiSvc', 'WiaRpc', 'BITS')) { @{ Path = "HKLM:\SYSTEM\CurrentControlSet\Services\$n"; Name = 'Start' } } )
         }
         @{
             Id = 'bluetooth-off'; Name = 'Bluetooth services off (when nothing is paired)'; Category = 'Background'; Level = 'Overkill'; Reboot = $true
