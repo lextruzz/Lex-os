@@ -22,7 +22,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Menu', 'List', 'Apply', 'Revert', 'Check', 'FixAntiCheat', 'FixStore', 'ClearShaderCache')][string]$Action = 'Menu',
-    [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Max', 'Overkill')][string]$Preset = 'Extreme',
+    [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Lab', 'Max', 'Overkill')][string]$Preset = 'Extreme',
     [string[]]$Ids,
     [switch]$DryRun,
     [switch]$NoRestorePoint,
@@ -58,8 +58,9 @@ foreach ($c in $CategoryOrder) { $AllTweaks += @($catalog | Where-Object { $_.Ca
 $AllTweaks += @($catalog | Where-Object { $CategoryOrder -notcontains $_.Category })
 $LevelsByPreset = @{ Basic = @('Basic'); Performance = @('Basic', 'Performance'); Extreme = @('Basic', 'Performance', 'Extreme')
                     Experimental = @('Basic', 'Performance', 'Extreme', 'Experimental')
-                    Max = @('Basic', 'Performance', 'Extreme', 'Experimental', 'Max')
-                    Overkill = @('Basic', 'Performance', 'Extreme', 'Experimental', 'Max', 'Overkill') }
+                    Lab = @('Lab')
+                    Max = @('Basic', 'Performance', 'Extreme', 'Experimental', 'Lab', 'Max')
+                    Overkill = @('Basic', 'Performance', 'Extreme', 'Experimental', 'Lab', 'Max', 'Overkill') }
 
 # ---------------------------------------------------------------- helpers
 
@@ -95,7 +96,7 @@ function Show-Header {
 function Show-TweakList {
     $i = 0
     $category = ''
-    $levelColors = @{ Basic = 'DarkGreen'; Performance = 'DarkYellow'; Extreme = 'Red'; Experimental = 'Cyan'; Max = 'Magenta'; Overkill = 'DarkMagenta' }
+    $levelColors = @{ Basic = 'DarkGreen'; Performance = 'DarkYellow'; Extreme = 'Red'; Experimental = 'Cyan'; Lab = 'DarkCyan'; Max = 'Magenta'; Overkill = 'DarkMagenta' }
     foreach ($t in $AllTweaks) {
         $i++
         if ($t.Category -ne $category) {
@@ -330,7 +331,8 @@ function Show-Menu {
         Write-Host '  6  Undo everything'
         Write-Host '  7  Game compatibility check (Valorant, FACEIT, Store, Xbox)'
         Write-Host '  X  EXPERIMENTAL Extreme + aggressive tweaks; Valorant/FACEIT still work. Verify with LexTune (T)' -ForegroundColor Cyan
-        Write-Host '  T  LexTune      test experimental tweaks one by one, keep only the ones that win on this PC'
+        Write-Host '  T  LexTune      test Experimental + Lab tweaks one by one, keep only the ones that win on this PC'
+        Write-Host '  L  LAB          apply every Lab tweak untested (real effects, mixed results; T is the better way)' -ForegroundColor DarkCyan
         Write-Host '  8  MAX          Experimental + Memory Integrity/hypervisor off. Valorant, Fortnite, CS2 run; FACEIT breaks' -ForegroundColor Magenta
         Write-Host '  O  OVERKILL     Max + Windows Update, Store/Xbox, Defender, diagnostics off. Only Valorant + Fortnite kept' -ForegroundColor DarkMagenta
         Write-Host '  R  PC report    where your CPU, RAM, GPU and anti-cheat settings stand (changes nothing)'
@@ -375,6 +377,13 @@ function Show-Menu {
                 Write-Host '  Breaks: FACEIT, Store, Xbox app, Game Pass, security updates, antivirus. Most of the FPS comes from MAX;' -ForegroundColor DarkMagenta
                 Write-Host '  OVERKILL mainly removes background work. Undo everything (6), menu 9 or F in menu 7 bring things back.' -ForegroundColor DarkMagenta
                 if ((Read-Choice '  Type OVERKILL to continue: ') -eq 'OVERKILL') { Invoke-TweakSet (Get-PresetTweaks 'Overkill') }
+                Wait-Enter
+            }
+            'L' {
+                Show-Header
+                Write-Host '  LAB tweaks have real effects but mixed or no published gains; some can be slower on some PCs.' -ForegroundColor DarkCyan
+                Write-Host '  Valorant, FACEIT, Fortnite and CS2 keep working. LexTune (T) tests them one by one instead.' -ForegroundColor DarkCyan
+                if ((Read-Choice '  Apply all Lab tweaks now? (y/n): ') -eq 'y') { Invoke-TweakSet (Get-PresetTweaks 'Lab') }
                 Wait-Enter
             }
             'R' {

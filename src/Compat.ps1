@@ -45,7 +45,10 @@ function Get-LexCompatibility {
     if ($bcd -match 'nointegritychecks\s+Yes') { Add-Row 'Anti-cheat' 'Driver signature checks' 'FAIL' 'Disabled. Anti-cheats refuse to run: bcdedit /deletevalue nointegritychecks' }
     # Timer overrides left by other tweak tools (forcing HPET measured ~5x worse 99th-percentile frame times)
     # (FACEIT's own AMD fix sets "useplatformclock false", so only Yes is flagged.)
+    $labTick = $false
+    try { $labTick = [bool](((Get-Content (Join-Path $env:ProgramData 'LexOS\state.json') -Raw -ErrorAction Stop | ConvertFrom-Json).Applied).PSObject.Properties.Name -contains 'lab-dynamic-tick-off') } catch { }
     foreach ($el in @('useplatformclock', 'useplatformtick', 'disabledynamictick')) {
+        if ($el -eq 'disabledynamictick' -and $labTick) { continue }   # set on purpose by the Lex OS Lab tweak
         if ($bcd -match "(?m)^$el\s+Yes") { Add-Row 'Performance' "Boot timer: $el" 'WARN' "Set by a tweak tool. Remove it: bcdedit /deletevalue $el (then restart)." }
     }
     # tscsyncpolicy Enhanced is the Windows default; Legacy is what tweak packs set (and makes mouse polling worse).
@@ -191,7 +194,15 @@ function Get-LexCompatibility {
                     $now = $null
                     if ($cur -and ($cur.PSObject.Properties.Name -contains $p.Name)) { $now = (@($cur.($p.Name)) -join '|') }
                     if ($p.ContainsKey('Optional') -and $p.Optional -and $null -eq $now) { continue }
-                    if ("$now" -ne (@($p.Value) -join '|')) { $drifted += $t.Name; break }
+                    $want = (@($p.Value) -join '|')
+                    if ("$($p.Type)" -eq 'DWord' -and $null -ne $now) {
+                        # Registry returns DWORDs above 0x7FFFFFFF as negative numbers: compare as unsigned.
+                        try {
+                            $now = [string][BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$cur.($p.Name)), 0)
+                            $want = [string]([int64]$p.Value -band [int64]4294967295)
+                        } catch { }
+                    }
+                    if ("$now" -ne $want) { $drifted += $t.Name; break }
                 }
             }
             if ($drifted.Count -gt 0) {

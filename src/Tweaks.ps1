@@ -1280,6 +1280,188 @@ public static class LexTimer {
             )
         }
 
+        # ------------------------------------------------------------ LAB (real effects, mixed or no published gains)
+        # Level 'Lab' = never applied by Basic..Experimental. LexTune (menu T) tests each one on THIS PC and keeps it only if
+        # it beats the noise without adding stutter; menu L applies them all untested; Max and Overkill include them.
+        # All keep Valorant (Vanguard), FACEIT, Fortnite and CS2 working: nothing here touches VBS, Secure Boot, TPM,
+        # Exploit Protection, code signing or the anti-cheat services.
+        @{
+            Id = 'lab-priority-separation'; Name = 'Short fixed CPU time slices (Win32PrioritySeparation 0x2A)'; Category = 'CPU & GPU'; Level = 'Lab'; Reboot = $false
+            Summary = 'Gives every thread short, fixed CPU time slices with a 3x boost for the foreground game (Windows'' default is short, variable).'
+            Notes = 'Lab: a real scheduler change. One CS2 A/B (0x18 vs 0x26) found no difference; let LexTune decide on your PC.'
+            Registry = @( @{ Path = 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl'; Name = 'Win32PrioritySeparation'; Type = 'DWord'; Value = 42 } )
+        }
+        @{
+            Id = 'lab-dynamic-tick-off'; Name = 'Dynamic tick off'; Category = 'CPU & GPU'; Level = 'Lab'; Reboot = $true
+            Summary = 'Keeps the system timer ticking at a fixed rate instead of skipping ticks when idle.'
+            Notes = 'Lab: real effect on timer behaviour, higher idle power. Two gaming OSes removed it (regressions, broke sleep on handhelds). Skipped on laptops and with BitLocker on.'
+            Condition = {
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps sleep and battery behaviour' }
+                if (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue) {
+                    $vol = Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction SilentlyContinue
+                    if ($vol -and "$($vol.ProtectionStatus)" -eq 'On') { return 'BitLocker is on; changing boot settings could ask for your recovery key' }
+                }
+            }
+            Apply = {
+                $ErrorActionPreference = 'Continue'
+                $m = [regex]::Match((bcdedit /enum '{current}' 2>$null | Out-String), '(?m)^disabledynamictick\s+(\S+)')
+                $previous = $null; if ($m.Success) { $previous = $m.Groups[1].Value }
+                bcdedit /set disabledynamictick yes 2>$null | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw 'bcdedit /set disabledynamictick failed' }
+                return @{ Previous = $previous }
+            }
+            Revert = {
+                param($data)
+                $ErrorActionPreference = 'Continue'
+                if ($data.Previous) { bcdedit /set disabledynamictick $data.Previous 2>$null | Out-Null }
+                else { bcdedit /deletevalue disabledynamictick 2>$null | Out-Null }
+            }
+        }
+        @{
+            Id = 'lab-nic-interrupt-moderation-off'; Name = 'Network card interrupt moderation off'; Category = 'Network'; Level = 'Lab'; Reboot = $false
+            Summary = 'The network card raises an interrupt for every packet instead of batching them.'
+            Notes = 'Lab: lower per-packet delay, but many more CPU interrupts; latency tests favoured Medium/adaptive. LexTune keeps it only if it wins on your PC. Connection drops for a few seconds while the adapter restarts. Skipped on laptops.'
+            Condition = {
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery behaviour' }
+            }
+            Apply = {
+                $changed = @()
+                foreach ($nic in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })) {
+                    $prop = @(Get-NetAdapterAdvancedProperty -Name $nic.Name -AllProperties -ErrorAction SilentlyContinue | Where-Object { $_.RegistryKeyword -eq '*InterruptModeration' }) | Select-Object -First 1
+                    if (-not $prop) { continue }
+                    $cur = (@($prop.RegistryValue) -join ',')
+                    if ($cur -eq '0') { continue }
+                    try {
+                        $prop | Set-NetAdapterAdvancedProperty -RegistryValue '0' -NoRestart -ErrorAction Stop
+                        $changed += @{ Adapter = $nic.Name; Old = $cur }
+                        Restart-NetAdapter -Name $nic.Name -ErrorAction SilentlyContinue
+                    } catch { Write-LexLog "    $($nic.Name): could not turn interrupt moderation off ($($_.Exception.Message))" 'Warn' }
+                }
+                return @{ Changed = $changed }
+            }
+            Revert = {
+                param($data)
+                foreach ($c in @($data.Changed)) {
+                    if (-not $c) { continue }
+                    $prop = @(Get-NetAdapterAdvancedProperty -Name $c.Adapter -AllProperties -ErrorAction SilentlyContinue | Where-Object { $_.RegistryKeyword -eq '*InterruptModeration' }) | Select-Object -First 1
+                    if (-not $prop) { continue }
+                    $prop | Set-NetAdapterAdvancedProperty -RegistryValue $c.Old -NoRestart -ErrorAction Stop
+                    Restart-NetAdapter -Name $c.Adapter -ErrorAction SilentlyContinue
+                }
+            }
+        }
+        @{
+            Id = 'lab-network-throttling-off'; Name = 'Multimedia network throttling off'; Category = 'Network'; Level = 'Lab'; Reboot = $true
+            Summary = 'Stops Windows limiting network packet processing while multimedia (MMCSS) work runs.'
+            Notes = 'Lab: real effect; one measurement showed higher network DPC latency with it. LexTune decides.'
+            Registry = @( @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'; Name = 'NetworkThrottlingIndex'; Type = 'DWord'; Value = 4294967295 } )
+        }
+        @{
+            Id = 'lab-gpu-p0'; Name = 'NVIDIA GPU held at full clocks (P0)'; Category = 'CPU & GPU'; Level = 'Lab'; Reboot = $true
+            Summary = 'Stops the NVIDIA GPU dropping to lower power states between frames.'
+            Notes = 'Lab: can steady frame times in light esports games; the GPU idles hotter and uses more power. Applies to NVIDIA display adapters only.'
+            Condition = { if (@(Get-CimInstance Win32_VideoController | Where-Object { $_.Name -like '*NVIDIA*' }).Count -eq 0) { return 'no NVIDIA GPU found' } }
+            Registry = {
+                $out = @()
+                $class = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+                foreach ($k in @(Get-ChildItem -Path $class -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' })) {
+                    if ("$($k.GetValue('ProviderName'))" -match 'NVIDIA') {
+                        $out += @{ Path = "$class\$($k.PSChildName)"; Name = 'DisableDynamicPstate'; Type = 'DWord'; Value = 1; Optional = $true }
+                    }
+                }
+                return $out
+            }
+        }
+        @{
+            Id = 'lab-background-mouse-throttle'; Name = 'Background apps get fewer mouse updates'; Category = 'Input'; Level = 'Lab'; Reboot = $false
+            Summary = 'Windows sends raw mouse input to background apps (overlays, launchers) less often, so a high-polling mouse costs less CPU.'
+            Notes = 'Lab: Microsoft''s 2023 throttle for background raw-input listeners; values not documented by Microsoft, no frame-time data. The game in the foreground is not throttled. Takes effect after sign-out.'
+            Registry = @(
+                @{ Path = 'HKCU:\Control Panel\Mouse'; Name = 'RawMouseThrottleEnabled'; Type = 'DWord'; Value = 1 }
+                @{ Path = 'HKCU:\Control Panel\Mouse'; Name = 'RawMouseThrottleDuration'; Type = 'DWord'; Value = 20 }
+            )
+        }
+        @{
+            Id = 'lab-launcher-priority'; Name = 'Game launcher web helpers at low priority'; Category = 'Background'; Level = 'Lab'; Reboot = $false
+            Summary = 'Steam, Epic, Ubisoft, Rockstar and EA launcher web helpers start at Below Normal CPU priority.'
+            Notes = 'Lab: their browser engines keep running beside the game. Riot programs are never touched. Uses Windows'' per-program performance options.'
+            Registry = {
+                $ifeo = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options'
+                $out = @()
+                foreach ($exe in @('steamwebhelper.exe', 'EpicWebHelper.exe', 'UplayWebCore.exe', 'SocialClubHelper.exe', 'OriginWebHelperService.exe', 'EADesktop.exe')) {
+                    $out += @{ Path = "$ifeo\$exe\PerfOptions"; Name = 'CpuPriorityClass'; Type = 'DWord'; Value = 5 }   # 5 = Below Normal
+                }
+                return $out
+            }
+        }
+        @{
+            Id = 'lab-diag-logs-off'; Name = 'Power and prefetch diagnostic logs off'; Category = 'Background'; Level = 'Lab'; Reboot = $false
+            Summary = 'Turns off a few background diagnostic event logs (CPU power, user-mode power, Superfetch, Store, prefetch).'
+            Notes = 'Lab: fewer background log writes; no measurements. Only logs that are on are changed, and undo turns exactly those back on.'
+            Apply = {
+                $ErrorActionPreference = 'Continue'
+                $logs = @('Microsoft-Windows-Kernel-Processor-Power/Diagnostic', 'Microsoft-Windows-UserModePowerService/Diagnostic',
+                          'Microsoft-Windows-Superfetch/Main', 'Microsoft-Windows-Store/Operational', 'Microsoft-Windows-PfApLog')
+                $off = @()
+                foreach ($l in $logs) {
+                    $info = wevtutil gl $l 2>$null | Out-String
+                    if ($LASTEXITCODE -ne 0) { continue }
+                    if ($info -match '(?m)^enabled:\s*true') {
+                        wevtutil sl $l /e:false 2>$null | Out-Null
+                        if ($LASTEXITCODE -eq 0) { $off += $l }
+                    }
+                }
+                Write-LexLog "    $($off.Count) diagnostic log(s) turned off"
+                return @{ Off = $off }
+            }
+            Revert = {
+                param($data)
+                $ErrorActionPreference = 'Continue'
+                foreach ($l in @($data.Off)) { if ($l) { wevtutil sl $l /e:true 2>$null | Out-Null } }
+            }
+        }
+        @{
+            Id = 'lab-idle-thresholds'; Name = 'CPU idle promote/demote thresholds 100%'; Category = 'Power'; Level = 'Lab'; Reboot = $false
+            Summary = 'Makes cores slower to drop into deeper idle states, a softer alternative to turning idle states off.'
+            Notes = 'Lab: used by several gaming OSes, no measurements. X3D chips boost lower when hotter, so LexTune is the judge. Skipped on laptops and dual-CCD X3D.'
+            Condition = {
+                $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
+                if ($cpu -match '(7900X3D|7950X3D|9900X3D|9950X3D)') { return "dual-CCD X3D CPU ($cpu): AMD's scheduling relies on idle behaviour" }
+                $chassis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes)
+                $portable = @($chassis | Where-Object { @(8, 9, 10, 11, 14, 30, 31, 32) -contains $_ }).Count -gt 0
+                if ($portable -or (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) { return 'laptop/handheld/tablet: keeps battery behaviour' }
+            }
+            Apply = {
+                $ErrorActionPreference = 'Continue'
+                $guidRx = '[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}'
+                $scheme = [regex]::Match((powercfg /getactivescheme | Out-String), $guidRx).Value
+                if (-not $scheme) { throw 'could not read the active power plan' }
+                $sub = '54533251-82be-4824-96c1-47b60b740d00'
+                $old = @()
+                foreach ($id in @('7b224883-b3cc-4d79-819f-8374152cbe7c', '4b92d758-5a24-4851-a470-815d78aee119')) {   # idle promote, idle demote
+                    $q = powercfg /query $scheme $sub $id 2>$null | Out-String
+                    if ($LASTEXITCODE -ne 0) { continue }   # setting not on this PC
+                    $hex = [regex]::Matches($q, '0x([0-9a-fA-F]{8})')
+                    if ($hex.Count -lt 2) { continue }
+                    $prev = [Convert]::ToInt32($hex[$hex.Count - 2].Groups[1].Value, 16)
+                    powercfg /setacvalueindex $scheme $sub $id 100 2>$null | Out-Null
+                    if ($LASTEXITCODE -eq 0) { $old += @{ Id = $id; Value = $prev } }
+                }
+                powercfg /setactive $scheme 2>$null | Out-Null
+                return @{ Scheme = $scheme; Sub = $sub; Old = $old }
+            }
+            Revert = {
+                param($data)
+                $ErrorActionPreference = 'Continue'
+                foreach ($o in @($data.Old)) { if ($o) { powercfg /setacvalueindex $data.Scheme $data.Sub $o.Id $o.Value 2>$null | Out-Null } }
+                powercfg /setactive $data.Scheme 2>$null | Out-Null
+            }
+        }
+
         # ------------------------------------------------------------ OVERKILL (only Valorant + Fortnite are kept working)
         # Level 'Overkill' = the Overkill preset only (menu O). On top of Max it switches off whole Windows subsystems
         # nobody gaming-only needs. Valorant (Vanguard) and Fortnite (Easy Anti-Cheat) keep working: Secure Boot, TPM,

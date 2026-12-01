@@ -178,7 +178,7 @@ if ($Resume -and (Test-Path $StatePath)) {
     if (-not $Candidates) {
         # Default: every Extreme/Experimental tweak that is not on yet and does not turn off security features.
         $Candidates = @($Catalog | Where-Object {
-            ($_.Level -eq 'Extreme' -or $_.Level -eq 'Experimental') -and -not ($_.ContainsKey('Security') -and $_.Security) -and -not (Test-Applied $_.Id)
+            ($_.Level -eq 'Extreme' -or $_.Level -eq 'Experimental' -or $_.Level -eq 'Lab') -and -not ($_.ContainsKey('Security') -and $_.Security) -and -not (Test-Applied $_.Id)
         } | ForEach-Object { $_.Id })
     }
     $Candidates = @($Candidates | Where-Object { Get-Tweak $_ })
