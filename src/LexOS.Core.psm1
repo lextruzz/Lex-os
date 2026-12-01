@@ -362,11 +362,15 @@ function Undo-LexTweak {
 
     # Only restore values this tweak is allowed to touch. Checked first, so a failure changes nothing.
     $allowed = @{}
+    $siblings = @{}   # same value name on a sibling key: a device that moved slot after a driver reinstall
     try {
-        foreach ($p in (Get-LexTweakRegistryPlan -Tweak $Tweak)) { $allowed["$($p.Path)|$($p.Name)"] = $true }
+        $entries = @()
+        foreach ($p in (Get-LexTweakRegistryPlan -Tweak $Tweak)) { $entries += ,$p }   # the plan comes back as one array
         # Values an older Lex OS version of this tweak wrote (since removed from it) can still be put back.
-        if ($Tweak.ContainsKey('Legacy') -and $Tweak.Legacy) {
-            foreach ($l in @($Tweak.Legacy)) { if ($l) { $allowed["$($l.Path)|$($l.Name)"] = $true } }
+        if ($Tweak.ContainsKey('Legacy') -and $Tweak.Legacy) { $entries += @($Tweak.Legacy | Where-Object { $_ }) }
+        foreach ($p in $entries) {
+            $allowed["$($p.Path)|$($p.Name)"] = $true
+            $siblings["$(Split-Path -Path $p.Path -Parent)|$($p.Name)"] = $true
         }
     }
     catch {
@@ -376,7 +380,10 @@ function Undo-LexTweak {
     }
 
     $ok = $true
-    if ($Tweak.ContainsKey('Revert') -and $Tweak.Revert) {
+    $interrupted = ($record.ContainsKey('Pending') -and $record.Pending -and $null -eq $record.Data)
+    if ($interrupted -and $Tweak.ContainsKey('Revert') -and $Tweak.Revert) {
+        Write-LexLog "${name}: was interrupted before its command ran, so only its registry changes are undone." 'Warn'
+    } elseif ($Tweak.ContainsKey('Revert') -and $Tweak.Revert) {
         try { & $Tweak.Revert $record.Data } catch { $ok = $false; Write-LexLog "${name}: revert command failed ($($_.Exception.Message))." 'Error' }
     }
     $saved = @()
@@ -384,13 +391,12 @@ function Undo-LexTweak {
     [array]::Reverse($saved)
     foreach ($s in $saved) {
         if (-not $allowed.ContainsKey("$($s.Path)|$($s.Name)")) {
-            if (Test-Path $s.Path) {
-                # Still exists but this version can't confirm it belongs to the tweak (e.g. a device-specific value):
-                # keep the record so undo can be retried, instead of losing the original.
-                Write-LexLog "${name}: could not confirm $($s.Path)\$($s.Name) belongs to this tweak; left it as is." 'Warn'
-                $ok = $false
+            $sib = $false
+            try { $sib = $siblings.ContainsKey("$(Split-Path -Path $s.Path -Parent)|$($s.Name)") } catch { }
+            if (-not $sib) {
+                if (Test-Path $s.Path) { Write-LexLog "${name}: $($s.Path)\$($s.Name) no longer belongs to this tweak; left as it is." 'Warn' }
+                continue
             }
-            continue
         }
         # A tweak applied later changed this same value and is still on: leave the value as it is and hand that tweak
         # our original, so undoing it later restores what was there before either tweak (any undo order works).
