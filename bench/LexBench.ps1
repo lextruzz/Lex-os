@@ -236,19 +236,35 @@ function Find-PresentMon {
 
 function Invoke-Capture {
     param([string]$PresentMon, [string]$Exe, [int]$Run)
-    $csv = Join-Path $env:TEMP ("lexbench-{0}-run{1}.csv" -f (Get-Date -Format 'yyyyMMddHHmmss'), $Run)
+    $stamp = Get-Date -Format 'yyyyMMddHHmmss'
+    $csv = Join-Path $env:TEMP ("lexbench-{0}-run{1}.csv" -f $stamp, $Run)
+    $log = Join-Path $env:TEMP ("lexbench-{0}-run{1}.log" -f $stamp, $Run)
+    $errLog = "$log.err"
     Write-Host "  Run ${Run}: capturing $Seconds s after a $Delay s delay. Keep playing..." -ForegroundColor Cyan
     $pmArgs = @('--process_name', $Exe, '--output_file', "`"$csv`"", '--delay', "$Delay", '--timed', "$Seconds",
                 '--terminate_after_timed', '--stop_existing_session')
-    # Newer PresentMon (2.3.1+): Reflex PC latency and frame-generation tagging.
-    $p = Start-Process -FilePath $PresentMon -ArgumentList ($pmArgs + @('--track_pc_latency', '--track_frame_type')) -NoNewWindow -PassThru -Wait
-    if (-not (Test-Path $csv)) {
-        # Older PresentMon doesn't know those flags; capture again without them.
-        $p = Start-Process -FilePath $PresentMon -ArgumentList $pmArgs -NoNewWindow -PassThru -Wait
+    # Newer PresentMon (2.x): a bigger event buffer (games at 800+ FPS overflow the default 2048 events and lose
+    # frames, which then look like stutters), no live console table, Reflex PC latency and frame-generation tagging.
+    # Older PresentMon versions stop at an unknown option without capturing, so fall back step by step.
+    $attempts = @(
+        @('--set_circular_buffer_size', '16384', '--no_console_stats', '--track_pc_latency', '--track_frame_type'),
+        @('--set_circular_buffer_size', '16384'),
+        @()
+    )
+    $p = $null
+    foreach ($extra in $attempts) {
+        $p = Start-Process -FilePath $PresentMon -ArgumentList ($pmArgs + $extra) -NoNewWindow -PassThru -Wait -RedirectStandardOutput $log -RedirectStandardError $errLog
+        if (Test-Path $csv) { break }
     }
+    $pmOut = (@(Get-Content -LiteralPath $log, $errLog -ErrorAction SilentlyContinue) -join "`n")
+    Remove-Item -LiteralPath $log, $errLog -ErrorAction SilentlyContinue
     if (-not (Test-Path $csv)) {
-        throw "PresentMon did not write a capture (exit code $($p.ExitCode)). Is $Exe running, and is LexBench running as admin?"
+        $tail = (@($pmOut -split "`n" | Where-Object { $_.Trim() }) | Select-Object -Last 3) -join ' | '
+        throw "PresentMon did not write a capture (exit code $($p.ExitCode)). Is $Exe running, and is LexBench running as admin? $tail"
     }
+    $script:LostFrames = 0
+    $lost = [regex]::Match($pmOut, '(\d+)\s+overflowed present events')
+    if ($lost.Success) { $script:LostFrames = [int]$lost.Groups[1].Value }
     return $csv
 }
 
@@ -439,6 +455,10 @@ while ($r -le $Runs) {
         $csv = Invoke-Capture -PresentMon $pm -Exe $exe -Run $r
         $cap = Get-FrameTimes -Path $csv
         Remove-Item $csv -ErrorAction SilentlyContinue
+        if ($script:LostFrames -gt 0) {
+            Write-Host "  Run $r lost $($script:LostFrames) frames (PresentMon could not keep up), so its lows would read worse than real." -ForegroundColor Yellow
+            if ("$(Read-Host '  Redo this run? (y/n)')".Trim() -eq 'y') { continue }
+        }
         $secs = 0.0; foreach ($f in $cap.Frames) { $secs += $f }; $secs = $secs / 1000.0
         if ($secs -lt 0.8 * $Seconds) {
             Write-Host ("  Run $r only captured {0:N0} s of gameplay (expected {1} s): the game or replay probably stopped or was minimized." -f $secs, $Seconds) -ForegroundColor Yellow
