@@ -1334,7 +1334,7 @@ public static class LexTimer {
                     $prop = @(Get-NetAdapterAdvancedProperty -Name $nic.Name -AllProperties -ErrorAction SilentlyContinue | Where-Object { $_.RegistryKeyword -eq '*InterruptModeration' }) | Select-Object -First 1
                     if (-not $prop) { continue }
                     $cur = (@($prop.RegistryValue) -join ',')
-                    if ($cur -eq '0') { continue }
+                    if ($cur -eq '0' -or -not $cur) { continue }   # already off, or no value to restore later
                     try {
                         $prop | Set-NetAdapterAdvancedProperty -RegistryValue '0' -NoRestart -ErrorAction Stop
                         $changed += @{ Adapter = $nic.Name; Old = $cur }
@@ -1387,12 +1387,12 @@ public static class LexTimer {
         }
         @{
             Id = 'lab-launcher-priority'; Name = 'Game launcher web helpers at low priority'; Category = 'Background'; Level = 'Lab'; Reboot = $false
-            Summary = 'Steam, Epic, Ubisoft, Rockstar and EA launcher web helpers start at Below Normal CPU priority.'
+            Summary = 'Steam, Epic, Ubisoft, Rockstar and Origin launcher web helpers start at Below Normal CPU priority (the launchers themselves are untouched).'
             Notes = 'Lab: their browser engines keep running beside the game. Riot programs are never touched. Uses Windows'' per-program performance options.'
             Registry = {
                 $ifeo = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options'
                 $out = @()
-                foreach ($exe in @('steamwebhelper.exe', 'EpicWebHelper.exe', 'UplayWebCore.exe', 'SocialClubHelper.exe', 'OriginWebHelperService.exe', 'EADesktop.exe')) {
+                foreach ($exe in @('steamwebhelper.exe', 'EpicWebHelper.exe', 'UplayWebCore.exe', 'SocialClubHelper.exe', 'OriginWebHelperService.exe')) {   # never the launchers themselves: games inherit their priority
                     $out += @{ Path = "$ifeo\$exe\PerfOptions"; Name = 'CpuPriorityClass'; Type = 'DWord'; Value = 5 }   # 5 = Below Normal
                 }
                 return $out
@@ -1405,7 +1405,7 @@ public static class LexTimer {
             Apply = {
                 $ErrorActionPreference = 'Continue'
                 $logs = @('Microsoft-Windows-Kernel-Processor-Power/Diagnostic', 'Microsoft-Windows-UserModePowerService/Diagnostic',
-                          'Microsoft-Windows-Superfetch/Main', 'Microsoft-Windows-Store/Operational', 'Microsoft-Windows-PfApLog')
+                          'Microsoft-Windows-Superfetch/Main', 'Microsoft-Windows-Store/Operational', 'Microsoft-Windows-PfApLog/Operational')
                 $off = @()
                 foreach ($l in $logs) {
                     $info = wevtutil gl $l 2>$null | Out-String
