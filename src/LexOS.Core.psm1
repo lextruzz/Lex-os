@@ -73,20 +73,45 @@ function ConvertTo-LexHashtable {
     return $InputObject
 }
 
+function Read-LexStateText {
+    # Read even while another program (antivirus, backup, indexer) has the file open. If Windows denies access
+    # (permissions changed by another tool), give the folder back to Administrators once and try again.
+    $last = $null
+    for ($i = 1; $i -le 3; $i++) {
+        try {
+            $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+            $fs = New-Object IO.FileStream($script:StatePath, [IO.FileMode]::Open, [IO.FileAccess]::Read, $share)
+            try { return (New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8, $true)).ReadToEnd() } finally { $fs.Dispose() }
+        } catch {
+            $last = $_.Exception.Message
+            if ($i -eq 1 -and (Test-LexAdmin)) {
+                Write-LexLog "Could not read $($script:StatePath) ($last). Resetting the Lex OS folder permissions and trying again." 'Warn'
+                $ErrorActionPreference = 'Continue'
+                & takeown.exe /F $script:LexRoot /A /R /D Y 2>$null | Out-Null
+                & icacls.exe $script:LexRoot /reset /T /C /Q 2>$null | Out-Null
+                $ErrorActionPreference = 'Stop'
+            } else { Start-Sleep -Milliseconds 700 }
+        }
+    }
+    # Never start fresh when the file exists but can't be read: that would throw away every undo record.
+    throw "Can't read $($script:StatePath) ($last). Close any other Lex OS, LexTune or LexBench window (or restart the PC) and try again. Your undo records are safe in that file."
+}
+
 function Read-LexState {
     if (Test-Path $script:StatePath) {
+        $raw = Read-LexStateText
         try {
-            $raw = Get-Content -Path $script:StatePath -Raw -Encoding UTF8
             $state = ConvertTo-LexHashtable ($raw | ConvertFrom-Json)
             if ($state -and $state.ContainsKey('Applied')) {
                 if ($null -eq $state.Applied) { $state.Applied = @{} }
                 return $state
             }
-        } catch {
-            $backup = "$($script:StatePath).corrupt-$(Get-Date -Format 'yyyyMMddHHmmss')"
-            Copy-Item $script:StatePath $backup -Force
-            Write-LexLog "State file was unreadable; saved a copy to $backup and started fresh." 'Warn'
-        }
+        } catch { }
+        # Readable but not valid (e.g. cut off by a power loss): keep a copy before starting fresh.
+        $backup = "$($script:StatePath).corrupt-$(Get-Date -Format 'yyyyMMddHHmmss')"
+        try { Set-Content -Path $backup -Value $raw -Encoding UTF8 -ErrorAction Stop }
+        catch { throw "Lex OS's state file is damaged and a backup copy could not be written ($($_.Exception.Message)). Nothing was changed." }
+        Write-LexLog "State file was damaged; saved a copy to $backup and started fresh." 'Warn'
     }
     return @{ Version = 1; Applied = @{} }
 }
