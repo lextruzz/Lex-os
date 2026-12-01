@@ -24,6 +24,7 @@ param(
     [ValidateSet('Menu', 'List', 'Apply', 'Revert', 'Check', 'FixAntiCheat', 'FixStore', 'ClearShaderCache')][string]$Action = 'Menu',
     [ValidateSet('Basic', 'Performance', 'Extreme', 'Experimental', 'Lab', 'Max', 'Overkill')][string]$Preset = 'Extreme',
     [string[]]$Ids,
+    [string[]]$Skip,          # tweak ids to leave out, e.g. -Skip defender-game-exclusions,defender-off-full
     [switch]$DryRun,
     [switch]$NoRestorePoint,
     [switch]$Force
@@ -37,6 +38,7 @@ if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
 $LexVersion = '0.5.0'
 # "-Ids a,b" through cmd arrives as one string; accept commas.
 if ($Ids) { $Ids = @($Ids | ForEach-Object { "$_" -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+if ($Skip) { $Skip = @($Skip | ForEach-Object { "$_" -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 $env:LEXOS_ROOT = $PSScriptRoot   # tweaks use this to find tools\ (e.g. NVIDIA Profile Inspector)
 
 # Files downloaded in a zip are marked as "from the internet"; unblock our own files so they load.
@@ -137,6 +139,11 @@ function Assert-Admin {
 
 function Invoke-TweakSet {
     param([array]$Tweaks)
+    if ($Skip) {
+        $left = @($Tweaks | Where-Object { $Skip -contains $_.Id })
+        if ($left.Count) { Write-LexLog ("Leaving out (-Skip): " + (($left | ForEach-Object { $_.Name }) -join ', ')) 'Warn' }
+        $Tweaks = @($Tweaks | Where-Object { $Skip -notcontains $_.Id })
+    }
     if (-not $Tweaks -or $Tweaks.Count -eq 0) { Write-LexLog 'Nothing to apply.'; return }
     # One screen listing the Windows security features this will switch off. Customers must know.
     $security = @()

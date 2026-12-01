@@ -451,15 +451,47 @@ function Undo-LexTweak {
 }
 
 function Invoke-LexTimed {
-    # Runs a command in a separate PowerShell process and gives up after $Seconds. Windows commands that talk to a
-    # service another tool broke (Defender's, for one) can otherwise wait for many minutes and freeze Lex OS.
+    # Runs a command in its own PowerShell process and KILLS that process after $Seconds. Windows commands that talk to
+    # a service another tool broke (Defender's, for one) can wait forever, and a call frozen inside Windows can't be
+    # cancelled from PowerShell (a background job's cleanup waits for it too); ending the process always works.
     param([Parameter(Mandatory)][scriptblock]$ScriptBlock, [int]$Seconds = 20, [object[]]$ArgumentList = @())
-    $job = Start-Job -ScriptBlock $ScriptBlock -ArgumentList $ArgumentList
+    $base = Join-Path ([IO.Path]::GetTempPath()) ('lexos-timed-' + [guid]::NewGuid().ToString('N'))
+    $file = "$base.ps1"; $argFile = "$base.args.xml"; $outFile = "$base.out.xml"
+    $q = { param($s) "'" + ($s -replace "'", "''") + "'" }   # quote a path for the child script
     try {
-        if (-not (Wait-Job -Job $job -Timeout $Seconds)) { throw "no answer after $Seconds s" }
-        return (Receive-Job -Job $job -ErrorAction Stop)
+        if (@($ArgumentList).Count -gt 0) { @($ArgumentList) | Export-Clixml -Path $argFile -Depth 3 }
+        $lines = @(
+            '$ErrorActionPreference = ''Stop'''
+            ('$a = @(); if (Test-Path -LiteralPath ' + (& $q $argFile) + ') { $a = @(Import-Clixml -LiteralPath ' + (& $q $argFile) + ') }')
+            'try {'
+            ('    $r = & {' + $ScriptBlock.ToString() + '} @a')
+            ('    [pscustomobject]@{ Ok = $true; Value = @($r) } | Export-Clixml -LiteralPath ' + (& $q $outFile) + ' -Depth 4')
+            '} catch {'
+            ('    [pscustomobject]@{ Ok = $false; Error = "$($_.Exception.Message)" } | Export-Clixml -LiteralPath ' + (& $q $outFile))
+            '}'
+        )
+        Set-Content -LiteralPath $file -Value $lines -Encoding UTF8
+        # Windows PowerShell on Windows; pwsh elsewhere (the tests run on PowerShell 7).
+        $exe = Join-Path $PSHOME 'powershell.exe'
+        if (-not (Test-Path -LiteralPath $exe)) { $exe = Join-Path $PSHOME 'pwsh.exe' }
+        if (-not (Test-Path -LiteralPath $exe)) { $exe = (Get-Command pwsh, powershell -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
+        $start = @{ FilePath = $exe; PassThru = $true
+                    ArgumentList = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$file`"") }
+        if ($env:OS -eq 'Windows_NT') { $start.WindowStyle = 'Hidden' }
+        $p = Start-Process @start
+        if (-not $p.WaitForExit($Seconds * 1000)) {
+            if ($env:OS -eq 'Windows_NT') { & taskkill.exe /PID $p.Id /T /F 2>$null | Out-Null }
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            throw "no answer after $Seconds s"
+        }
+        if (-not (Test-Path -LiteralPath $outFile)) { throw 'the command ended without an answer' }
+        $res = Import-Clixml -LiteralPath $outFile
+        if (-not $res.Ok) { throw "$($res.Error)" }
+        $v = @($res.Value)
+        if ($v.Count -eq 1) { return $v[0] }
+        return $v
     } finally {
-        Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $file, $argFile, $outFile -Force -ErrorAction SilentlyContinue
     }
 }
 
