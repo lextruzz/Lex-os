@@ -42,11 +42,12 @@ if ($plan.Success) { Add 'Power plan' $plan.Groups[1].Value }
 Head 'RAM'
 $mem = @(Get-CimInstance Win32_PhysicalMemory)
 foreach ($m in $mem) {
-    Add ("Slot " + $m.DeviceLocator) ("{0} GB  {1}  rated {2} MT/s, running {3} MT/s" -f [math]::Round($m.Capacity / 1GB), "$($m.PartNumber)".Trim(), $m.Speed, $m.ConfiguredClockSpeed)
+    Add ("Slot " + "$($m.BankLabel) $($m.DeviceLocator)".Trim()) ("{0} GB  {1}  rated {2} MT/s, running {3} MT/s" -f [math]::Round($m.Capacity / 1GB), "$($m.PartNumber)".Trim(), $m.Speed, $m.ConfiguredClockSpeed)
 }
 $run = ($mem | Measure-Object -Property ConfiguredClockSpeed -Maximum).Maximum
 if ($run -and $run -lt 5600) { $todo.Add("RAM runs at $run MT/s: turn on EXPO in the BIOS (playbook section 3, step 10).") }
-if ($mem.Count -eq 2 -and (@($mem | Where-Object { $_.DeviceLocator -match 'A2|B2|DIMM_A2|DIMM_B2' }).Count -lt 2)) { $todo.Add('Two RAM sticks: GIGABYTE wants them in A2 + B2; check the slot names above.') }
+# Two sticks must sit on different channels (GIGABYTE names both "DIMM 1"; the channel is in BankLabel, e.g. "P0 CHANNEL A").
+if ($mem.Count -eq 2 -and "$($mem[0].BankLabel)" -and "$($mem[0].BankLabel)" -eq "$($mem[1].BankLabel)") { $todo.Add('Both RAM sticks report the same channel: move them to A2 + B2 (see the motherboard manual).') }
 
 Head 'GPU'
 $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
